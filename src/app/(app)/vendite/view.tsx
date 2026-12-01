@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { FileText, Info, Trash2, Zap } from "lucide-react";
+import { FileText, Info, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Button, Field, Notice, PageTitle, Panel, PartImage } from "@/components/ui";
 import { euro } from "@/lib/logic";
@@ -26,7 +26,6 @@ function Vendite() {
   const [q, setQ] = useState("");
   const [customer, setCustomer] = useState("");
   const [msg, setMsg] = useState<{ tone: "ok" | "danger" | "warn"; text: React.ReactNode } | null>(null);
-  const [raceId, setRaceId] = useState("");
   const [detail, setDetail] = useState<string | null>(null);
   const [docType, setDocType] = useState<"documento commerciale" | "fattura">("documento commerciale");
   const [taxId, setTaxId] = useState("");
@@ -71,28 +70,12 @@ function Vendite() {
     setCart([]);
   }
 
-  function race() {
-    if (!raceId) return;
-    // Due canali tentano la riserva dello stesso pezzo nello stesso istante.
-    const a = s.createOrder("banco", [raceId], "Cliente al banco");
-    const b = s.createOrder("marketplace", [raceId], "Acquirente marketplace (demo)", { user: "Connettore marketplace", role: "sistema", device: "API marketplace" });
-    setMsg({
-      tone: "warn",
-      text: (
-        <>
-          Banco: {a.ok ? <b>riserva riuscita ({a.value})</b> : <b>rifiutato</b>} · Marketplace: {b.ok ? <b>riserva riuscita</b> : <b>rifiutato, pezzo già riservato</b>}. Il secondo canale riceve l&apos;errore e aggiorna la propria giacenza.
-        </>
-      ),
-    });
-    setRaceId("");
-  }
-
   return (
     <div className="mx-auto max-w-6xl">
       <PageTitle title="Vendite" sub="Banco, negozio online e marketplace leggono la stessa giacenza: un pezzo si riserva una volta sola." />
       {msg && <div className="mb-5"><Notice tone={msg.tone}>{msg.text}</Notice></div>}
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
+      <div className="max-w-2xl">
         <Panel title="Vendita al banco">
           <div className="space-y-4 p-4">
             <Field label="Aggiungi ricambio" hint="Cerca per ID (anche da scansione) o descrizione">
@@ -184,21 +167,6 @@ function Vendite() {
           </div>
         </Panel>
 
-        <Panel title="Prova: doppia vendita simultanea">
-          <div className="space-y-4 p-4">
-            <p className="text-ink-2">Simula banco e marketplace che vendono lo stesso pezzo nello stesso istante. La riserva è atomica: vince il primo, il secondo viene rifiutato.</p>
-            <Field label="Pezzo disponibile">
-              <select className="field" value={raceId} onChange={(e) => setRaceId(e.target.value)}>
-                <option value="">Scegli…</option>
-                {avail.slice(0, 40).map((p) => <option key={p.id} value={p.id}>{p.id} · {p.description}</option>)}
-              </select>
-            </Field>
-            <Button onClick={race} disabled={!raceId}>
-              <Zap className="size-5" aria-hidden /> Avvia le due vendite
-            </Button>
-            <p className="text-[13px] text-ink-3">In produzione la riserva avviene con una transazione sul database centrale; i connettori marketplace ricevono l&apos;aggiornamento di giacenza.</p>
-          </div>
-        </Panel>
       </div>
 
       <OrdiniPanel canali="tutti" className="mt-6" />
