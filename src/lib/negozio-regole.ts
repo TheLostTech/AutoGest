@@ -45,3 +45,26 @@ export const PAGAMENTO_NON_ATTIVO = "Pagamento online non ancora attivo";
 export function decidiPagamento(demo: boolean): { ok: true } | { ok: false; stato: 403; error: string } {
   return demo ? { ok: true } : { ok: false, stato: 403, error: PAGAMENTO_NON_ATTIVO };
 }
+
+type RigaAzienda = { id: string; createdAt?: Date | string | null; metadata?: unknown };
+
+const registrata = (metadata: unknown): boolean => {
+  try {
+    const m = typeof metadata === "string" ? JSON.parse(metadata) : metadata;
+    return typeof m === "object" && m !== null && (m as { registrata?: unknown }).registrata === true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Negozio di prova (presentazioni e prove sul campo, mai in produzione): con NEGOZIO_PROVA=1 il negozio pubblico è
+ * quello dell'ultima azienda che si è registrata, con il pagamento simulato. Così chi si registra durante una prova
+ * arriva fino al pezzo venduto online. Fuori da questa modalità: null, e decide la regola solita (NEGOZIO_AZIENDA o demo).
+ */
+export function aziendaNegozioProva(righe: RigaAzienda[], env: Record<string, string | undefined>): string | null {
+  if (env.NEGOZIO_PROVA !== "1" || env.VERCEL_ENV === "production") return null;
+  const tempo = (r: RigaAzienda) => (r.createdAt ? new Date(r.createdAt).getTime() || 0 : 0);
+  const ultima = righe.filter((r) => registrata(r.metadata)).sort((a, b) => tempo(b) - tempo(a))[0];
+  return ultima?.id ?? null;
+}

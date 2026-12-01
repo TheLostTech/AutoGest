@@ -6,6 +6,7 @@ import { idAziendaValido } from "@/lib/accesso/id-azienda";
 import { leggiAbbonamento } from "@/lib/abbonamento-server";
 import { negozioAperto } from "@/lib/abbonamento";
 import { richiestaDellApp } from "@/lib/collegamenti-server";
+import { aziendaNegozioProva } from "@/lib/negozio-regole";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 export const risposta = (body: unknown, status = 200) => Response.json(body, { status, headers: NO_STORE });
@@ -37,7 +38,11 @@ export async function datiNegozio(): Promise<DatiNegozio | null> {
   try {
     const ctx = (await auth.$context) as unknown as AuthContext;
     const env = process.env.NEGOZIO_AZIENDA?.trim();
-    if (env) {
+    const prova = process.env.NEGOZIO_PROVA === "1" ? aziendaNegozioProva(await ctx.adapter.findMany<{ id: string; createdAt?: Date; metadata?: unknown }>({ model: "organization" }), process.env) : null;
+    if (prova) {
+      // Negozio di prova: "demo" qui vuol dire pagamento simulato ammesso (vedi aziendaNegozioProva)
+      dati = { id: prova, demo: true };
+    } else if (env) {
       if (idAziendaValido(env)) {
         const o = await ctx.adapter.findOne<{ id: string; metadata?: unknown }>({ model: "organization", where: [{ field: "id", value: env }] });
         dati = { id: env, demo: o ? eDemo(o.metadata) : false };
