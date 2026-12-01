@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
         if (AZIONE_CAMBIA_SERVER.equals(intent.getAction())) {
             mostraImpostazioni("Indirizzo del server di Piazzale.");
         } else if (indirizzo.isEmpty()) {
-            mostraImpostazioni("Benvenuto. Inquadra il QR che il Mac mostra quando apre l'ambiente di prova.");
+            mostraImpostazioni("Benvenuto. Inquadra il QR del server di Piazzale, oppure scrivi l'indirizzo.");
         } else {
             apri(indirizzo);
         }
@@ -160,6 +160,11 @@ public class MainActivity extends Activity {
                 // Dentro l'app solo il nostro server: ogni altro sito (WhatsApp compreso) si apre fuori,
                 // così nessuna pagina estranea riceve la fotocamera o il ponte di stampa
                 Uri u = r.getUrl();
+                // Senza accesso il server porta alla presentazione del sito: nell'app si va direttamente alla pagina di accesso
+                if (stessoServer(u) && r.isForMainFrame() && r.isRedirect() && "/scopri".equals(u.getPath())) {
+                    v.loadUrl(indirizzo() + "/accesso");
+                    return true;
+                }
                 if (stessoServer(u)) return false;
                 apriFuori(u.toString());
                 return true;
@@ -210,13 +215,17 @@ public class MainActivity extends Activity {
     }
 
     private void serverAssente(String dettaglio) {
-        mostraImpostazioni("Il server non risponde (" + dettaglio + ").\n\nÈ acceso il Mac con l'ambiente di prova? "
-                + "Se l'indirizzo è cambiato, inquadra il QR nuovo.");
+        mostraImpostazioni("Il server non risponde (" + dettaglio + ").\n\nControlla che il telefono sia collegato a internet (Wi-Fi o dati) e tocca «Apri» per riprovare.");
     }
 
     // ---------- Indirizzo del server ----------
 
     private String indirizzo() {
+        // Un'APK nuova con un altro indirizzo prende il suo: altrimenti chi la installa sopra la vecchia
+        // resterebbe sull'indirizzo salvato prima (es. il collegamento di prova dal Mac)
+        if (!BuildConfig.INDIRIZZO.equals(prefs.getString("indirizzo_build", null))) {
+            prefs.edit().putString("indirizzo", BuildConfig.INDIRIZZO).putString("indirizzo_build", BuildConfig.INDIRIZZO).apply();
+        }
         return prefs.getString("indirizzo", BuildConfig.INDIRIZZO);
     }
 

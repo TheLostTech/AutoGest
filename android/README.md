@@ -39,6 +39,15 @@ cd android && ./gradlew assembleDebug -Ppiazzale.indirizzo=https://<indirizzo>.t
 
 È firmata con la chiave di debug di questo Mac: un'APK nuova compilata qui si installa sopra quella vecchia. Se è compilata su un altro computer, bisogna prima disinstallare la vecchia.
 
+## APK per un server fisso (prova col cliente)
+
+```bash
+cd android && ./gradlew assembleDebug -Ppiazzale.indirizzo=https://<server> && cp app/build/outputs/apk/debug/app-debug.apk piazzale.apk
+```
+
+- L'app apre la pagina di accesso (non la presentazione del sito) e si entra con il proprio account; «Registrati gratis» resta dentro l'app.
+- Installata sopra una versione con un altro indirizzo, prende quello nuovo da sola.
+
 ## Limiti noti
 
 - L'indirizzo `trycloudflare.com` cambia quando il collegamento si riapre (Mac spento o in stop). Le etichette QR stampate prima contengono il vecchio indirizzo, ma dentro Scansiona conta solo il codice e funzionano comunque.
