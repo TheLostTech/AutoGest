@@ -2,9 +2,14 @@ plugins {
     id("com.android.application")
 }
 
-// Indirizzo con cui l'app parte la prima volta (poi si cambia dall'app inquadrando il QR di scripts/piazzale-test.sh).
-// Si passa alla compilazione: ./gradlew assembleDebug -Ppiazzale.indirizzo=https://….trycloudflare.com
+// Indirizzo con cui l'app parte (si può cambiare dall'app inquadrando un QR).
+// Si passa alla compilazione: ./gradlew assembleRelease -Ppiazzale.indirizzo=https://miopiazzale.it
 val indirizzo = (findProperty("piazzale.indirizzo") as String?)?.trimEnd('/') ?: ""
+val hostServer = indirizzo.substringAfter("://").substringBefore('/').substringBefore(':').ifEmpty { "miopiazzale.it" }
+
+// Chiave per l'APK pubblica: fuori dal repository, in ~/.gradle/gradle.properties (vedi README).
+// Senza queste voci si compila solo la versione di prova, firmata con la chiave di debug del Mac.
+val chiave = (findProperty("PIAZZALE_KEYSTORE") as String?)?.let { file(it) }
 
 android {
     namespace = "it.lostar.piazzale"
@@ -14,9 +19,28 @@ android {
         applicationId = "it.lostar.piazzale"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0-prova"
+        versionCode = 3
+        versionName = "1.0"
         buildConfigField("String", "INDIRIZZO", "\"$indirizzo\"")
+        manifestPlaceholders["hostServer"] = hostServer
+    }
+
+    signingConfigs {
+        if (chiave != null) {
+            create("pubblica") {
+                storeFile = chiave
+                storePassword = findProperty("PIAZZALE_KEYSTORE_PASSWORD") as String
+                keyAlias = findProperty("PIAZZALE_KEY_ALIAS") as String
+                keyPassword = findProperty("PIAZZALE_KEY_PASSWORD") as String
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = if (chiave != null) signingConfigs.getByName("pubblica") else null
+        }
     }
 
     buildFeatures {

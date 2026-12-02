@@ -23,6 +23,14 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- I link delle email del nostro sito (conferma dell'account) si aprono nell'app.
+                 Il dominio arriva dalla compilazione; la verifica usa /.well-known/assetlinks.json sul sito. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${hostServer}" android:pathPrefix="/conferma" />
+            </intent-filter>
             <meta-data android:name="android.app.shortcuts" android:resource="@xml/scorciatoie" />
         </activity>
 

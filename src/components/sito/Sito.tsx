@@ -62,6 +62,9 @@ export function Piede() {
           <Link href="/news" className="hover:text-white">
             Normative commentate
           </Link>
+          <Link href="/app" className="hover:text-white">
+            App per Android
+          </Link>
         </nav>
         <LostarCredit className="text-white/80 hover:text-white" />
       </div>

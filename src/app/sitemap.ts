@@ -8,6 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITO}/scopri`, changeFrequency: "monthly", priority: 1 },
     { url: `${SITO}/news`, lastModified: ultima, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITO}/app`, changeFrequency: "monthly", priority: 0.6 },
     ...ARTICOLI.map((a) => ({
       url: `${SITO}/news/${a.slug}`,
       lastModified: a.aggiornato ?? a.data,

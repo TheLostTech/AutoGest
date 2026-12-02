@@ -124,12 +124,26 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (AZIONE_CAMBIA_SERVER.equals(intent.getAction())) mostraImpostazioni("Indirizzo del server di Piazzale.");
+        else if (linkDelServer(intent) != null) apriLink(linkDelServer(intent));
+    }
+
+    // Link del nostro sito aperto da fuori (es. il pulsante dell'email di conferma): si apre qui dentro
+    private Uri linkDelServer(Intent intent) {
+        Uri u = Intent.ACTION_VIEW.equals(intent.getAction()) ? intent.getData() : null;
+        return u != null && "https".equals(u.getScheme()) && stessoServer(u) ? u : null;
+    }
+
+    private void apriLink(Uri u) {
+        impostazioni.setVisibility(View.GONE);
+        web.loadUrl(u.toString());
     }
 
     private void avvia(Intent intent) {
         String indirizzo = indirizzo();
         if (AZIONE_CAMBIA_SERVER.equals(intent.getAction())) {
             mostraImpostazioni("Indirizzo del server di Piazzale.");
+        } else if (!indirizzo.isEmpty() && linkDelServer(intent) != null) {
+            apriLink(linkDelServer(intent));
         } else if (indirizzo.isEmpty()) {
             mostraImpostazioni("Benvenuto. Inquadra il QR del server di Piazzale, oppure scrivi l'indirizzo.");
         } else {
@@ -166,6 +180,9 @@ public class MainActivity extends Activity {
                     return true;
                 }
                 if (stessoServer(u)) return false;
+                // Il pagamento (Stripe Checkout e portale dell'abbonamento) resta dentro l'app, così al ritorno si è ancora qui;
+                // queste pagine non ricevono né la fotocamera né la stampa, che valgono solo per il nostro server
+                if (pagamento(u)) return false;
                 apriFuori(u.toString());
                 return true;
             }
@@ -238,6 +255,11 @@ public class MainActivity extends Activity {
         Uri u = Uri.parse(t);
         if (u.getHost() == null || u.getHost().isEmpty()) return null;
         return u.getScheme() + "://" + u.getEncodedAuthority();
+    }
+
+    private static boolean pagamento(Uri u) {
+        String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+        return "https".equals(u.getScheme()) && (h.equals("checkout.stripe.com") || h.equals("billing.stripe.com"));
     }
 
     // Stessa origine del server impostato (schema, host e porta)
