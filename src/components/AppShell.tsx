@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Boxes, Briefcase, CarFront, ClipboardList, LayoutGrid, Leaf, Lock, Menu, ScanLine, Send, Settings, ShoppingCart, Wrench, X, type LucideIcon } from "lucide-react";
+import { Boxes, Briefcase, CarFront, ClipboardList, ExternalLink, LayoutGrid, Leaf, Lock, Menu, ScanLine, Send, Settings, ShoppingCart, Wrench, X, type LucideIcon } from "lucide-react";
 import { attivo, moduloDi, tabsAttive } from "@/lib/moduli";
 import { useModuli } from "@/lib/use-moduli";
 import { ModuloBloccato } from "./ModuloBloccato";
@@ -27,6 +27,7 @@ interface Sub {
   href: string;
   label: string;
   roles: Role[];
+  esterno?: boolean; // sito esterno: si apre in un'altra scheda (nell'app Android, nel browser)
 }
 interface Area {
   id: string;
@@ -99,6 +100,9 @@ const AREAS: Area[] = [
       { href: "/impostazioni/collegamenti", label: "Collegamenti", roles: ["responsabile"] },
       { href: "/impostazioni/dispositivi", label: "Dispositivi", roles: ["responsabile"] },
       { href: "/impostazioni/moduli", label: "Moduli", roles: ["responsabile"] },
+      // Portale del Trasporto (Ministero): certificato di rottamazione, radiazioni e comunicazioni col PRA.
+      // Attenzione: senza «il» (portaledeltrasporto.it) è un sito di pubblicità, non quello ufficiale.
+      { href: "https://www.ilportaledeltrasporto.it/web/ptr/", label: "Portale del Trasporto", roles: ["responsabile"], esterno: true },
     ],
   },
 ];
@@ -266,14 +270,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       const on = cur?.subHref === s.href;
                       return (
                         <li key={s.href}>
-                          <Link
-                            href={s.href}
-                            className={`flex min-h-10 items-center gap-2 rounded px-3 text-[15px] transition-colors ${on ? "bg-white font-semibold text-band" : subAperta(s) ? "text-white/85 hover:bg-white/12" : "text-white/50 hover:bg-white/12"}`}
-                            aria-current={on ? "page" : undefined}
-                          >
-                            {s.label}
-                            {!subAperta(s) && <Lock className="ml-auto size-3.5" aria-label="modulo non attivo" />}
-                          </Link>
+                          {s.esterno ? (
+                            <a href={s.href} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center gap-2 rounded px-3 text-[15px] text-white/85 transition-colors hover:bg-white/12">
+                              {s.label}
+                              <ExternalLink className="ml-auto size-3.5" aria-label="si apre in un'altra scheda" />
+                            </a>
+                          ) : (
+                            <Link
+                              href={s.href}
+                              className={`flex min-h-10 items-center gap-2 rounded px-3 text-[15px] transition-colors ${on ? "bg-white font-semibold text-band" : subAperta(s) ? "text-white/85 hover:bg-white/12" : "text-white/50 hover:bg-white/12"}`}
+                              aria-current={on ? "page" : undefined}
+                            >
+                              {s.label}
+                              {!subAperta(s) && <Lock className="ml-auto size-3.5" aria-label="modulo non attivo" />}
+                            </Link>
+                          )}
                         </li>
                       );
                     })}
@@ -339,6 +350,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <nav className="flex gap-1 overflow-x-auto px-3 pb-2" aria-label={`Sezioni di ${cur?.area?.label}`}>
               {subTabs.map((s) => {
                 const on = cur?.subHref === s.href;
+                if (s.esterno)
+                  return (
+                    <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer" className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold text-white/85 hover:bg-white/12">
+                      {s.label}
+                      <ExternalLink className="size-3.5" aria-label="si apre in un'altra scheda" />
+                    </a>
+                  );
                 return (
                   <Link
                     key={s.href}
@@ -434,14 +452,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <ul className="grid grid-cols-2 gap-1.5 px-2">
                   {a.subs.map((sub) => (
                     <li key={sub.href}>
-                      <Link
-                        href={sub.href}
-                        onClick={() => setMore(false)}
-                        className={`flex min-h-12 items-center gap-2 rounded-md border px-3 text-[15px] font-semibold ${cur?.subHref === sub.href ? "border-band bg-band-tint text-band" : subAperta(sub) ? "border-hair text-ink" : "border-hair text-ink-3"}`}
-                      >
-                        {sub.label}
-                        {!subAperta(sub) && <Lock className="ml-auto size-4 shrink-0" aria-label="modulo non attivo" />}
-                      </Link>
+                      {sub.esterno ? (
+                        <a
+                          href={sub.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setMore(false)}
+                          className="flex min-h-12 items-center gap-2 rounded-md border border-hair px-3 text-[15px] font-semibold text-ink"
+                        >
+                          {sub.label}
+                          <ExternalLink className="ml-auto size-4 shrink-0" aria-label="si apre in un'altra scheda" />
+                        </a>
+                      ) : (
+                        <Link
+                          href={sub.href}
+                          onClick={() => setMore(false)}
+                          className={`flex min-h-12 items-center gap-2 rounded-md border px-3 text-[15px] font-semibold ${cur?.subHref === sub.href ? "border-band bg-band-tint text-band" : subAperta(sub) ? "border-hair text-ink" : "border-hair text-ink-3"}`}
+                        >
+                          {sub.label}
+                          {!subAperta(sub) && <Lock className="ml-auto size-4 shrink-0" aria-label="modulo non attivo" />}
+                        </Link>
+                      )}
                     </li>
                   ))}
                 </ul>

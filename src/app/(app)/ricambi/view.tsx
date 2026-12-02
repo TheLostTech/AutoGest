@@ -51,7 +51,8 @@ function Magazzino() {
     conteggi.set(`cat:${t.category}`, (conteggi.get(`cat:${t.category}`) ?? 0) + 1);
   }
   const list = parts.filter((p) => {
-    if (status !== "tutti" && p.status !== status) return false;
+    // I pezzi buttati spariscono dall'elenco: si vedono solo scegliendo lo stato «scartato» (o nell'area rottami)
+    if (status === "tutti" ? p.status === "scartato" : p.status !== status) return false;
     if (type.startsWith("cat:") ? typeById(p.typeId).category !== type.slice(4) : type && p.typeId !== type) return false;
     if (area && p.location?.mag !== area) return false;
     if (quick === "senza-posizione" && (p.location || !(p.status === "disponibile" || p.status === "bozza"))) return false;

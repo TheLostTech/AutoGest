@@ -20,6 +20,7 @@ import type { Location } from "@/lib/types";
 import { PartLabel } from "@/components/PartLabel";
 import { Lifecycle } from "@/components/Lifecycle";
 import { Bloccato } from "@/components/ModuloBloccato";
+import { MotivoScarto } from "@/components/MotivoScarto";
 import { hrefOrdine, ordineBancoDaLiberare } from "@/lib/moduli";
 import { useModuli } from "@/lib/use-moduli";
 import { Button, Empty, ListingChip, Notice, Panel, PartImage, Plate, StatusChip } from "@/components/ui";
@@ -33,6 +34,7 @@ export default function SchedaRicambio() {
   const v = p ? s.vehicles.find((x) => x.id === p.vehicleId) : undefined;
   const [loc, setLoc] = useState<Location | undefined>(p?.location);
   const [editLoc, setEditLoc] = useState(false);
+  const [butta, setButta] = useState(false);
   const [price, setPrice] = useState(p?.price ? String(p.price) : "");
   const [msg, setMsg] = useState<{ tone: "ok" | "danger"; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -397,22 +399,23 @@ export default function SchedaRicambio() {
               {p.status === "invendibile" && (
                 <Button variant="secondary" size="sm" onClick={() => s.setPartStatus(p.id, "bozza", "Rimesso in lavorazione per verifica")}>Rimetti in verifica</Button>
               )}
-              {p.status !== "venduto" && p.status !== "scartato" && p.status !== "riservato" && (
-                // Scarto: il pezzo va nell'area rottami, si vende a peso con il ritiro
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={() => {
-                    const r = prompt("Motivo dello scarto (es. rotto, invendibile):");
-                    if (!r?.trim()) return;
-                    const res = s.scrapPart(p.id, r.trim());
+              {p.status !== "venduto" && p.status !== "scartato" && p.status !== "riservato" && !butta && (
+                // Scarto: deteriorato o testato e non funzionante. Esce dal magazzino e dalle vendite, va nell'area rottami
+                <Button variant="danger" size="sm" onClick={() => setButta(true)}>
+                  Butta il pezzo
+                </Button>
+              )}
+              {butta && p.status !== "scartato" && (
+                <MotivoScarto
+                  onAnnulla={() => setButta(false)}
+                  onConferma={(motivo) => {
+                    const res = s.scrapPart(p.id, motivo);
+                    setButta(false);
                     if (!res.ok) return flash("danger", res.error);
                     setLoc(undefined);
-                    flash("ok", `${p.id} messo nei rottami: portalo nell'area rottami`);
+                    flash("ok", `${p.id} buttato (${motivo}): non è più in magazzino né in vendita. Portalo nell'area rottami.`);
                   }}
-                >
-                  Scarta nei rottami
-                </Button>
+                />
               )}
               <Button variant="quiet" size="sm" onClick={() => { s.printLabel(p.id); s.log({ entity: "ricambio", entityId: p.id, action: "Etichetta danneggiata segnalata", detail: "Sostituita con ristampa, stesso ID" }); flash("ok", "Ristampa registrata: l'ID non cambia"); window.open(`/etichetta/${p.id}`, "_blank"); }}>
                 Etichetta danneggiata
