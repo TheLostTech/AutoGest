@@ -147,12 +147,14 @@ export function compatVehicles(
 
 export function aspectsFor(d: {
   marca?: string;
+  motore?: string; // codice motore del veicolo d'origine (P.5 del libretto)
   oem?: string;
   lato?: string;
   tipo: string;
 }): Record<string, string> {
   const r: Record<string, string> = { Tipo: d.tipo };
   if (d.marca) r["Marca"] = d.marca;
+  if (d.motore) r["Codice motore"] = d.motore;
   if (d.oem) r["Numero ricambio produttore"] = d.oem;
   if (d.lato) r["Posizionamento sul veicolo"] = d.lato;
   return r;

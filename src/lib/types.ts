@@ -35,9 +35,23 @@ export interface Vehicle {
   createdBy: string;
   weightKg?: number; // peso alla pesa all'ingresso (obbligatoria: All. I p. 2.1 f-bis D.Lgs. 209/2003)
   massaLibretto?: number; // massa in ordine di marcia da libretto (campo G), dai dati della targa
+  codiceMotore?: string; // (P.5) del libretto: lo ereditano tutti i pezzi (scheda, etichetta, ricerca, annunci)
+  cilindrataCc?: number; // (P.1) del libretto
+  potenzaKw?: number; // (P.2) del libretto
+  primaImmatricolazione?: string; // (B) del libretto, AAAA-MM-GG
   bonifica?: Bonifica;
   // Pratica: conferimento → documenti → visura → presa in carico → radiazione
-  conferente?: { tipo: ConferenteTipo; nome: string; cf?: string; documento?: string }; // cf = codice fiscale o partita IVA
+  conferente?: {
+    tipo: ConferenteTipo;
+    nome: string;
+    cf?: string; // codice fiscale o partita IVA
+    documento?: string; // documento d'identità in una riga (tipo, numero, chi l'ha rilasciato, scadenza)
+    doc?: DocumentoIdentita; // gli stessi dati campo per campo, da ricopiare sul portale
+  };
+  // Proprietario, quando non è chi consegna: dai suoi documenti, per la presa in carico e la radiazione
+  proprietario?: { nome: string; cf?: string; documento?: string; doc?: DocumentoIdentita };
+  // Foto dei documenti ricevuti al passo 1, al posto delle fotocopie: diventano gli allegati della pratica. Le vede solo l'ufficio
+  fotoDocumenti?: FotoDocumento[];
   documenti?: string[]; // chiavi dei documenti ricevuti (vedi pratica.ts)
   // Esito della visura: con Openapi lo registra l'ufficio leggendo il PDF (pdf = indirizzo del file sul server)
   visura?: { at: string; fermo: boolean; intestatario: string; pdf?: string; fonte?: "simulata" | "openapi" | "portale" }; // portale: solo il fermo, guardato a mano sul portale del RVFU
@@ -65,6 +79,28 @@ export interface Vehicle {
 }
 
 export type ConferenteTipo = "privato" | "azienda" | "concessionaria" | "assicurazione" | "ente";
+
+// Documento d'identità di chi consegna (vedi documenti-identita.ts). scadenza = AAAA-MM-GG.
+// intestatario = nome sul documento, quando consegna una persona per conto di una ditta.
+export type TipoDocumento = "cie" | "ci" | "patente" | "passaporto" | "altro";
+export interface DocumentoIdentita {
+  tipo: TipoDocumento;
+  numero: string;
+  scadenza?: string;
+  rilasciatoDa?: string;
+  intestatario?: string;
+}
+// Foto salvate negli allegati dell'azienda (url = /api/allegati/…jpg). Elenco e significato in acquisizione.ts
+export type CosaFoto =
+  | "cf" | "fronte" | "retro" // chi consegna
+  | "prop-fronte" | "prop-retro" // proprietario, se è un altro
+  | "libretto" | "libretto-retro" | "proprieta" | "targa-ant" | "targa-post" // veicolo
+  | "delega" | "denuncia" | "attestazione"; // altri documenti
+export interface FotoDocumento {
+  cosa: CosaFoto;
+  url: string;
+  at: string;
+}
 
 // ——— Ambiente: bonifica, registro di carico e scarico, formulari ———
 

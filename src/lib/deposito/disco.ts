@@ -121,6 +121,12 @@ export function depositoDisco(): Deposito {
       }
     },
 
+    async eliminaFile(aziendaId, cartella, nome) {
+      await unlink(percorsoFile(aziendaId, cartella, nome)).catch((e) => {
+        if (!assente(e)) throw e;
+      });
+    },
+
     async togliAzienda(aziendaId) {
       await rm(cartellaAzienda(aziendaId), { recursive: true, force: true });
     },

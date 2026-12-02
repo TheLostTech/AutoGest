@@ -13,6 +13,8 @@ export interface SpazioFile {
   /** false se `soloSeNuovo` e il file c'era già. */
   salva(percorso: string, dati: Uint8Array, soloSeNuovo: boolean): Promise<boolean>;
   leggi(percorso: string): Promise<Buffer | null>;
+  /** Toglie un file; se non c'è, niente. */
+  elimina(percorso: string): Promise<void>;
   /** Toglie tutti i file sotto `<prefisso>/`. */
   togliSotto(prefisso: string): Promise<void>;
 }
@@ -134,6 +136,10 @@ export function creaDepositoPostgres(p: Pool, spazio: SpazioFile): Deposito {
       return spazio.leggi(percorsoFile(aziendaId, cartella, nome));
     },
 
+    async eliminaFile(aziendaId, cartella, nome) {
+      return spazio.elimina(percorsoFile(aziendaId, cartella, nome));
+    },
+
     async togliAzienda(aziendaId) {
       azienda(aziendaId);
       await p.query("delete from documento where azienda_id = $1", [aziendaId]);
@@ -213,6 +219,11 @@ function spazioSupabase(url: string, chiave: string, bucket: string): SpazioFile
         throw errore("lettura", error);
       }
       return Buffer.from(await data.arrayBuffer());
+    },
+
+    async elimina(percorso) {
+      const { error } = await b().remove([percorso]);
+      if (error && !nonTrovato(error)) throw errore("rimozione", error);
     },
 
     async togliSotto(prefisso) {

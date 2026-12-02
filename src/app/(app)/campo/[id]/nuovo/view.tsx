@@ -299,7 +299,10 @@ function NuovoPezzo() {
           <p className="rounded-md bg-carton px-4 py-3 text-[15px]">
             <span className="text-ink-3">Descrizione: </span>
             <b>{description}</b>
-            <span className="block text-sm text-ink-3">da {v.id} · {v.plate} · pratica {v.dossier.number || "da registrare"}</span>
+            <span className="block text-sm text-ink-3">
+              da {v.id} · {v.plate} · pratica {v.dossier.number || "da registrare"}
+              {v.codiceMotore && ` · motore ${v.codiceMotore}`}
+            </span>
           </p>
         )}
       </div>

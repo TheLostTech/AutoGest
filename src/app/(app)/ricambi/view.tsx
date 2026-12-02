@@ -60,7 +60,7 @@ function Magazzino() {
     if (quick === "mancanti" && (!p.missingSince || !active(p))) return false;
     const v = vById.get(p.vehicleId);
     const t = typeById(p.typeId);
-    return corrisponde(q, [p.id, p.description, t.name, t.category, p.misura, p.oem, p.legacyCode, p.manufacturer, p.vehicleId, v?.plate, v?.make, v?.model, p.pastDossier?.number, p.pastDossier?.plate]);
+    return corrisponde(q, [p.id, p.description, t.name, t.category, p.misura, p.oem, p.legacyCode, p.manufacturer, p.vehicleId, v?.plate, v?.make, v?.model, v?.codiceMotore, p.pastDossier?.number, p.pastDossier?.plate]);
   });
   // Tipologie che corrispondono a quello che si scrive: un tocco e diventano il filtro
   const tipiTrovati = q.trim() && !type ? cercaTipologie(q, PART_TYPES).slice(0, 8) : [];

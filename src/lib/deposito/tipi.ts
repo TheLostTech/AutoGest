@@ -43,6 +43,8 @@ export interface Deposito {
     opz?: { soloSeNuovo?: boolean },
   ): Promise<boolean>;
   leggiFile(aziendaId: string, cartella: CartellaFile, nome: string): Promise<Buffer | null>;
+  /** Toglie un file (es. la foto di un documento rifatta). Se non c'è, niente. */
+  eliminaFile(aziendaId: string, cartella: CartellaFile, nome: string): Promise<void>;
   /** Toglie documenti e file dell'azienda. */
   togliAzienda(aziendaId: string): Promise<void>;
   aggiornaContoAccount<R>(

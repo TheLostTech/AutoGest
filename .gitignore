@@ -49,6 +49,7 @@ next-env.d.ts
 
 # lettore codici (copiato da node_modules a ogni npm install)
 /public/zxing/
+/public/tesseract/
 
 # Cache Python degli script Blender
 __pycache__/

@@ -47,7 +47,7 @@ export function buildAnnuncio(seed: Part[], vehicles: Vehicle[], id: string, at:
     titolo,
     descrizione,
     testoModificato: false,
-    caratteristiche: aspectsFor({ marca: v?.make, oem: p.oem, lato: p.side, tipo: t.name }),
+    caratteristiche: aspectsFor({ marca: v?.make, motore: v?.codiceMotore, oem: p.oem, lato: p.side, tipo: t.name }),
     gpsr: gpsrFor(v?.year, v?.make),
     negozio: { stato: "online" },
     createdAt: at,
@@ -92,7 +92,7 @@ export function fieldsFromPart(p: Part, vehicles: Vehicle[]): Pick<Annuncio, "ch
     condition: p.condition,
     oem: p.oem,
     spedibile,
-    caratteristiche: aspectsFor({ marca: v?.make, oem: p.oem, lato: p.side, tipo: t.name }),
+    caratteristiche: aspectsFor({ marca: v?.make, motore: v?.codiceMotore, oem: p.oem, lato: p.side, tipo: t.name }),
   };
 }
 

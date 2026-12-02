@@ -7,8 +7,6 @@ import { CircleAlert, Check, Copy, ExternalLink, FileText, Layers, Loader2, Prin
 import { useStore } from "@/lib/store";
 import {
   ATTESTAZIONE,
-  cfNorm,
-  cfOk,
   CODICI_RADIAZIONE,
   CONFERENTI,
   DISTRUZIONE,
@@ -28,12 +26,20 @@ import {
 import { dateIt } from "@/lib/logic";
 import { scadenzaRadiazione } from "@/lib/radiazioni";
 import { useSessione } from "@/lib/accesso/client";
+import { allegatoValido } from "@/lib/acquisizione";
 
 // Importi ufficiali con i centesimi (es. emolumenti 13,50 €)
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
-import type { ConferenteTipo, Vehicle } from "@/lib/types";
+import type { Vehicle } from "@/lib/types";
 import { Button, Panel } from "./ui";
 import { fetchAzienda } from "@/lib/accesso/azienda-client";
+import { giornoIt, tipoDocumentoLabel } from "@/lib/documenti-identita";
+import { ChiConsegna, FotoDocumenti } from "./ChiConsegna";
+import { ScaricaFascicolo } from "./ScaricaFascicolo";
+import { PER_DISTRUZIONE, PER_PRESA } from "@/lib/acquisizione";
+
+// Foto del passo 1 che entrano nel fascicolo della radiazione (le targhe no: servono alla distruzione)
+const fascicoloDaFoto = PER_PRESA.concat("attestazione", "denuncia");
 
 // La pratica come percorso RVFU: un passo alla volta, l'azione compare solo sul passo attuale.
 export function PraticaPanel({ v }: { v: Vehicle }) {
@@ -41,16 +47,10 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
   const steps = praticaSteps(v);
   // La pratica la gestisce l'ufficio: gli altri ruoli la vedono in sola lettura
   const canEdit = role === "accettazione" || role === "responsabile";
-  const [tipo, setTipo] = useState<ConferenteTipo>(v.conferente?.tipo ?? "privato");
-  const [nome, setNome] = useState(v.conferente?.nome ?? "");
-  const [cf, setCf] = useState(v.conferente?.cf ?? "");
-  const [docId, setDocId] = useState(v.conferente?.documento ?? "");
   // 30 giorni dalla consegna e dal certificato (art. 5 c. 8 D.Lgs. 209/2003); prima della presa in carico si conta dall'ingresso
   const deadline = scadenzaRadiazione(v.presaInCarico ? v : { presaInCarico: { at: v.intakeAt, by: "" } })!;
   const rad = v.radiazione;
   const dal = distruzioneDal(v);
-  const changed =
-    tipo !== v.conferente?.tipo || nome.trim() !== (v.conferente?.nome ?? "") || cfNorm(cf) !== (v.conferente?.cf ?? "") || docId.trim() !== (v.conferente?.documento ?? "");
 
   const toggleDoc = (key: string, on: boolean) => {
     const docs = new Set(v.documenti ?? []);
@@ -76,27 +76,8 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
         >
           {steps.docs !== "fatto" && (
             <div className="space-y-3">
-              <div className="grid gap-2">
-                <select className="field h-11" value={tipo} onChange={(e) => setTipo(e.target.value as ConferenteTipo)} aria-label="Tipo di conferente">
-                  {CONFERENTI.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
-                </select>
-                <input className="field h-11" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome e cognome o ragione sociale" aria-label="Nome di chi consegna" />
-                <input className="field code h-11 uppercase" value={cf} onChange={(e) => setCf(e.target.value)} placeholder={tipo === "privato" ? "Codice fiscale" : "Partita IVA o codice fiscale"} aria-label="Codice fiscale o partita IVA" />
-                {cf && !cfOk(cf) && <span className="text-sm font-medium text-danger">16 caratteri per il codice fiscale, 11 cifre per la partita IVA</span>}
-                <input className="field h-11" value={docId} onChange={(e) => setDocId(e.target.value)} placeholder="Documento d'identità (tipo e numero)" aria-label="Documento d'identità" />
-                {changed && (
-                  <Button
-                    size="sm"
-                    className="h-11 justify-self-start"
-                    disabled={!nome.trim() || !cfOk(cf)}
-                    onClick={() =>
-                      updateVehicle(v.id, { conferente: { tipo, nome: nome.trim(), cf: cfNorm(cf), documento: docId.trim() || undefined } }, "Dati di chi consegna registrati", `${tipo} · ${nome.trim()}`)
-                    }
-                  >
-                    Salva
-                  </Button>
-                )}
-              </div>
+              {/* Riparte dai dati salvati quando cambiano: archivio arrivato dal server dopo l'apertura, salvataggio, altro telefono */}
+              <ChiConsegna key={JSON.stringify([v.conferente, v.proprietario, v.fotoDocumenti, v.codiceMotore, v.vin, v.documenti])} v={v} />
               {v.conferente?.cf && (
                 <ul className="grid gap-1">
                   {docsFor(v).map((d) => (
@@ -112,9 +93,13 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
             </div>
           )}
           {steps.docs === "fatto" && (
-            <p className="text-sm text-ink-3">
-              {docsFor(v).filter((d) => v.documenti?.includes(d.key)).length} documenti ritirati{v.conferente?.documento ? ` · ${v.conferente.documento}` : ""}
-            </p>
+            <div className="space-y-2">
+              <p className="text-sm text-ink-3">
+                {docsFor(v).filter((d) => v.documenti?.includes(d.key)).length} documenti ritirati{v.conferente?.documento ? ` · ${v.conferente.documento}` : ""}
+              </p>
+              <FotoDocumenti foto={v.fotoDocumenti} />
+              <RivediDocumenti v={v} />
+            </div>
           )}
         </Step>
 
@@ -195,7 +180,7 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
           {steps.presa === "attuale" && <PresaInCarico v={v} />}
           {steps.presa === "fatto" && (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-              {v.presaInCarico?.crd ? (
+              {allegatoValido(v.presaInCarico?.crd) ? (
                 <a href={v.presaInCarico.crd} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-[15px] font-semibold text-band">
                   <Printer className="size-4" aria-hidden /> Stampa il CRD (PDF del portale)
                 </a>
@@ -234,7 +219,7 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
           note={
             ((rad?.stato === "completata" && rad.ricevuta) || (rad?.stato === "da integrare" && rad.integrazione)) && (
               <span className="block space-y-2">
-                {rad.stato === "completata" && rad.ricevuta && (
+                {rad.stato === "completata" && allegatoValido(rad.ricevuta) && (
                   <a className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-band underline-offset-2 hover:underline" href={rad.ricevuta} target="_blank" rel="noreferrer">
                     <FileText className="size-4" aria-hidden /> Apri la ricevuta di avvenuta radiazione
                   </a>
@@ -332,8 +317,25 @@ function PresaInCarico({ v }: { v: Vehicle }) {
     ["Marca e modello", `${v.make} ${v.model}`.trim()],
     ["Chi consegna", v.conferente?.nome],
     ["Codice fiscale o P. IVA", v.conferente?.cf],
-    ["Documento d'identità", v.conferente?.documento],
-    ["Proprietario (dalla visura)", proprietario],
+    // Il documento campo per campo, come lo chiede il portale (pratiche di prima: la riga scritta a mano)
+    ...((d): [string, string | undefined][] =>
+      d
+        ? [
+            ["Tipo di documento", tipoDocumentoLabel(d.tipo)],
+            ["Numero del documento", d.numero],
+            ["Rilasciato da", d.rilasciatoDa],
+            ["Scadenza del documento", d.scadenza && giornoIt(d.scadenza)],
+            ["Nome sul documento", d.intestatario],
+          ]
+        : [["Documento d'identità", v.conferente?.documento]])(v.conferente?.doc),
+    // Proprietario dai suoi documenti (passo 1), altrimenti dalla visura
+    ...(v.proprietario
+      ? ([
+          ["Proprietario", v.proprietario.nome],
+          ["Codice fiscale del proprietario", v.proprietario.cf],
+          ["Documento del proprietario", v.proprietario.documento],
+        ] as [string, string | undefined][])
+      : ([["Proprietario (dalla visura)", proprietario]] as [string, string | undefined][])),
   ];
 
   return (
@@ -359,6 +361,7 @@ function PresaInCarico({ v }: { v: Vehicle }) {
             ))}
         </dl>
       </div>
+      <FotoDocumenti foto={v.fotoDocumenti} solo={PER_PRESA} titolo="Copie dei documenti da caricare sul portale" />
       <div className="grid gap-2">
         <input
           className="field code h-11 uppercase"
@@ -716,6 +719,8 @@ function InvioRadiazione({ v }: { v: Vehicle }) {
           </label>
         ))}
       </fieldset>
+      <FotoDocumenti foto={v.fotoDocumenti} solo={fascicoloDaFoto} titolo="Foto dei documenti dal passo 1, nel fascicolo" />
+      <ScaricaFascicolo v={v} />
       <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 text-sm">
         {esente ? (
           <>
@@ -895,6 +900,7 @@ function Distruzione({ v }: { v: Vehicle }) {
 
   return (
     <div className="space-y-2.5">
+      <FotoDocumenti foto={v.fotoDocumenti} solo={PER_DISTRUZIONE} titolo="Foto delle targhe ritirate" />
       <fieldset className="space-y-1">
         <legend className="text-sm font-semibold">Cosa è stato distrutto</legend>
         {DISTRUZIONE.map((d) => (
@@ -967,4 +973,16 @@ function Step({
       </div>
     </li>
   );
+}
+
+// Passo 1 già chiuso: documenti arrivati dopo (targhe staccate, delega) o foto da rifare, senza riaprire la pratica
+function RivediDocumenti({ v }: { v: Vehicle }) {
+  const [aperto, setAperto] = useState(false);
+  if (!aperto)
+    return (
+      <button type="button" className="min-h-10 text-sm font-semibold text-band" onClick={() => setAperto(true)}>
+        Aggiungi o rifai documenti
+      </button>
+    );
+  return <ChiConsegna key={JSON.stringify([v.conferente, v.proprietario, v.fotoDocumenti, v.codiceMotore, v.vin, v.documenti])} v={v} />;
 }

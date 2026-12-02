@@ -64,6 +64,7 @@ function spazioInMemoria(): SpazioFile {
       return true;
     },
     leggi: async (percorso) => m.get(percorso) ?? null,
+    elimina: async (percorso) => void m.delete(percorso),
     async togliSotto(prefisso) {
       for (const k of [...m.keys()]) if (k.startsWith(`${prefisso}/`)) m.delete(k);
     },
@@ -112,6 +113,7 @@ function finto(righe: (q: string) => unknown[] = () => []) {
 const nessunFile: SpazioFile = {
   salva: async () => assert.fail("nessun file"),
   leggi: async () => assert.fail("nessun file"),
+  elimina: async () => assert.fail("nessun file"),
   togliSotto: async () => assert.fail("nessun file"),
 };
 // I limiti di tempo della transazione (SQL_TEMPI) compaiono come "tempi"
@@ -217,17 +219,20 @@ test("file: percorso <azienda>/<cartella>/<nome>; togliAzienda toglie righe e og
   const spazio: SpazioFile = {
     salva: async (p, _d, solo) => (visti.push(`salva ${p} ${solo}`), true),
     leggi: async (p) => (visti.push(`leggi ${p}`), null),
+    elimina: async (p) => void visti.push(`elimina ${p}`),
     togliSotto: async (p) => void visti.push(`togli ${p}`),
   };
   const d = creaDepositoPostgres(f.pool, spazio);
   await d.salvaFile("az-1", "visure", "v.pdf", new Uint8Array([1]), { soloSeNuovo: true });
   await d.salvaFile("az-1", "foto", "f.jpg", new Uint8Array([1]));
   await d.leggiFile("az-1", "allegati", "a.pdf");
+  await d.eliminaFile("az-1", "allegati", "doc.jpg");
   await d.togliAzienda("az-1");
   assert.deepEqual(visti, [
     "salva az-1/visure/v.pdf true",
     "salva az-1/foto/f.jpg false",
     "leggi az-1/allegati/a.pdf",
+    "elimina az-1/allegati/doc.jpg",
     "togli az-1/foto",
     "togli az-1/allegati",
     "togli az-1/visure",

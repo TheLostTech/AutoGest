@@ -10,6 +10,7 @@ import { moduloDi } from "@/lib/moduli";
 import { useModuli } from "@/lib/use-moduli";
 import { ModuloBloccato } from "@/components/ModuloBloccato";
 import { useSessione } from "@/lib/accesso/client";
+import { allegatoValido } from "@/lib/acquisizione";
 
 // Riepilogo della presa in carico per chi consegna il veicolo. Il certificato valido è il CRD che emette il portale
 // del RVFU (DPR 177/2022, art. 2): se il PDF è allegato alla pratica, qui c'è il pulsante per stamparlo.
@@ -44,7 +45,7 @@ export default function Certificato() {
           Il certificato valido è il CRD stampato dal portale del RVFU, in due copie: una al cliente, l&apos;altra firmata resta a te. Questo è il riepilogo dei dati della pratica.
         </p>
         <span className="flex flex-wrap gap-2">
-          {v.presaInCarico.crd && (
+          {allegatoValido(v.presaInCarico.crd) && (
             <a href={v.presaInCarico.crd} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-md bg-band px-4 font-semibold text-white">
               <FileText className="size-5" aria-hidden /> Apri il CRD del portale
             </a>

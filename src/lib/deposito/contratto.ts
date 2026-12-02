@@ -57,6 +57,15 @@ export function provaContratto(nome: string, crea: () => Promise<Deposito>, puli
     assert.deepEqual([...(await d.leggiFile(A, "allegati", "x.pdf"))!], [1, 2]);
   });
 
+  t("file: eliminaFile toglie solo quel file, anche se non c'è", async (d) => {
+    await d.salvaFile(A, "allegati", "doc1.jpg", Uint8Array.from([1]));
+    await d.salvaFile(A, "allegati", "doc2.jpg", Uint8Array.from([2]));
+    await d.eliminaFile(A, "allegati", "doc1.jpg");
+    assert.equal(await d.leggiFile(A, "allegati", "doc1.jpg"), null);
+    assert.deepEqual([...(await d.leggiFile(A, "allegati", "doc2.jpg"))!], [2]);
+    await d.eliminaFile(A, "allegati", "assente.jpg");
+  });
+
   t("file di un'altra azienda non si vede", async (d) => {
     await d.salvaFile(A, "visure", "v.pdf", Uint8Array.from([5]));
     assert.equal(await d.leggiFile(B, "visure", "v.pdf"), null);

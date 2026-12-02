@@ -35,3 +35,9 @@ test("tutte le parole devono esserci, in campi diversi va bene", () => {
 test("gli accenti non contano", () => {
   assert.ok(corrisponde("velocita", ["Sensore velocità"]));
 });
+
+test("il codice motore del veicolo trova il pezzo, anche scritto minuscolo o con lo spazio", () => {
+  const campi = ["R-002301", "Alternatore Fiat Punto", "Alternatore", "Motore", "V-000119", "AB123CD", "Fiat", "Punto", "188A7000"];
+  for (const q of ["188A7000", "188a7000", "188A 7000", "alternatore 188A7000"]) assert.ok(corrisponde(q, campi), q);
+  assert.ok(!corrisponde("199A2000", campi));
+});
