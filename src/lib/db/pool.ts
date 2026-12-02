@@ -54,13 +54,19 @@ export function opzioniPool(url: string, fileCa: string = FILE_CA): PoolConfig {
   return { connectionString, max: 3, Client: ClientConAttesa, connectionTimeoutMillis: ATTESA_POOL_MS, ssl: { ca } };
 }
 
+/**
+ * Indirizzo del database: DATABASE_URL, oppure POSTGRES_URL messo su Vercel dal collegamento Supabase–Vercel
+ * (il pooler in modalità transazione, porta 6543, come serve qui).
+ */
+export const indirizzoDatabase = (env: Record<string, string | undefined> = process.env): string | undefined => env.DATABASE_URL || env.POSTGRES_URL || undefined;
+
 // Un solo pool per processo, sulla globalThis: le route di Next possono avere ognuna la propria copia del modulo.
 const g = globalThis as typeof globalThis & { __poolPostgres?: Pool };
 
 export function pool(): Pool {
   if (g.__poolPostgres) return g.__poolPostgres;
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL mancante");
+  const url = indirizzoDatabase();
+  if (!url) throw new Error("DATABASE_URL (o POSTGRES_URL) mancante");
   const p = new Pool(opzioniPool(url));
   // Una connessione inattiva che cade (riavvio del database, rete) non deve spegnere il server: il pool ne apre un'altra
   p.on("error", (e) => console.error("[db] connessione al database persa:", e.message));
