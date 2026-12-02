@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { NuovaOgniVolta } from "@/components/NuovaOgniVolta";
 import { Camera, Keyboard, Loader2, Search } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Button, Field, Notice, PageTitle, Panel, Plate } from "@/components/ui";
@@ -11,7 +12,18 @@ import { pesoDiverso } from "@/lib/stime";
 import { savePhoto, lookupPlate, OCR_SAMPLES, PLATE_RE, simulateOcr, VIN_RE, type OcrResult } from "@/lib/services";
 import { useModuli } from "@/lib/use-moduli";
 
-export default function NuovoVeicolo() {
+// Ogni «Nuovo ingresso» parte da un modulo vuoto: senza, ricompariva il veicolo appena registrato
+export default function Page() {
+  return (
+    <Suspense>
+      <NuovaOgniVolta>
+        <NuovoVeicolo />
+      </NuovaOgniVolta>
+    </Suspense>
+  );
+}
+
+function NuovoVeicolo() {
   const router = useRouter();
   const { vehicles, addVehicle, log } = useStore();
   const moduli = useModuli();

@@ -13,11 +13,15 @@ import type { Condition, Location, Part } from "@/lib/types";
 import { ShippingChoice } from "@/components/ShippingChoice";
 import { asksShipping } from "@/lib/spedizione";
 import { TypePicker } from "@/components/TypePicker";
+import { NuovaOgniVolta } from "@/components/NuovaOgniVolta";
 
 export default function Page() {
   return (
     <Suspense>
-      <Conta />
+      {/* Ogni conta parte da capo: senza, riapparirebbe la conta già chiusa */}
+      <NuovaOgniVolta>
+        <Conta />
+      </NuovaOgniVolta>
     </Suspense>
   );
 }

@@ -95,7 +95,7 @@ export default function Certificato() {
             {row("Nome", v.conferente?.nome ?? "—")}
             {row("Codice fiscale / P. IVA", <span className="code">{v.conferente?.cf ?? "—"}</span>)}
             {row("Documento d'identità", v.conferente?.documento ?? "—")}
-            {row("Intestatario da visura", v.visura?.intestatario ?? "—")}
+            {row("Intestatario da visura", v.visura?.intestatario || "—")}
             {row("Fermo amministrativo", v.visura ? (v.visura.fermo ? `presente${v.documenti?.includes("inutilizzabilita") ? " · attestazione di inutilizzabilità acquisita" : ""}` : "assente") : "—")}
           </dl>
         </section>

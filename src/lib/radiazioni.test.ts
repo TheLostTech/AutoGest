@@ -243,3 +243,23 @@ test("Oggi: una voce sola per i veicoli da radiare e una per ogni richiesta aper
   assert.equal(unica.href, "/veicoli/radiazioni");
   assert.equal(unica.due, scadenzaRadiazione(vs[0]), "scadenza del più urgente");
 });
+
+test("fermo senza attestazione: il veicolo si vede tra i da radiare ma non entra in richiesta", () => {
+  const fermo = veicolo("V-000120", "2026-11-03", { visura: { at: giorno("2026-11-03"), fermo: true, intestatario: "Mario Demo" } });
+  const libero = veicolo("V-000121", "2026-11-04");
+  const righe = elencoDaRadiare([fermo, libero], new Date(giorno("2026-11-20")));
+  assert.equal(righe.length, 2);
+  assert.match(motivoEscluso(fermo)!, /attestazione di inutilizzabilità/);
+  assert.deepEqual(piuUrgenti(righe), ["V-000121"]);
+  assert.ok(!preparaRichiesta([fermo, libero], ["V-000120"]).ok);
+  const conAttestazione = { ...fermo, documenti: ["libretto", "proprieta", "inutilizzabilita"] } as Vehicle;
+  const r = preparaRichiesta([conAttestazione], ["V-000120"], giorno("2026-11-20"));
+  assert.ok(r.ok);
+  assert.ok(r.value.modifiche[0].patch.radiazione?.fascicolo?.includes("inutilizzabilita"));
+  // In Oggi la voce del fermo compare dopo la presa in carico, con l'invito a spuntare l'attestazione
+  const voci = buildAgenda({ vehicles: [fermo], parts: [], orders: [], rules: [] }, "accettazione").filter((i) => i.kind === "pratica");
+  assert.ok(voci.some((i) => i.id === "fermo-V-000120" && /attestazione/.test(i.title)));
+  const prima = buildAgenda({ vehicles: [{ ...fermo, presaInCarico: undefined, radiazione: undefined } as Vehicle], parts: [], orders: [], rules: [] }, "accettazione");
+  assert.ok(prima.some((i) => i.id === "pratica-V-000120"), "prima della presa in carico si va avanti con la pratica");
+  assert.ok(!prima.some((i) => i.id === "fermo-V-000120"));
+});

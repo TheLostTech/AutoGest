@@ -14,6 +14,7 @@ import {
   elencoCsv,
   elencoDaRadiare,
   giorniAllaScadenza,
+  motivoEscluso,
   piuUrgenti,
   preparaRichiesta,
   registraRadiazione,
@@ -51,7 +52,7 @@ export default function Radiazioni() {
   const [fatta, setFatta] = useState<string>();
 
   // Dopo un cambio (da un altro dispositivo, o la richiesta appena fatta) restano scelti solo i veicoli ancora in elenco
-  const sel = righe.filter((r) => scelti.has(r.v.id)).map((r) => r.v.id);
+  const sel = righe.filter((r) => scelti.has(r.v.id) && !motivoEscluso(r.v)).map((r) => r.v.id);
   const scadute = righe.filter((r) => r.livello === "scaduta").length;
   const vicine = righe.filter((r) => r.livello === "oggi" || r.livello === "vicina").length;
   const costi = costiCumulativa(sel.length);
@@ -121,7 +122,9 @@ export default function Radiazioni() {
         <div className="space-y-4">
           {gruppi.map((g) => {
             const rows = righe.filter((r) => r.gruppo === g);
-            const tutti = rows.every((r) => scelti.has(r.v.id));
+            // Un veicolo che non può ancora entrare in richiesta (es. fermo senza attestazione) non si sceglie
+            const sceglibili = rows.filter((r) => !motivoEscluso(r.v));
+            const tutti = sceglibili.length > 0 && sceglibili.every((r) => scelti.has(r.v.id));
             return (
               <Panel
                 key={g}
@@ -129,12 +132,12 @@ export default function Radiazioni() {
                 action={
                   canEdit && (
                     <span className="flex flex-wrap justify-end gap-1">
-                      {rows.length > VEICOLI_PER_RICHIESTA && (
+                      {sceglibili.length > VEICOLI_PER_RICHIESTA && (
                         <Button size="sm" variant="quiet" onClick={() => scegli(piuUrgenti(rows))}>
                           I {VEICOLI_PER_RICHIESTA} più urgenti
                         </Button>
                       )}
-                      <Button size="sm" variant="quiet" onClick={() => scegli(tutti ? [] : rows.map((r) => r.v.id))}>
+                      <Button size="sm" variant="quiet" disabled={sceglibili.length === 0} onClick={() => scegli(tutti ? [] : sceglibili.map((r) => r.v.id))}>
                         {tutti ? "Togli tutti" : "Scegli tutti"}
                       </Button>
                     </span>
@@ -208,9 +211,14 @@ export default function Radiazioni() {
 }
 
 function Riga({ r: { v, scadenza, giorni }, canEdit, scelto, onChange }: { r: RigaRadiazione; canEdit: boolean; scelto: boolean; onChange: (on: boolean) => void }) {
+  const bloccata = motivoEscluso(v);
   return (
-    <label className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 px-4 py-3 ${canEdit ? "cursor-pointer hover:bg-carton" : ""}`}>
-      {canEdit ? <input type="checkbox" className="mt-1 size-6 shrink-0 accent-band" checked={scelto} onChange={(e) => onChange(e.target.checked)} aria-label={`Scegli ${v.id} ${v.plate}`} /> : <span />}
+    <label className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 px-4 py-3 ${canEdit && !bloccata ? "cursor-pointer hover:bg-carton" : ""}`}>
+      {canEdit ? (
+        <input type="checkbox" className="mt-1 size-6 shrink-0 accent-band" disabled={!!bloccata} checked={scelto && !bloccata} onChange={(e) => onChange(e.target.checked)} aria-label={`Scegli ${v.id} ${v.plate}`} />
+      ) : (
+        <span />
+      )}
       <span className="min-w-0">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Link href={`/veicoli/${v.id}#pratica`} className="code text-[20px] font-bold leading-none text-ink hover:text-band">
@@ -226,6 +234,11 @@ function Riga({ r: { v, scadenza, giorni }, canEdit, scelto, onChange }: { r: Ri
           CRD <span className="code text-ink">{v.dossier.number || "—"}</span> · presa in carico il {dateIt(v.presaInCarico!.at)}
         </span>
         {v.radiazione?.stato === "da integrare" && <span className="block text-sm font-semibold text-warn">Da integrare: {v.radiazione.integrazione?.nota}</span>}
+        {bloccata && (
+          <Link href={`/veicoli/${v.id}#pratica`} className="block text-sm font-semibold text-warn underline-offset-2 hover:underline">
+            {bloccata[0].toUpperCase() + bloccata.slice(1)}
+          </Link>
+        )}
       </span>
     </label>
   );

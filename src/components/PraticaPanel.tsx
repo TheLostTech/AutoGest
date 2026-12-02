@@ -6,6 +6,7 @@ import { CircleAlert, Check, Copy, ExternalLink, FileText, Layers, Loader2, Prin
 import { useStore } from "@/lib/store";
 import {
   ATTESTAZIONE,
+  cfNorm,
   cfOk,
   CODICI_RADIAZIONE,
   CONFERENTI,
@@ -13,11 +14,12 @@ import {
   distruzioneDal,
   docsFor,
   fascicoloAuto,
-  fascicoloFor,
+  fascicoloVeicolo,
   identOk,
   nextCertNumber,
   praticaSteps,
   RADIAZIONE,
+  serveAttestazione,
   simulateVisura,
   type CodiceRadiazione,
   type StepState,
@@ -47,7 +49,7 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
   const rad = v.radiazione;
   const dal = distruzioneDal(v);
   const changed =
-    tipo !== v.conferente?.tipo || nome.trim() !== (v.conferente?.nome ?? "") || cf.trim().toUpperCase() !== (v.conferente?.cf ?? "") || docId.trim() !== (v.conferente?.documento ?? "");
+    tipo !== v.conferente?.tipo || nome.trim() !== (v.conferente?.nome ?? "") || cfNorm(cf) !== (v.conferente?.cf ?? "") || docId.trim() !== (v.conferente?.documento ?? "");
 
   const toggleDoc = (key: string, on: boolean) => {
     const docs = new Set(v.documenti ?? []);
@@ -78,7 +80,7 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
                   {CONFERENTI.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                 </select>
                 <input className="field h-11" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome e cognome o ragione sociale" aria-label="Nome di chi consegna" />
-                <input className="field code h-11 uppercase" value={cf} onChange={(e) => setCf(e.target.value)} placeholder="Codice fiscale o partita IVA" aria-label="Codice fiscale o partita IVA" />
+                <input className="field code h-11 uppercase" value={cf} onChange={(e) => setCf(e.target.value)} placeholder={tipo === "privato" ? "Codice fiscale" : "Partita IVA o codice fiscale"} aria-label="Codice fiscale o partita IVA" />
                 {cf && !cfOk(cf) && <span className="text-sm font-medium text-danger">16 caratteri per il codice fiscale, 11 cifre per la partita IVA</span>}
                 <input className="field h-11" value={docId} onChange={(e) => setDocId(e.target.value)} placeholder="Documento d'identità (tipo e numero)" aria-label="Documento d'identità" />
                 {changed && (
@@ -87,7 +89,7 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
                     className="h-11 justify-self-start"
                     disabled={!nome.trim() || !cfOk(cf)}
                     onClick={() =>
-                      updateVehicle(v.id, { conferente: { tipo, nome: nome.trim(), cf: cf.trim().toUpperCase(), documento: docId.trim() || undefined } }, "Dati di chi consegna registrati", `${tipo} · ${nome.trim()}`)
+                      updateVehicle(v.id, { conferente: { tipo, nome: nome.trim(), cf: cfNorm(cf), documento: docId.trim() || undefined } }, "Dati di chi consegna registrati", `${tipo} · ${nome.trim()}`)
                     }
                   >
                     Salva
@@ -123,7 +125,9 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
           title="Visura al PRA"
           summary={
             v.visura
-              ? `${v.visura.fermo ? "Fermo amministrativo presente" : "Nessun fermo"} · intestatario ${v.visura.intestatario} · ${dateIt(v.visura.at)}${v.visura.fonte === "simulata" ? " · simulata" : ""}`
+              ? v.visura.fonte === "portale"
+                ? `${v.visura.fermo ? "Fermo amministrativo presente" : "Nessun fermo"} · controllato sul portale il ${dateIt(v.visura.at)}`
+                : `${v.visura.fermo ? "Fermo amministrativo presente" : "Nessun fermo"} · intestatario ${v.visura.intestatario} · ${dateIt(v.visura.at)}${v.visura.fonte === "simulata" ? " · simulata" : ""}`
               : v.visuraRichiesta
                 ? `Richiesta a Openapi il ${dateIt(v.visuraRichiesta.at)} · ${v.visuraRichiesta.pdf ? "PDF arrivato, esito da registrare" : "in attesa del PDF"}`
                 : "Intestatario, fermi e ipoteche"
@@ -140,10 +144,18 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
                   <span className="block space-y-2 rounded-md bg-warn-bg px-3 py-2 text-sm text-warn">
                     <span className="flex items-start gap-2">
                       <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                      <span>Dal 20/02/2026 il fermo non impedisce la radiazione per demolizione, se c&apos;è l&apos;attestazione di inutilizzabilità del veicolo (art. 5 c. 8-bis D.Lgs. 209/2003). Il proprietario perde eventuali incentivi.</span>
+                      <span>
+                        <b>C&apos;è un fermo amministrativo, ma la pratica va avanti:</b> puoi prendere in carico il veicolo. Per la radiazione serve l&apos;attestazione di inutilizzabilità del veicolo (dal 20/02/2026, art. 5 c. 8-bis D.Lgs. 209/2003): spuntala quando ce l&apos;hai. Il proprietario perde eventuali incentivi.
+                      </span>
                     </span>
                     <label className="flex min-h-10 items-center gap-2.5 font-semibold">
-                      <input type="checkbox" className="size-5 shrink-0 accent-band" disabled={!canEdit || !!v.presaInCarico} checked={!!v.documenti?.includes(ATTESTAZIONE.key)} onChange={(e) => toggleDoc(ATTESTAZIONE.key, e.target.checked)} />
+                      <input
+                        type="checkbox"
+                        className="size-5 shrink-0 accent-band"
+                        disabled={!canEdit || rad?.stato === "richiesta" || rad?.stato === "completata"}
+                        checked={!!v.documenti?.includes(ATTESTAZIONE.key)}
+                        onChange={(e) => toggleDoc(ATTESTAZIONE.key, e.target.checked)}
+                      />
                       {ATTESTAZIONE.label}
                     </label>
                   </span>
@@ -152,7 +164,17 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
             )
           }
         >
-          {steps.visura === "attuale" && <VisuraPra v={v} />}
+          {steps.visura === "attuale" && (
+            <div className="space-y-3">
+              <FermoDalPortale v={v} />
+              <details>
+                <summary className="min-h-10 cursor-pointer text-sm font-semibold text-ink-2">Oppure la visura completa (intestatario, fermi e ipoteche)</summary>
+                <div className="mt-2">
+                  <VisuraPra v={v} />
+                </div>
+              </details>
+            </div>
+          )}
         </Step>
 
         {/* 3 · Presa in carico sul portale del RVFU: il CRD lo emette il portale, qui si registrano numero, data e PDF */}
@@ -204,7 +226,9 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
                 ? `Inviata il ${dateIt(rad.richiestaAt!)} · ${rad.codice ?? RADIAZIONE.codicePratica} ${rad.canale === "agenzia" ? "tramite agenzia" : "nel RVFU"} · in attesa della ricevuta del PRA`
                 : rad?.stato === "da integrare"
                   ? `Il PRA ha chiesto un'integrazione il ${dateIt(rad.integrazione!.at)}: completa il fascicolo e invialo di nuovo entro il ${dateIt(deadline)}`
-                  : `Entro il ${dateIt(deadline)}: 30 giorni dalla consegna e dal certificato. Di solito va nella richiesta cumulativa con gli altri veicoli`
+                  : serveAttestazione(v)
+                    ? `Entro il ${dateIt(deadline)}. C'è un fermo amministrativo: prima spunta l'attestazione di inutilizzabilità al passo 2, poi il veicolo può entrare nella richiesta di radiazione`
+                    : `Entro il ${dateIt(deadline)}: 30 giorni dalla consegna e dal certificato. Di solito va nella richiesta cumulativa con gli altri veicoli`
           }
           note={
             ((rad?.stato === "completata" && rad.ricevuta) || (rad?.stato === "da integrare" && rad.integrazione)) && (
@@ -291,7 +315,10 @@ function PresaInCarico({ v }: { v: Vehicle }) {
   const { accesso } = useSessione();
   const [numero, setNumero] = useState(v.dossier.number ?? "");
   const [quando, setQuando] = useState(() => oraLocale(new Date()));
-  const [pdf, setPdf] = useState<string>();
+  // Il PDF allegato si salva subito sul veicolo: non si perde se la pagina si ricarica o si cambia dispositivo
+  const pdf = v.crdAllegato;
+  const allega = (url: string | undefined) =>
+    updateVehicle(v.id, { crdAllegato: url }, url ? "PDF del CRD allegato" : "PDF del CRD tolto", url ? "presa in carico ancora da registrare" : undefined);
   const adesso = oraLocale(new Date());
   const n = numero.trim();
   const doppio = n ? vehicles.find((x) => x.id !== v.id && x.dossier.number.trim().toUpperCase() === n.toUpperCase()) : undefined;
@@ -345,11 +372,16 @@ function PresaInCarico({ v }: { v: Vehicle }) {
       {!quandoOk && quando && <p className="text-sm text-danger">La data del CRD non può essere nel futuro.</p>}
       {primaIngresso && <p className="text-sm text-warn">La data è prima dell&apos;ingresso registrato ({dateIt(v.intakeAt)}): controllala.</p>}
       {pdf ? (
-        <a className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-band underline-offset-2 hover:underline" href={pdf} target="_blank" rel="noreferrer">
-          <FileText className="size-4" aria-hidden /> PDF del CRD allegato
-        </a>
+        <span className="flex flex-wrap items-center gap-x-4">
+          <a className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-band underline-offset-2 hover:underline" href={pdf} target="_blank" rel="noreferrer">
+            <FileText className="size-4" aria-hidden /> PDF del CRD allegato
+          </a>
+          <button type="button" className="min-h-10 text-sm font-semibold text-ink-3 underline-offset-2 hover:underline" onClick={() => allega(undefined)}>
+            Togli
+          </button>
+        </span>
       ) : (
-        <CaricaPdf label="Allega il PDF del CRD scaricato dal portale" onCaricato={setPdf} />
+        <CaricaPdf label="Allega il PDF del CRD scaricato dal portale" onCaricato={allega} />
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button
@@ -360,6 +392,7 @@ function PresaInCarico({ v }: { v: Vehicle }) {
               v.id,
               {
                 presaInCarico: { at: new Date(quando).toISOString(), by: operatore ? `${operatore.nome}${operatore.assistenza ? " (assistenza)" : ""}` : "Operatore", ...(pdf ? { crd: pdf } : {}) },
+                crdAllegato: undefined,
                 dossier: { ...v.dossier, number: n.toUpperCase(), kind: "Certificato di Rottamazione Digitale", status: "in corso" },
                 radiazione: v.radiazione ?? { stato: "da richiedere" },
               },
@@ -403,6 +436,38 @@ function Copia({ testo, etichetta }: { testo: string; etichetta: string }) {
       {fatto ? <Check className="size-5" aria-hidden /> : <Copy className="size-5" aria-hidden />}
       <span className="sr-only">{fatto ? "Copiato" : "Copia"}</span>
     </button>
+  );
+}
+
+// Passo 2, la strada gratuita: sul portale del RVFU si vede solo se c'è un fermo. Lo si guarda lì e si segna qui:
+// serve per avvisare chi consegna che con il fermo perde eventuali incentivi (il fermo non blocca la pratica).
+function FermoDalPortale({ v }: { v: Vehicle }) {
+  const { updateVehicle } = useStore();
+  const registra = (fermo: boolean) =>
+    updateVehicle(
+      v.id,
+      { visura: { at: new Date().toISOString(), fermo, intestatario: "", fonte: "portale" }, visuraRichiesta: undefined },
+      "Fermo controllato sul portale",
+      fermo ? "fermo amministrativo presente" : "nessun fermo amministrativo",
+    );
+  return (
+    <div className="space-y-2 rounded-md border border-hair bg-carton p-3">
+      <p className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+        Controllo gratuito del fermo sul portale
+        <a href={PORTALE_RVFU} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1.5 text-band">
+          Apri il portale <ExternalLink className="size-4" aria-hidden />
+        </a>
+      </p>
+      <p className="text-sm text-ink-2">Guarda sul portale se c&apos;è un fermo e segna qui cosa vedi: serve per avvisare il cliente che con il fermo perde eventuali incentivi.</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" onClick={() => registra(false)}>
+          Nessun fermo
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => registra(true)}>
+          C&apos;è un fermo
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -606,7 +671,7 @@ function InvioRadiazione({ v }: { v: Vehicle }) {
   // Dopo una richiesta di integrazione le voci spuntate a mano si confermano di nuovo
   const [spuntati, setSpuntati] = useState(() => new Set(r?.stato === "da integrare" ? [] : (r?.fascicolo ?? [])));
   const auto = fascicoloAuto(v);
-  const voci = fascicoloFor(codice);
+  const voci = fascicoloVeicolo(v, codice);
   const pronto = (k: string) => auto.has(k) || spuntati.has(k);
   const completo = voci.every((d) => pronto(d.key));
   const esente = !!CODICI_RADIAZIONE.find((c) => c.value === codice)?.esente;

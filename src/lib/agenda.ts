@@ -4,7 +4,7 @@ import { bonificaStato, isDraft, MISSING_TEXT, missingFields, periodKeyOf, perio
 // Ogni voce ha un ruolo destinatario, una scadenza (se esiste) e porta all'azione.
 import { typeById } from "./catalog";
 import { eerByCode, fmtKg, stockByEer } from "./ambiente";
-import { distruzioneDal, identOk } from "./pratica";
+import { distruzioneDal, identOk, serveAttestazione } from "./pratica";
 import { elencoDaRadiare, richieste } from "./radiazioni";
 import type { Fir, Order, Part, Role, SalesDoc, StockRule, Vehicle, WasteMove } from "./types";
 
@@ -86,18 +86,19 @@ export function buildAgenda(
         due: addDays(v.intakeAt, TERMS.verificaIdentita),
         roles: ["accettazione", "responsabile"],
       });
-    if (v.visura?.fermo && !v.presaInCarico && !v.documenti?.includes("inutilizzabilita"))
+    // Il fermo non ferma la presa in carico: l'attestazione serve per chiedere la radiazione
+    if (serveAttestazione(v) && v.presaInCarico && v.radiazione?.stato !== "completata" && v.radiazione?.stato !== "richiesta")
       items.push({
         id: `fermo-${v.id}`,
         kind: "pratica",
-        title: `Fermo amministrativo su ${v.id}: serve l'attestazione di inutilizzabilità`,
-        detail: `${name(v)} · senza attestazione la presa in carico resta ferma`,
+        title: `Fermo amministrativo su ${v.id}: per la radiazione serve l'attestazione di inutilizzabilità`,
+        detail: `${name(v)} · spuntala nella pratica, poi il veicolo può entrare nella richiesta di radiazione`,
         action: "Apri pratica",
         href: `/veicoli/${v.id}#pratica`,
-        due: v.visura.at,
+        due: addDays(v.presaInCarico.at, TERMS.radiazione),
         roles: ["accettazione", "responsabile"],
       });
-    else if (!v.presaInCarico)
+    if (!v.presaInCarico)
       items.push({
         id: `pratica-${v.id}`,
         kind: "pratica",

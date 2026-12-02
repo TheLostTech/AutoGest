@@ -5,7 +5,7 @@
 // veicoli dello stesso tipo e con lo stesso formato di targa, presentati lo stesso giorno; un bollo da 32 € per
 // l'istanza e 13,50 € di emolumenti per ogni veicolo; una ricevuta del PRA per veicolo.
 // Modulo puro, senza dipendenze dal browser: si prova con `npm test`. Fonti in docs/INTEGRAZIONI.md.
-import { RADIAZIONE } from "./pratica.ts";
+import { ATTESTAZIONE, RADIAZIONE, serveAttestazione } from "./pratica.ts";
 import type { Vehicle } from "./types";
 
 const GIORNO = 864e5;
@@ -108,8 +108,9 @@ export function elencoDaRadiare(vehicles: Vehicle[], ora = new Date()): RigaRadi
     .sort((a, b) => a.scadenza.localeCompare(b.scadenza) || a.v.id.localeCompare(b.v.id));
 }
 
-/** I più urgenti, fino al numero indicato: quelli che di solito vanno nella prossima richiesta. */
-export const piuUrgenti = (righe: RigaRadiazione[], quanti = VEICOLI_PER_RICHIESTA) => righe.slice(0, quanti).map((r) => r.v.id);
+/** I più urgenti che si possono già mettere in richiesta, fino al numero indicato. */
+export const piuUrgenti = (righe: RigaRadiazione[], quanti = VEICOLI_PER_RICHIESTA) =>
+  righe.filter((r) => !motivoEscluso(r.v)).slice(0, quanti).map((r) => r.v.id);
 
 export function costiCumulativa(n: number) {
   const { bolloPerRichiesta: bollo, emolumentiPerVeicolo: emo } = COSTI_CUMULATIVA;
@@ -168,6 +169,7 @@ export function motivoEscluso(v: Vehicle): string | undefined {
   if (!v.presaInCarico) return "non ancora preso in carico";
   if (!v.dossier.number) return "manca il numero del certificato di rottamazione";
   if (v.radiazione?.stato === "completata") return "già radiato";
+  if (serveAttestazione(v)) return "c'è un fermo amministrativo: spunta l'attestazione di inutilizzabilità nella pratica";
   if (v.radiazione?.stato === "richiesta") return v.radiazione.lotto ? `già nella richiesta ${v.radiazione.lotto}` : "radiazione già inviata da sola";
   return undefined;
 }
@@ -198,7 +200,10 @@ export function preparaRichiesta(vehicles: Vehicle[], ids: string[], at = new Da
             stato: "richiesta",
             codice: "C05332",
             canale: "rvfu",
-            fascicolo: ["libretto", "proprieta", "crd", "istanza"].filter((k) => k !== "proprieta" || !!v!.documenti?.includes("proprieta")),
+            fascicolo: [
+              ...["libretto", "proprieta", "crd", "istanza"].filter((k) => k !== "proprieta" || !!v!.documenti?.includes("proprieta")),
+              ...(v!.visura?.fermo ? [ATTESTAZIONE.key] : []),
+            ],
             richiestaAt: at,
             lotto: id,
           },
@@ -297,7 +302,7 @@ export function elencoCsv(veicoli: Vehicle[]): string {
     v.dossier.number,
     giornoIt(v.presaInCarico?.at),
     giornoIt(scadenzaRadiazione(v)),
-    v.visura?.intestatario ?? v.conferente?.nome ?? "",
+    v.visura?.intestatario || v.conferente?.nome || "",
     v.conferente?.cf ?? "",
     v.id,
   ]);
