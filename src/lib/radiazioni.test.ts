@@ -189,6 +189,17 @@ test("elenco CSV per Excel: punto e virgola, una riga per veicolo, virgolette qu
   assert.ok(righe[2].includes('"Rossi; ""Auto"" srl"'));
 });
 
+test("elenco CSV: un nome che inizia come una formula resta testo in Excel", () => {
+  const csv = elencoCsv([
+    veicolo("V-000082", "2026-11-03", { visura: { at: "", fermo: false, intestatario: '=HYPERLINK("http://x","clic")' } }),
+    veicolo("V-000083", "2026-11-03", { visura: undefined, conferente: { tipo: "privato", nome: "@SOMMA(A1)", cf: "-1+2" } }),
+  ]);
+  const righe = csv.slice(1).trim().split("\r\n");
+  assert.ok(righe[1].includes(`"'=HYPERLINK(""http://x"",""clic"")"`));
+  assert.ok(righe[2].includes(";'@SOMMA(A1);'-1+2;"));
+  assert.ok(!/;[=+\-@]/.test(righe.slice(1).join("\n")), "nessuna cella inizia con un segno di formula");
+});
+
 test("formato della targa: auto, vecchio formato, moto e rimorchi vanno in richieste separate", () => {
   assert.equal(gruppoTarga("GA771ZK"), "auto");
   assert.equal(gruppoTarga("ga 771 zk"), "auto");

@@ -272,9 +272,12 @@ export function registraRadiazione(
 
 const COLONNE = ["n", "targa", "telaio", "marca", "modello", "numero certificato di rottamazione", "data presa in carico", "scadenza 30 giorni", "intestatario", "codice fiscale intestatario", "id interno"];
 
+// Un testo scritto a mano (nome, intestatario) che inizia con = + - @ Excel lo eseguirebbe come formula:
+// davanti si mette un apostrofo, così resta testo
 const cella = (x: string | number | undefined) => {
-  const s = String(x ?? "");
-  return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  let s = String(x ?? "");
+  if (typeof x === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[";\n\r\t]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 const giornoIt = (iso?: string) => {
