@@ -388,7 +388,7 @@ export const useStore = create<State & Actions>()(
           set((s) => ({
             vehicles: s.vehicles.map((x) =>
               x.id === vehicleId
-                ? { ...x, conferente: { tipo: x.conferente?.tipo ?? "privato", nome, cf, documento: x.conferente?.documento }, dossier: { ...x.dossier, number: numero }, presaInCarico: { at: data, by: nomeOperatore(get().operatore) } }
+                ? { ...x, conferente: { ...x.conferente, tipo: x.conferente?.tipo ?? "privato", nome, cf }, dossier: { ...x.dossier, number: numero }, presaInCarico: { at: data, by: nomeOperatore(get().operatore) } }
                 : x,
             ),
           }));
@@ -475,7 +475,7 @@ export const useStore = create<State & Actions>()(
               push(annuncioEvent(a.id, "Pezzo uscito dall'annuncio", `${id} · dati cambiati: torna in coda`));
             } else if (keyChanged) {
               const f = fieldsFromPart(next, get().vehicles);
-              const generated = ["Tipo", "Marca", "Numero ricambio produttore", "Posizionamento sul veicolo"];
+              const generated = ["Tipo", "Marca", "Codice motore", "Numero ricambio produttore", "Posizionamento sul veicolo"];
               const kept = Object.fromEntries(Object.entries(a.caratteristiche).filter(([k]) => !generated.includes(k)));
               set((s) => ({ annunci: s.annunci.map((x) => (x.id === a.id ? { ...x, ...f, caratteristiche: { ...kept, ...f.caratteristiche } } : x)) }));
               push(annuncioEvent(a.id, "Dati dell'annuncio aggiornati", `da ${id}`));

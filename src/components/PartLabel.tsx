@@ -31,6 +31,12 @@ export function PartLabel({ part, vehicle, size = "md", className = "" }: { part
               {!part.vehicleId && part.pastDossier ? [part.pastDossier.model, part.pastDossier.plate].filter(Boolean).join(" · ") || "veicolo della pratica" : originLabel(part)}
               {vehicle && <span className="font-medium text-ink-2"> · {vehicle.make} {vehicle.model} · {vehicle.plate}</span>}
             </dd>
+            {vehicle?.codiceMotore && (
+              <>
+                <dt className="font-semibold text-ink-3">Motore</dt>
+                <dd className="code truncate font-semibold text-ink">{vehicle.codiceMotore}</dd>
+              </>
+            )}
             <dt className="font-semibold text-ink-3">Pratica</dt>
             <dd className="code truncate">{vehicle ? vehicle.dossier.number || "da registrare" : part.pastDossier ? part.pastDossier.number : part.legacyCode ? `vecchio codice ${part.legacyCode}` : "—"}</dd>
             <dt className="font-semibold text-ink-3">Stato</dt>

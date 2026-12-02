@@ -24,7 +24,7 @@ export default function NuovoVeicolo() {
   const [lookupState, setLookupState] = useState<"idle" | "loading" | "found" | "notfound" | "error">("idle");
   const [lookupError, setLookupError] = useState("");
   const [simulateFail, setSimulateFail] = useState(false);
-  const [f, setF] = useState({ make: "", model: "", version: "", platform: "", year: "", fuel: "Benzina", vin: "", color: "", km: "", weight: "", massa: "", notes: "" });
+  const [f, setF] = useState({ make: "", model: "", version: "", platform: "", year: "", fuel: "Benzina", vin: "", color: "", km: "", weight: "", massa: "", motore: "", notes: "" });
   const [touched, setTouched] = useState(false);
 
   const normPlate = plate.replace(/\s+/g, "").toUpperCase();
@@ -82,6 +82,7 @@ export default function NuovoVeicolo() {
       km: f.km ? Number(f.km) : undefined,
       weightKg: f.weight ? Number(f.weight) : undefined,
       massaLibretto: f.massa ? Number(f.massa) : undefined,
+      codiceMotore: f.motore.trim().toUpperCase() || undefined,
       color: f.color,
       dossier: { number: "", kind: "Certificato di Rottamazione Digitale", status: "da registrare" },
       verification: verified ? "verificato" : "da verificare",
@@ -197,6 +198,9 @@ export default function NuovoVeicolo() {
             </Field>
             <Field label="Telaio (VIN)" error={!vinOk ? "Il VIN ha 17 caratteri, senza I, O, Q" : dupVin ? `Telaio già registrato su ${dupVin.id}` : undefined}>
               <input className="field code uppercase tracking-wide" value={f.vin} onChange={set("vin")} maxLength={17} />
+            </Field>
+            <Field label="Codice motore" hint="Campo P.5 del libretto: lo ereditano tutti i pezzi">
+              <input className="field code uppercase tracking-wide" value={f.motore} onChange={(e) => setF({ ...f, motore: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} maxLength={12} placeholder="Es. 188A7000" autoComplete="off" />
             </Field>
             <Field label="Chilometri">
               <input className="field code" inputMode="numeric" value={f.km} onChange={set("km")} />

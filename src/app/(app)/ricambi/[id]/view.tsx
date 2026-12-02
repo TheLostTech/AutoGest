@@ -158,6 +158,12 @@ export default function SchedaRicambio() {
                 <dl className="mt-3 grid grid-cols-[110px_1fr] gap-y-1.5 text-[15px]">
                   <dt className="text-ink-3">Telaio</dt>
                   <dd className="code font-semibold">{v.vin || "—"}</dd>
+                  {v.codiceMotore && (
+                    <>
+                      <dt className="text-ink-3">Codice motore</dt>
+                      <dd className="code font-semibold">{v.codiceMotore}</dd>
+                    </>
+                  )}
                   <dt className="text-ink-3">Pratica</dt>
                   <dd className="code font-semibold">{v.dossier.number || "da registrare"} <span className="font-sans font-normal text-ink-3">· {v.dossier.status}</span></dd>
                   <dt className="text-ink-3">Km veicolo</dt>
