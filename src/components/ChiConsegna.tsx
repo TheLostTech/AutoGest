@@ -27,6 +27,7 @@ import type { LetturaFoto } from "@/lib/lettore-documenti";
 import { confrontoTarga, confrontoTelaio, type LetturaLibretto } from "@/lib/libretto";
 import { VIN_RE } from "@/lib/services";
 import { fotoDocumentoLeggera } from "@/lib/foto-documento";
+import { FotocameraCornice } from "./FotocameraCornice";
 import { useSessione } from "@/lib/accesso/client";
 import { fetchAzienda } from "@/lib/accesso/azienda-client";
 import type { ConferenteTipo, CosaFoto, DocumentoIdentita, FotoDocumento, TipoDocumento, Vehicle } from "@/lib/types";
@@ -629,9 +630,26 @@ function controlliVeicolo(v: Vehicle, l: Letture): { tono: "ok" | "warn" | "dang
 
 function SlotFoto({ slot, foto, onFoto, onTogli }: { slot: (typeof FOTO)[number]; foto?: Foto; onFoto: (f: File) => void; onTogli: () => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const apri = () => input.current?.click();
+  // Prima la fotocamera con la cornice del documento; la fotocamera del telefono resta come ripiego
+  const [cornice, setCornice] = useState(false);
+  const apri = () => setCornice(true);
   return (
     <li className="flex min-h-14 items-center gap-3 rounded-md border border-hair bg-label p-2">
+      {cornice && (
+        <FotocameraCornice
+          cosa={slot.cosa}
+          titolo={slot.label}
+          onChiudi={() => setCornice(false)}
+          onScatto={(f) => {
+            setCornice(false);
+            onFoto(f);
+          }}
+          onRipiego={() => {
+            setCornice(false);
+            input.current?.click();
+          }}
+        />
+      )}
       <input
         ref={input}
         type="file"
