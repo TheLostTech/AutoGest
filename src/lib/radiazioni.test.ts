@@ -263,3 +263,13 @@ test("fermo senza attestazione: il veicolo si vede tra i da radiare ma non entra
   assert.ok(prima.some((i) => i.id === "pratica-V-000120"), "prima della presa in carico si va avanti con la pratica");
   assert.ok(!prima.some((i) => i.id === "fermo-V-000120"));
 });
+
+test("registra la radiazione: la ricevuta del pagamento pagoPA resta su ogni veicolo radiato", () => {
+  const base = [veicolo("V-000130", "2026-11-03"), veicolo("V-000131", "2026-11-04")];
+  const prep = preparaRichiesta(base, base.map((v) => v.id), giorno("2026-11-28"));
+  assert.ok(prep.ok);
+  const vs = base.map((v, i) => ({ ...v, ...prep.value.modifiche[i].patch }) as Vehicle);
+  const r = registraRadiazione(vs, "RC-2026-001", { data: giorno("2026-12-01"), estremi: "IST-1", pagamento: "/api/allegati/pagopa1.pdf" }, new Date(giorno("2026-12-02")));
+  assert.ok(r.ok);
+  for (const m of r.value) assert.equal(m.patch.radiazione?.pagamento, "/api/allegati/pagopa1.pdf");
+});

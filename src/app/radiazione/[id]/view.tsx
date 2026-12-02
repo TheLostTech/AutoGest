@@ -11,6 +11,7 @@ import { useSessione } from "@/lib/accesso/client";
 import { costiCumulativa, elencoCsv, richieste, scadenzaRadiazione } from "@/lib/radiazioni";
 import { scaricaTesto } from "@/lib/scarica";
 import { ModuloBloccato } from "@/components/ModuloBloccato";
+import { TornaIndietro } from "@/components/TornaIndietro";
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
 
@@ -38,7 +39,8 @@ export default function ElencoRadiazione() {
     <div className="min-h-dvh bg-ground p-4 print:bg-white print:p-0 sm:p-8">
       <style>{`@page { size: A4; margin: 12mm; }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-ink-2">Elenco per la richiesta sul portale: non sostituisce la ricevuta del PRA.</p>
+        <TornaIndietro dove="/veicoli/radiazioni" etichetta="Radiazioni" />
+        <p className="order-last w-full text-sm text-ink-2 sm:order-none sm:w-auto">Elenco per la richiesta sul portale: non sostituisce la ricevuta del PRA.</p>
         <span className="flex gap-2">
           <button
             onClick={() => scaricaTesto(`radiazione-cumulativa-${r.id}.csv`, elencoCsv(veicoli))}
@@ -52,7 +54,7 @@ export default function ElencoRadiazione() {
         </span>
       </div>
 
-      <article className="mx-auto max-w-[210mm] rounded-md border border-hair bg-white p-8 text-[14px] text-ink print:border-0 print:p-0">
+      <article className="mx-auto max-w-[210mm] rounded-md border border-hair bg-white p-4 text-[14px] text-ink sm:p-8 print:border-0 print:p-0">
         <header className="flex items-start justify-between gap-6 border-b-4 border-band pb-4">
           <div>
             <p className="code text-[22px] font-bold uppercase leading-none tracking-wide">{accesso?.azienda.nome ?? BRAND.azienda}</p>
@@ -75,7 +77,9 @@ export default function ElencoRadiazione() {
           )}
         </p>
 
-        <table className="mt-5 w-full border-collapse text-left">
+        {/* Sul telefono l'elenco scorre di lato; in stampa sta su A4 */}
+        <div className="-mx-2 mt-5 overflow-x-auto px-2 print:mx-0 print:overflow-visible print:px-0">
+        <table className="w-full min-w-[640px] border-collapse text-left print:min-w-0">
           <thead>
             <tr className="code border-b-2 border-ink text-[11px] uppercase tracking-wide text-ink-2">
               <th className="py-1.5 pr-2 font-bold">N.</th>
@@ -103,6 +107,7 @@ export default function ElencoRadiazione() {
             ))}
           </tbody>
         </table>
+        </div>
 
         <dl className="ml-auto mt-6 grid max-w-[320px] grid-cols-[minmax(0,1fr)_auto] gap-x-6 gap-y-0.5">
           <dt className="text-ink-2">Imposta di bollo (una per la richiesta)</dt>

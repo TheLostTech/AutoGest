@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CircleAlert, Download, FileText, Printer, Undo2, X } from "lucide-react";
+import { CircleAlert, Download, ExternalLink, FileText, Printer, Undo2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Button, ButtonLink, Empty, Notice, PageTitle, Panel, Plate } from "@/components/ui";
 import { ScadenzaRadiazione } from "@/components/ScadenzaRadiazione";
@@ -26,6 +26,9 @@ import {
   type RigaRadiazione,
 } from "@/lib/radiazioni";
 import type { Vehicle } from "@/lib/types";
+
+// Applicativo del registro RVFU sul Portale del Trasporto: istanza cumulativa, pagamento pagoPA, ricevute del PRA
+const PORTALE_RVFU = "https://www.ilportaledeltrasporto.it/web/ptr/";
 import { scaricaTesto } from "@/lib/scarica";
 
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
@@ -271,13 +274,16 @@ function RichiestaAperta({ r, canEdit }: { r: Richiesta; canEdit: boolean }) {
     >
       <div className="space-y-3 p-4">
         <ol className="list-inside list-decimal space-y-1 text-[15px] text-ink-2">
-          <li>Nel RVFU (ilportaledeltrasporto.it) fai un&apos;unica istanza cumulativa con questi veicoli, già presi in carico: segui l&apos;elenco con targhe e numeri dei certificati. Presentala in giornata.</li>
+          <li>Sul Portale del Trasporto (registro RVFU) fai un&apos;unica istanza cumulativa con questi veicoli, già presi in carico: segui l&apos;elenco con targhe e numeri dei certificati. Presentala in giornata.</li>
           <li>
-            Paga una volta sola, {eur(costi.cumulativa)} (bollo {eur(costi.bollo)} + {eur(costi.emolumenti)} di emolumenti), e invia i fascicoli entro le 16:00 del secondo giorno lavorativo.
+            Sempre sul portale paga una volta sola con pagoPA, {eur(costi.cumulativa)} (bollo {eur(costi.bollo)} + {eur(costi.emolumenti)} di emolumenti), e invia i fascicoli entro le 16:00 del secondo giorno lavorativo. Scarica la ricevuta del pagamento.
           </li>
           <li>Quando il PRA emette le ricevute, registra data ed estremi: tutti i veicoli passano a radiati in un colpo solo.</li>
         </ol>
         <div className="flex flex-wrap gap-2">
+          <a href={PORTALE_RVFU} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-2 rounded-md bg-band px-3 text-sm font-semibold text-white hover:bg-band-deep">
+            <ExternalLink className="size-4" aria-hidden /> Apri il Portale del Trasporto
+          </a>
           <ButtonLink href={`/radiazione/${r.id}`} target="_blank" size="sm" variant="secondary">
             <Printer className="size-4" aria-hidden /> Elenco da stampare
           </ButtonLink>
@@ -334,6 +340,7 @@ function EsitoRichiesta({ r, aperti, vehicles, onChiudi }: { r: Richiesta; apert
   const [data, setData] = useState(oggi);
   const [estremi, setEstremi] = useState("");
   const [pdf, setPdf] = useState<string>();
+  const [pagamento, setPagamento] = useState<string>();
   const [no, setNo] = useState<Set<string>>(new Set());
   const [ricevute, setRicevute] = useState<Record<string, string>>({});
   const [nota, setNota] = useState("");
@@ -342,7 +349,7 @@ function EsitoRichiesta({ r, aperti, vehicles, onChiudi }: { r: Richiesta; apert
 
   const registra = () => {
     setErrore("");
-    const e = registraRadiazione(vehicles, r.id, { data: data ? daGiorno(data) : "", estremi, ricevuta: pdf, ricevute, nonRadiati: [...no], nota });
+    const e = registraRadiazione(vehicles, r.id, { data: data ? daGiorno(data) : "", estremi, ricevuta: pdf, pagamento, ricevute, nonRadiati: [...no], nota });
     if (!e.ok) return setErrore(e.error);
     const fatti = e.value.filter((m) => m.patch.radiazione?.stato === "completata");
     const altri = e.value.filter((m) => m.patch.radiazione?.stato !== "completata");
@@ -357,7 +364,11 @@ function EsitoRichiesta({ r, aperti, vehicles, onChiudi }: { r: Richiesta; apert
   return (
     <div className="space-y-3 border-t border-hair-soft p-4">
       <p className="text-sm text-ink-2">
-        Il PRA emette una <b className="text-ink">ricevuta di avvenuta radiazione</b> per ogni veicolo. Scrivi gli estremi dell&apos;istanza cumulativa (valgono per tutti), la data, e allega il PDF delle ricevute. Il numero della ricevuta di ogni veicolo è facoltativo. Togli la spunta ai veicoli che il PRA non ha radiato: tornano tra quelli da radiare.
+        Il PRA emette una <b className="text-ink">ricevuta di avvenuta radiazione</b> per ogni veicolo: la trovi sul{" "}
+        <a href={PORTALE_RVFU} target="_blank" rel="noreferrer" className="font-semibold text-band underline-offset-2 hover:underline">
+          Portale del Trasporto
+        </a>
+        . Scrivi gli estremi dell&apos;istanza cumulativa (valgono per tutti), la data, e allega il PDF delle ricevute e quello del pagamento pagoPA. Il numero della ricevuta di ogni veicolo è facoltativo. Togli la spunta ai veicoli che il PRA non ha radiato: tornano tra quelli da radiare.
       </p>
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
         <input className="field h-11" value={estremi} onChange={(e) => setEstremi(e.target.value)} placeholder="Estremi dell'istanza cumulativa" aria-label="Estremi dell'istanza cumulativa" />
@@ -369,6 +380,13 @@ function EsitoRichiesta({ r, aperti, vehicles, onChiudi }: { r: Richiesta; apert
         </a>
       ) : (
         <CaricaPdf label="Allega il PDF delle ricevute" onCaricato={setPdf} />
+      )}
+      {pagamento ? (
+        <a className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-band underline-offset-2 hover:underline" href={pagamento} target="_blank" rel="noreferrer">
+          <FileText className="size-4" aria-hidden /> Ricevuta del pagamento allegata
+        </a>
+      ) : (
+        <CaricaPdf label="Allega la ricevuta del pagamento pagoPA (facoltativo)" onCaricato={setPagamento} />
       )}
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">Radiati · {radiati} su {aperti.length}</legend>

@@ -73,6 +73,7 @@ export interface Vehicle {
     estremi?: string; // numero della ricevuta di avvenuta radiazione
     estremiIstanza?: string; // con la richiesta cumulativa: estremi dell'istanza (ogni veicolo ha la sua ricevuta)
     ricevuta?: string; // indirizzo del PDF della ricevuta sul server
+    pagamento?: string; // PDF della ricevuta di pagamento pagoPA (bollo ed emolumenti), fatta sul portale
   };
   // Distruzione di targhe e documenti, da annotare nel RVFU (non prima di 120 giorni dal CRD)
   distruzione?: { at: string; by: string; cosa: string[] };

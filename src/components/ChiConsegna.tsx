@@ -210,8 +210,10 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
       applica(tutte);
       const r = riassunto(cosa, l, v);
       aggiorna({ lettura: "fatta", messaggio: r.testo, avviso: r.avviso });
-    } catch {
-      aggiorna({ lettura: "errore", messaggio: "Non riesco a leggerla: scrivi i dati a mano (la foto resta)" });
+    } catch (e) {
+      // Il motivo vero serve per capire cosa non va sul telefono (lettore non scaricato, memoria, foto…)
+      const motivo = (e as Error)?.message?.slice(0, 120);
+      aggiorna({ lettura: "errore", messaggio: `Non riesco a leggerla: scrivi i dati a mano (la foto resta)${motivo ? ` · ${motivo}` : ""}` });
     }
   };
 

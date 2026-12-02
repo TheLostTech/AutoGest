@@ -18,9 +18,9 @@ export interface LetturaLibretto {
   primaImmatricolazione?: string; // AAAA-MM-GG
 }
 
-// Sigla tra parentesi come la legge il riconoscimento del testo: «(P.5)», «(P.:2)», «(S 2)», «(Vv .1)».
+// Sigla tra parentesi come la legge il riconoscimento del testo: «(P.5)», «(P.:2)», «(S 2)», «(Vv .1)», «(P_5)».
 // Alcune lettere escono come cifre: (8) è (B), (6) è (G).
-const SIGLA = /\(\s*([A-Z0-9])[a-z]?\s*(?:[.,:;]{0,2}\s*(\d)\s*)?\)/g;
+const SIGLA = /\(\s*([A-Z0-9])[a-z]?\s*(?:[.,:;_-]{0,2}\s*(\d)\s*)?\)/g;
 const LETTERA: Record<string, string> = { "8": "B", "6": "G" };
 
 /** Valori del libretto per sigla: il testo dopo la sigla sulla stessa riga, poi le righe senza sigla che seguono. */
@@ -125,8 +125,10 @@ export function leggiLibretto(testo: string): LetturaLibretto {
   const campi = campiLibretto(testo);
   const out: LetturaLibretto = {};
 
-  const targa = primo(campi, "A")?.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (targa && targa.length >= 5 && targa.length <= 8) out.targa = targaDa(targa);
+  // (A) compare due volte sul libretto: vale la prima con la forma di una targa (una riga sporca non vince)
+  const targhe = (campi.get("A") ?? []).map((x) => x.toUpperCase().replace(/[^A-Z0-9]/g, "")).filter((t) => t.length >= 5 && t.length <= 8).map(targaDa);
+  const targa = targhe.find((t) => TARGA_RE.test(t)) ?? targhe.find((t) => /\d.*\d/.test(t)); // targhe vecchie: almeno due cifre
+  if (targa) out.targa = targa;
 
   // Nel telaio non esistono I, O e Q: lette così sono 1 e 0
   const telaio = primo(campi, "E")?.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O|Q/g, "0").replace(/I/g, "1");

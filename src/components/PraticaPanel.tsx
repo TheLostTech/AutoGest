@@ -2,7 +2,7 @@
 
 import { controllaDimensione } from "@/lib/limiti-file";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState, useRef } from "react";
 import { CircleAlert, Check, Copy, ExternalLink, FileText, Layers, Loader2, Printer, RefreshCw, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
@@ -45,6 +45,25 @@ const fascicoloDaFoto = PER_PRESA.concat("attestazione", "denuncia");
 export function PraticaPanel({ v }: { v: Vehicle }) {
   const { updateVehicle, role } = useStore();
   const steps = praticaSteps(v);
+  // Dopo un salvataggio (passo fatto) si resta sul passo da fare adesso: sul telefono, chiudendo la tastiera o
+  // accorciandosi il modulo, la pagina scivolava altrove
+  const attuale = ([steps.docs, steps.visura, steps.presa, steps.radiazione, steps.distruzione].indexOf("attuale") + 1) || 0;
+  const primo = useRef(true);
+  useEffect(() => {
+    if (primo.current) {
+      primo.current = false;
+      return;
+    }
+    if (!attuale) return;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    const t = setTimeout(() => {
+      const el = document.getElementById(`passo-${attuale}`);
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      if (top < 80 || top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [attuale]);
   // La pratica la gestisce l'ufficio: gli altri ruoli la vedono in sola lettura
   const canEdit = role === "accettazione" || role === "responsabile";
   // 30 giorni dalla consegna e dal certificato (art. 5 c. 8 D.Lgs. 209/2003); prima della presa in carico si conta dall'ingresso
@@ -960,7 +979,7 @@ function Step({
 }) {
   const dot = state === "fatto" ? "bg-ok text-white" : state === "attuale" ? "bg-band text-white" : "border border-hair bg-label text-ink-3";
   return (
-    <li className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-3">
+    <li id={`passo-${n}`} className="grid scroll-mt-28 grid-cols-[32px_minmax(0,1fr)] gap-x-3">
       <span className="flex flex-col items-center">
         <span className={`code grid size-8 shrink-0 place-items-center rounded-full text-[15px] font-bold ${dot}`}>{state === "fatto" ? <Check className="size-4" aria-hidden /> : n}</span>
         {!last && <span className={`w-px flex-1 ${state === "fatto" ? "bg-ok" : "bg-hair"}`} aria-hidden />}

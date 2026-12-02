@@ -9,6 +9,7 @@ import { fmtKg } from "@/lib/ambiente";
 import { moduloDi } from "@/lib/moduli";
 import { useModuli } from "@/lib/use-moduli";
 import { ModuloBloccato } from "@/components/ModuloBloccato";
+import { TornaIndietro } from "@/components/TornaIndietro";
 import { useSessione } from "@/lib/accesso/client";
 import { allegatoValido } from "@/lib/acquisizione";
 
@@ -41,6 +42,7 @@ export default function Certificato() {
     <div className="min-h-dvh bg-ground p-4 print:bg-white print:p-0 sm:p-8">
       <style>{`@page { size: A4; margin: 16mm; }`}</style>
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3">
+        <TornaIndietro dove={`/veicoli/${v.id}#pratica`} etichetta="Torna alla pratica" />
         <p className="max-w-[60ch] text-sm text-ink-2">
           Il certificato valido è il CRD stampato dal portale del RVFU, in due copie: una al cliente, l&apos;altra firmata resta a te. Questo è il riepilogo dei dati della pratica.
         </p>

@@ -30,6 +30,7 @@ export function DocumentiPratica({ v }: { v: Vehicle & { crdAllegato?: string } 
   const pdf = [
     { titolo: "Certificato di rottamazione (CRD)", url: [v.presaInCarico?.crd, v.crdAllegato].find(allegatoValido) },
     { titolo: "Ricevuta di avvenuta radiazione", url: allegatoValido(v.radiazione?.ricevuta) ? v.radiazione!.ricevuta : undefined },
+    { titolo: "Ricevuta del pagamento pagoPA", url: allegatoValido(v.radiazione?.pagamento) ? v.radiazione!.pagamento : undefined },
   ].filter((p): p is { titolo: string; url: string } => !!p.url);
 
   const chiudi = useCallback(() => setAperta(null), []);

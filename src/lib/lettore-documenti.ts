@@ -173,6 +173,7 @@ export async function leggiFoto(file: Blob, cosa: CosaFoto, onAvanza?: Avanzamen
   const libretto = cosa === "libretto" || cosa === "libretto-retro";
   // Libretto e certificato hanno caratteri piccoli: si leggono più grandi
   const img = await caricaImmagine(file, libretto || cosa === "proprieta" ? 2600 : 2000);
+  // A colori: provato sul libretto vero, in bianco e nero il lettore perde «(P.5)» e il disegno di sicurezza sporca la targa
   if (libretto) {
     const { grezzo } = await leggiTesto(img, false, onAvanza);
     return { libretto: leggiLibretto(grezzo) };

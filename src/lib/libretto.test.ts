@@ -121,3 +121,12 @@ test("targa e telaio trovati in un testo qualsiasi: foto della targa, certificat
   assert.equal(telaioNelTesto("TELAIO 2FA18800000123456"), "ZFA18800000123456");
   assert.equal(telaioNelTesto("CODICE 12345"), undefined);
 });
+
+test("libretto letto in bianco e nero: «(P_5)» vale come (P.5), la targa sporca non vince", () => {
+  const testo = "_ ao28299moze || (A) mpasaPz___ i\n(D.1) FIAT AUTO SPA 188BXG1A 14\nFIAT PUNTO\n(E) ZFA18800004572925\n(P_1) 1910,00 (P.2) 063,00 (P.3)GASOI\n(P_5) 188A7000\nN° 1028299N026 | | (A) HD853PZ\n";
+  const l = leggiLibretto(testo);
+  assert.equal(l.codiceMotore, "188A7000");
+  assert.equal(l.cilindrataCc, 1910);
+  assert.equal(l.targa, "HD853PZ");
+  assert.equal(l.telaio, "ZFA18800004572925");
+});
