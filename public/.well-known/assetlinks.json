@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "it.lostar.piazzale",
+      "sha256_cert_fingerprints": ["7D:45:46:8C:30:23:E6:4C:55:E1:F0:F3:41:B1:78:06:FE:2B:0F:6A:DF:61:36:91:07:8F:B7:68:4F:62:BD:A3"]
+    }
+  }
+]

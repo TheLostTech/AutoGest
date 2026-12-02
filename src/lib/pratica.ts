@@ -6,6 +6,7 @@ import type { ConferenteTipo, Vehicle } from "./types";
 
 export const CONFERENTI: { value: ConferenteTipo; label: string }[] = [
   { value: "privato", label: "Privato" },
+  { value: "azienda", label: "Società o ditta" }, // un'azienda che rottama il suo veicolo
   { value: "concessionaria", label: "Concessionaria" },
   { value: "assicurazione", label: "Compagnia assicurativa" },
   { value: "ente", label: "Ente o forze dell'ordine" },
@@ -24,8 +25,12 @@ export const DOCUMENTI: { key: string; label: string; for?: ConferenteTipo[] }[]
 export const docsFor = (v: Vehicle) => DOCUMENTI.filter((d) => !d.for || (v.conferente && d.for.includes(v.conferente.tipo)));
 
 // Con fermo amministrativo la radiazione per demolizione è ammessa con un'attestazione di inutilizzabilità
-// (art. 5, c. 8-bis/8-ter, D.Lgs. 209/2003 come modificato dalla L. 14/2026; lettera circolare ACI 9626 del 19/02/2026)
+// (art. 5, c. 8-bis/8-ter, D.Lgs. 209/2003 come modificato dalla L. 14/2026; lettera circolare ACI 9626 del 19/02/2026).
+// Serve per la cancellazione dal PRA, non per la presa in carico: la pratica va avanti e l'attestazione si chiede alla radiazione.
 export const ATTESTAZIONE = { key: "inutilizzabilita", label: "Attestazione di inutilizzabilità del veicolo (fermo presente)" };
+
+/** C'è un fermo amministrativo e manca ancora l'attestazione: la radiazione non si può chiedere. */
+export const serveAttestazione = (v: Pick<Vehicle, "visura" | "documenti">) => !!v.visura?.fermo && !v.documenti?.includes(ATTESTAZIONE.key);
 
 // Radiazione per demolizione (fonte: ACI, agg. 06/05/2026). I diritti MIT nel flusso RVFU sono da confermare.
 export const RADIAZIONE = {
@@ -58,12 +63,19 @@ export const FASCICOLO: { key: string; label: string; da?: string; solo?: Codice
 
 export const fascicoloFor = (codice: CodiceRadiazione) => FASCICOLO.filter((d) => !d.solo || d.solo === codice);
 
+/** Fascicolo di un veicolo: con il fermo amministrativo c'è anche l'attestazione di inutilizzabilità. */
+export const fascicoloVeicolo = (v: Vehicle, codice: CodiceRadiazione) => [
+  ...fascicoloFor(codice),
+  ...(v.visura?.fermo ? [{ key: ATTESTAZIONE.key, label: "Attestazione di inutilizzabilità del veicolo (c'è un fermo amministrativo)", da: "passo 2" }] : []),
+];
+
 /** Voci del fascicolo già pronte da sole: documenti ricevuti al passo 1 e CRD del passo 3. */
 export function fascicoloAuto(v: Vehicle) {
   const auto = new Set<string>();
   if (v.documenti?.includes("libretto")) auto.add("libretto");
   if (v.documenti?.includes("proprieta")) auto.add("proprieta");
   if (v.presaInCarico && v.dossier.number) auto.add("crd");
+  if (v.documenti?.includes(ATTESTAZIONE.key)) auto.add(ATTESTAZIONE.key);
   return auto;
 }
 
@@ -93,9 +105,9 @@ export function praticaSteps(v: Vehicle) {
   return {
     docs: st(docsOk || preso, true),
     // Dal 20/02/2026 (L. 14/2026) il fermo amministrativo non impedisce la radiazione per demolizione:
-    // si registra e si avvisa il proprietario, ma non blocca la presa in carico.
+    // si registra e si avvisa il proprietario, ma non blocca la presa in carico (l'attestazione serve alla radiazione).
     visura: st(!!v.visura, docsOk || preso),
-    presa: st(preso, docsOk && !!v.visura && identOk(v) && (!v.visura.fermo || !!v.documenti?.includes(ATTESTAZIONE.key))),
+    presa: st(preso, docsOk && !!v.visura && identOk(v)),
     radiazione: st(radiato, preso),
     distruzione: st(!!v.distruzione, radiato),
     docsMissing: docs.filter((d) => !v.documenti?.includes(d.key)),
@@ -113,5 +125,8 @@ export const nextCertNumber = (vehicles: Vehicle[]) => {
   return `CR-2026-${String(max + 1).padStart(6, "0")}`;
 };
 
+// Codice fiscale o partita IVA come si scrivono davvero: senza spazi, in maiuscolo, la partita IVA anche con «IT» davanti
+export const cfNorm = (x: string) => x.replace(/\s/g, "").toUpperCase().replace(/^IT(?=\d{11}$)/, "");
+
 // Formato base: codice fiscale di persona (16) o partita IVA (11 cifre)
-export const cfOk = (x: string) => /^[A-Z0-9]{16}$/i.test(x.trim()) || /^\d{11}$/.test(x.trim());
+export const cfOk = (x: string) => /^[A-Z0-9]{16}$/.test(cfNorm(x)) || /^\d{11}$/.test(cfNorm(x));

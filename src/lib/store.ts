@@ -98,6 +98,8 @@ interface Actions {
   setActiveVehicle: (id?: string) => void;
   addVehicle: (v: Omit<Vehicle, "id" | "createdBy" | "intakeAt">) => string;
   updateVehicle: (id: string, patch: Partial<Vehicle>, action: string, detail?: string) => void;
+  /** Più veicoli in un colpo (es. richiesta di radiazione cumulativa): solo dati della pratica, una riga di storico per veicolo */
+  updateVehicles: (modifiche: { id: string; patch: Partial<Vehicle> }[], action: string, detail?: (id: string) => string | undefined) => void;
   addPart: (p: Omit<Part, "id" | "createdAt" | "createdBy" | "labelPrints">) => string;
   updatePart: (id: string, patch: Partial<Part>, action: string, detail?: string) => void;
   printLabel: (id: string) => void;
@@ -433,6 +435,13 @@ export const useStore = create<State & Actions>()(
               }),
             }));
           aids.forEach(touchAnnuncio);
+        },
+
+        updateVehicles: (modifiche, action, detail) => {
+          const per = new Map(modifiche.map((m) => [m.id, m.patch]));
+          if (per.size === 0) return;
+          set((s) => ({ vehicles: s.vehicles.map((v) => (per.has(v.id) ? { ...v, ...per.get(v.id) } : v)) }));
+          push(...[...per.keys()].map((id) => event({ entity: "veicolo", entityId: id, action, detail: detail?.(id) })));
         },
 
         addPart: (p) => {

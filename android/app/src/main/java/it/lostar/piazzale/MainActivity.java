@@ -124,17 +124,54 @@ public class MainActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         if (AZIONE_CAMBIA_SERVER.equals(intent.getAction())) mostraImpostazioni("Indirizzo del server di Piazzale.");
+        else if (linkDelServer(intent) != null) apriLink(linkDelServer(intent));
+    }
+
+    // Link del nostro sito aperto da fuori (es. il pulsante dell'email di conferma): si apre qui dentro
+    private Uri linkDelServer(Intent intent) {
+        Uri u = Intent.ACTION_VIEW.equals(intent.getAction()) ? intent.getData() : null;
+        return u != null && "https".equals(u.getScheme()) && stessoServer(u) ? u : null;
+    }
+
+    private void apriLink(Uri u) {
+        impostazioni.setVisibility(View.GONE);
+        web.loadUrl(u.toString());
     }
 
     private void avvia(Intent intent) {
         String indirizzo = indirizzo();
         if (AZIONE_CAMBIA_SERVER.equals(intent.getAction())) {
             mostraImpostazioni("Indirizzo del server di Piazzale.");
+        } else if (!indirizzo.isEmpty() && linkDelServer(intent) != null) {
+            apriLink(linkDelServer(intent));
         } else if (indirizzo.isEmpty()) {
-            mostraImpostazioni("Benvenuto. Inquadra il QR che il Mac mostra quando apre l'ambiente di prova.");
+            mostraImpostazioni("Benvenuto. Inquadra il QR del server di Piazzale, oppure scrivi l'indirizzo.");
+        } else if (BuildConfig.CHROME && apriInChrome(indirizzo + "/accesso")) {
+            finish();
         } else {
             apri(indirizzo);
         }
+    }
+
+    // Scheda di Chrome (Custom Tab) senza librerie: il gestionale gira nel motore di Chrome, con i suoi cookie
+    private boolean apriInChrome(String url) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        Bundle sessione = new Bundle();
+        sessione.putBinder("android.support.customtabs.extra.SESSION", null);
+        i.putExtras(sessione);
+        i.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF1E3A8A);
+        i.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
+        i.addCategory(Intent.CATEGORY_BROWSABLE);
+        for (String pacchetto : new String[] {"com.android.chrome", null}) {
+            i.setPackage(pacchetto);
+            try {
+                startActivity(i);
+                return true;
+            } catch (ActivityNotFoundException e) {
+                // niente Chrome: si prova con il browser predefinito
+            }
+        }
+        return false;
     }
 
     // ---------- Finestra web ----------
@@ -160,7 +197,15 @@ public class MainActivity extends Activity {
                 // Dentro l'app solo il nostro server: ogni altro sito (WhatsApp compreso) si apre fuori,
                 // così nessuna pagina estranea riceve la fotocamera o il ponte di stampa
                 Uri u = r.getUrl();
+                // Senza accesso il server porta alla presentazione del sito: nell'app si va direttamente alla pagina di accesso
+                if (stessoServer(u) && r.isForMainFrame() && r.isRedirect() && "/scopri".equals(u.getPath())) {
+                    v.loadUrl(indirizzo() + "/accesso");
+                    return true;
+                }
                 if (stessoServer(u)) return false;
+                // Il pagamento (Stripe Checkout e portale dell'abbonamento) resta dentro l'app, così al ritorno si è ancora qui;
+                // queste pagine non ricevono né la fotocamera né la stampa, che valgono solo per il nostro server
+                if (pagamento(u)) return false;
                 apriFuori(u.toString());
                 return true;
             }
@@ -210,13 +255,17 @@ public class MainActivity extends Activity {
     }
 
     private void serverAssente(String dettaglio) {
-        mostraImpostazioni("Il server non risponde (" + dettaglio + ").\n\nÈ acceso il Mac con l'ambiente di prova? "
-                + "Se l'indirizzo è cambiato, inquadra il QR nuovo.");
+        mostraImpostazioni("Il server non risponde (" + dettaglio + ").\n\nControlla che il telefono sia collegato a internet (Wi-Fi o dati) e tocca «Apri» per riprovare.");
     }
 
     // ---------- Indirizzo del server ----------
 
     private String indirizzo() {
+        // Un'APK nuova con un altro indirizzo prende il suo: altrimenti chi la installa sopra la vecchia
+        // resterebbe sull'indirizzo salvato prima (es. il collegamento di prova dal Mac)
+        if (!BuildConfig.INDIRIZZO.equals(prefs.getString("indirizzo_build", null))) {
+            prefs.edit().putString("indirizzo", BuildConfig.INDIRIZZO).putString("indirizzo_build", BuildConfig.INDIRIZZO).apply();
+        }
         return prefs.getString("indirizzo", BuildConfig.INDIRIZZO);
     }
 
@@ -229,6 +278,11 @@ public class MainActivity extends Activity {
         Uri u = Uri.parse(t);
         if (u.getHost() == null || u.getHost().isEmpty()) return null;
         return u.getScheme() + "://" + u.getEncodedAuthority();
+    }
+
+    private static boolean pagamento(Uri u) {
+        String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+        return "https".equals(u.getScheme()) && (h.equals("checkout.stripe.com") || h.equals("billing.stripe.com"));
     }
 
     // Stessa origine del server impostato (schema, host e porta)

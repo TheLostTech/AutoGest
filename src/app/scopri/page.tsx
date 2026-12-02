@@ -7,7 +7,8 @@ import { BRAND, PRODUTTORE } from "@/lib/config";
 import { GIORNI_PROVA } from "@/lib/abbonamento";
 import { ORDINE_MODULI } from "@/lib/moduli";
 import { LISTINO, euro } from "@/lib/listino";
-import { Piede, REGISTRAZIONE, SITO, Testata } from "@/components/sito/Sito";
+import { Download } from "lucide-react";
+import { APK, Piede, REGISTRAZIONE, SITO, Testata } from "@/components/sito/Sito";
 import { modalitaStripe } from "@/lib/stripe/server";
 import { EtichettaStampata, EtichettaPiccola, Percorso } from "./parti";
 import { Offerta } from "./offerta";
@@ -172,13 +173,17 @@ export default function ScopriPage() {
                 <a href={REGISTRAZIONE} className="inline-flex h-14 items-center rounded-md bg-band px-6 text-[17px] font-semibold text-white hover:bg-band-deep">
                   Registrati gratis
                 </a>
-                <a href="#in-regola" className="inline-flex h-14 items-center rounded-md border border-hair bg-label px-6 text-[17px] font-semibold text-ink hover:border-ink-3">
-                  Come ti tiene in regola
+                <a href={APK} className="inline-flex h-14 items-center gap-2.5 rounded-md border border-hair bg-label px-6 text-[17px] font-semibold text-ink hover:border-ink-3">
+                  <Download className="size-5" aria-hidden /> Scarica l&apos;app per Android
                 </a>
               </div>
               <p className="mt-3 text-[15px] font-semibold text-ink-2">{GIORNI_PROVA} giorni con tutto incluso, senza carta</p>
               <p className="mt-6 max-w-[52ch] text-[15px] text-ink-3">
-                Gira nel browser: telefono in piazzale, computer al banco, pistola laser in magazzino. Niente da installare sui telefoni.
+                Gira nel browser: telefono in piazzale, computer al banco, pistola laser in magazzino. Sui telefoni Android c&apos;è anche l&apos;app:{" "}
+                <Link href="/app" className="underline hover:text-ink">
+                  come si installa
+                </Link>
+                .
               </p>
               <Suspense fallback={null}>
                 <AvvisoProva />
@@ -325,6 +330,12 @@ export default function ScopriPage() {
               <div className="mt-9 flex flex-wrap gap-3">
                 <a href={REGISTRAZIONE} className="inline-flex h-14 items-center rounded-md bg-label px-6 text-[17px] font-semibold text-band hover:bg-band-tint">
                   Registrati gratis
+                </a>
+                <a
+                  href={APK}
+                  className="inline-flex h-14 items-center gap-2.5 rounded-md border border-white/40 px-6 text-[17px] font-semibold text-white hover:bg-white/10"
+                >
+                  <Download className="size-5" aria-hidden /> Scarica l&apos;app per Android
                 </a>
                 <a
                   href={PRODUTTORE.sito}

@@ -70,6 +70,10 @@ test("ogni pagina ha un modulo", () => {
   for (const p of pagine) assert.ok(ORDINE_MODULI.includes(moduloDi(p)), p);
   assert.ok(pagine.includes("/certificato/X"));
   assert.equal(moduloDi("/certificato/X"), "accettazione");
+  assert.ok(pagine.includes("/veicoli/radiazioni"));
+  assert.equal(moduloDi("/veicoli/radiazioni"), "accettazione");
+  assert.ok(pagine.includes("/radiazione/X"));
+  assert.equal(moduloDi("/radiazione/X"), "accettazione");
   assert.ok(pagine.includes("/veicoli/X/bonifica"));
   assert.equal(moduloDi("/veicoli/X/bonifica"), "ambiente");
 });

@@ -39,6 +39,31 @@ cd android && ./gradlew assembleDebug -Ppiazzale.indirizzo=https://<indirizzo>.t
 
 È firmata con la chiave di debug di questo Mac: un'APK nuova compilata qui si installa sopra quella vecchia. Se è compilata su un altro computer, bisogna prima disinstallare la vecchia.
 
+## APK per un server fisso (prova col cliente)
+
+```bash
+cd android && ./gradlew assembleDebug -Ppiazzale.indirizzo=https://<server> && cp app/build/outputs/apk/debug/app-debug.apk piazzale.apk
+```
+
+- L'app apre la pagina di accesso (non la presentazione del sito) e si entra con il proprio account; «Registrati gratis» resta dentro l'app.
+- Installata sopra una versione con un altro indirizzo, prende quello nuovo da sola.
+
+## APK pubblica (sito miopiazzale.it/app)
+
+La versione che si scarica dal sito è firmata con la chiave vera, che **non** sta nel repository:
+`~/.piazzale-android/piazzale-release.jks`, con la password in `~/.gradle/gradle.properties` e nel Portachiavi
+(«Piazzale chiave firma Android»). Leggi `~/.piazzale-android/LEGGIMI.txt`: senza quel file non si pubblicano più aggiornamenti.
+
+```bash
+cd android && ./gradlew assembleRelease -Ppiazzale.indirizzo=https://miopiazzale.it && cp app/build/outputs/apk/release/app-release.apk ../scaricabili/piazzale.apk
+```
+
+- Prima alza `versionCode` e `versionName` in `app/build.gradle.kts`, poi aggiorna versione e peso in `src/app/app/page.tsx`.
+- Il file sta in `scaricabili/`, non in `public/`: lo consegna `/app/scarica` solo a chi è entrato con un'azienda registrata (non la demo); gli altri vanno all'accesso.
+- Dentro l'app restano il nostro sito e il pagamento di Stripe (`checkout.stripe.com`, `billing.stripe.com`); tutto il resto va nel browser.
+- I link `https://miopiazzale.it/conferma…` delle email si aprono nell'app: Android lo verifica con `public/.well-known/assetlinks.json`, che contiene l'impronta della chiave.
+- Chi ha l'APK di prova (chiave di debug) deve disinstallarla prima: le firme sono diverse.
+
 ## Limiti noti
 
 - L'indirizzo `trycloudflare.com` cambia quando il collegamento si riapre (Mac spento o in stop). Le etichette QR stampate prima contengono il vecchio indirizzo, ma dentro Scansiona conta solo il codice e funzionano comunque.

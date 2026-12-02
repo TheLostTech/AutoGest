@@ -12,9 +12,14 @@ const nextConfig: NextConfig = {
   // senza questa voce Next blocca il canale di sviluppo e la pagina resta in caricamento.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
   cacheComponents: true,
+  // Link delle email aperti nell'app Android: Android vuole questo file come JSON
+  async headers() {
+    return [{ source: "/.well-known/assetlinks.json", headers: [{ key: "Content-Type", value: "application/json" }] }];
+  },
   // Certificato di Supabase letto a runtime con fs (db/pool.ts): non è un import, quindi va incluso a mano
   // nei file di ogni funzione (su Vercel). '/*' con contains: tutte le route.
-  outputFileTracingIncludes: { "/*": ["src/lib/db/supabase-ca.crt"] },
+  // L'app Android la consegna /app/scarica, solo alle aziende registrate: il file va portato nella funzione
+  outputFileTracingIncludes: { "/*": ["src/lib/db/supabase-ca.crt"], "/app/scarica": ["./scaricabili/piazzale.apk"] },
   partialPrefetching: true,
   turbopack: {
     rules: {

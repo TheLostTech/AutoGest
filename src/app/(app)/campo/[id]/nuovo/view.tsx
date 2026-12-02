@@ -16,11 +16,15 @@ import { PartLabel } from "@/components/PartLabel";
 import { ShippingChoice } from "@/components/ShippingChoice";
 import { asksShipping } from "@/lib/spedizione";
 import { TypePicker } from "@/components/TypePicker";
+import { NuovaOgniVolta } from "@/components/NuovaOgniVolta";
 
 export default function Page() {
   return (
     <Suspense>
-      <NuovoPezzo />
+      {/* Ogni «+» apre un pezzo nuovo: senza, ricompariva l'ultimo pezzo salvato */}
+      <NuovaOgniVolta>
+        <NuovoPezzo />
+      </NuovaOgniVolta>
     </Suspense>
   );
 }

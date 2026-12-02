@@ -40,11 +40,15 @@ export interface Vehicle {
   conferente?: { tipo: ConferenteTipo; nome: string; cf?: string; documento?: string }; // cf = codice fiscale o partita IVA
   documenti?: string[]; // chiavi dei documenti ricevuti (vedi pratica.ts)
   // Esito della visura: con Openapi lo registra l'ufficio leggendo il PDF (pdf = indirizzo del file sul server)
-  visura?: { at: string; fermo: boolean; intestatario: string; pdf?: string; fonte?: "simulata" | "openapi" };
+  visura?: { at: string; fermo: boolean; intestatario: string; pdf?: string; fonte?: "simulata" | "openapi" | "portale" }; // portale: solo il fermo, guardato a mano sul portale del RVFU
   // Visura chiesta a Openapi e non ancora registrata: il PDF arriva entro 24 ore lavorative
   visuraRichiesta?: { id: string; at: string; stato: string; modo: string; pdf?: string };
-  presaInCarico?: { at: string; by: string };
+  // Presa in carico fatta sul portale del RVFU: il numero del certificato (CRD) è in dossier.number,
+  // crd = PDF del certificato scaricato dal portale, da ristampare per chi ha consegnato il veicolo
+  presaInCarico?: { at: string; by: string; crd?: string };
+  crdAllegato?: string; // PDF del CRD allegato prima di registrare la presa in carico: resta anche se si ricarica la pagina
   radiazione?: {
+    lotto?: string; // numero della richiesta cumulativa (RC-2026-001) in cui è stato messo il veicolo
     stato: "da richiedere" | "richiesta" | "da integrare" | "completata";
     codice?: "C05332" | "C05333";
     canale?: "rvfu" | "agenzia";
@@ -53,13 +57,14 @@ export interface Vehicle {
     integrazione?: { at: string; nota: string }; // il PRA chiede di integrare (preavviso di ricusazione)
     completataAt?: string; // data della radiazione, dalla ricevuta del PRA
     estremi?: string; // numero della ricevuta di avvenuta radiazione
+    estremiIstanza?: string; // con la richiesta cumulativa: estremi dell'istanza (ogni veicolo ha la sua ricevuta)
     ricevuta?: string; // indirizzo del PDF della ricevuta sul server
   };
   // Distruzione di targhe e documenti, da annotare nel RVFU (non prima di 120 giorni dal CRD)
   distruzione?: { at: string; by: string; cosa: string[] };
 }
 
-export type ConferenteTipo = "privato" | "concessionaria" | "assicurazione" | "ente";
+export type ConferenteTipo = "privato" | "azienda" | "concessionaria" | "assicurazione" | "ente";
 
 // ——— Ambiente: bonifica, registro di carico e scarico, formulari ———
 

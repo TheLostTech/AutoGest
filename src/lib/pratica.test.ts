@@ -2,7 +2,7 @@
 // Si eseguono con: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { distruzioneDal, fascicoloAuto, fascicoloFor, praticaSteps } from "./pratica.ts";
+import { CONFERENTI, cfNorm, cfOk, distruzioneDal, fascicoloAuto, fascicoloFor, fascicoloVeicolo, praticaSteps, serveAttestazione } from "./pratica.ts";
 import type { Vehicle } from "./types.ts";
 
 const presa = "2026-11-18T10:00:00.000Z";
@@ -48,4 +48,31 @@ test("la distruzione si apre solo dopo la ricevuta di radiazione", () => {
   assert.equal(praticaSteps(radiato).distruzione, "attuale");
   const chiuso = veicolo({ ...radiato, distruzione: { at: presa, by: "Giulia", cosa: ["targa-ant"] } });
   assert.equal(praticaSteps(chiuso).distruzione, "fatto");
+});
+
+test("il fermo amministrativo non ferma la presa in carico: l'attestazione serve per la radiazione", () => {
+  const conFermo = veicolo({ presaInCarico: undefined, radiazione: undefined, visura: { at: presa, fermo: true, intestatario: "Mario Demo" } });
+  assert.equal(praticaSteps(conFermo).presa, "attuale");
+  assert.ok(serveAttestazione(conFermo));
+  assert.ok(fascicoloVeicolo(conFermo, "C05332").some((d) => d.key === "inutilizzabilita"));
+  assert.ok(!fascicoloVeicolo(veicolo(), "C05332").some((d) => d.key === "inutilizzabilita"), "senza fermo non serve");
+  const conAttestazione = veicolo({ visura: { at: presa, fermo: true, intestatario: "Mario Demo" }, documenti: ["targa-ant", "targa-post", "libretto", "proprieta", "identita", "inutilizzabilita"] });
+  assert.ok(!serveAttestazione(conAttestazione));
+  assert.ok(fascicoloAuto(conAttestazione).has("inutilizzabilita"));
+});
+
+test("chi consegna può essere una società, con la partita IVA scritta come capita", () => {
+  assert.ok(CONFERENTI.some((c) => c.value === "azienda"));
+  assert.ok(cfOk("01234567890"));
+  assert.ok(cfOk("IT 012 345 678 90"));
+  assert.equal(cfNorm("it01234567890"), "01234567890");
+  assert.ok(cfOk("dmomra80a01l219x"));
+  assert.ok(!cfOk("IT0123456789"), "10 cifre non bastano");
+  assert.ok(!cfOk("ABC"));
+});
+
+test("il controllo gratuito del fermo sul portale vale come passo 2: la pratica va avanti", () => {
+  const v = veicolo({ presaInCarico: undefined, radiazione: undefined, visura: { at: presa, fermo: false, intestatario: "", fonte: "portale" } });
+  assert.equal(praticaSteps(v).visura, "fatto");
+  assert.equal(praticaSteps(v).presa, "attuale");
 });

@@ -13,6 +13,9 @@ export const REGISTRAZIONE = "/registrati";
 // Indirizzo pubblico del sito, per canonical, sitemap e condivisioni. SITO_PUBBLICO lo cambia (per esempio in prova).
 export const SITO = (process.env.SITO_PUBBLICO ?? "https://miopiazzale.it").replace(/\/$/, "");
 
+// L'app Android: la scarica chi ha registrato l'azienda (gli altri passano da accesso o registrazione). Vedi src/app/app/scarica.
+export const APK = "/app/scarica";
+
 export function Testata({ attiva }: { attiva?: "news" }) {
   const voce = "hidden rounded-md px-3 py-2 text-[15px] font-semibold text-white/90 hover:bg-white/12 md:block";
   return (
@@ -38,6 +41,9 @@ export function Testata({ attiva }: { attiva?: "news" }) {
             <Link href="/scopri#costo" className={voce}>
               Quanto costa
             </Link>
+            <a href={APK} className={voce}>
+              App Android
+            </a>
             <Link href="/accesso" className="inline-flex h-11 items-center rounded-md px-3 text-[15px] font-semibold text-white/90 hover:bg-white/12">
               Accedi
             </Link>
@@ -64,6 +70,9 @@ export function Piede() {
           </Link>
           <Link href="/news" className="hover:text-white">
             Normative commentate
+          </Link>
+          <Link href="/app" className="hover:text-white">
+            App per Android
           </Link>
           <Link href="/privacy" className="hover:text-white">
             Privacy

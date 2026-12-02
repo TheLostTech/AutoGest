@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Euro, ScanLine, Trash2, Undo2, VideoOff, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { MOTIVI_SCARTO } from "@/lib/scarto";
 import { openOrderFor } from "@/lib/logic";
 import { locToString, onLabel, parseShelf, shelfCode } from "@/lib/warehouse";
 import { Button, ButtonLink, Notice, PageTitle } from "@/components/ui";
@@ -48,7 +49,7 @@ function extractId(raw: string) {
 // Pezzo letto per primo: si sceglie cosa farne (spostarlo, venderlo, scartarlo); scaffale letto per primo: si preleva
 type PartMode = "choose" | "move" | "scrap";
 type Pending = { kind: "part"; part: Part; mode: PartMode } | { kind: "shelf"; loc: Location };
-const SCRAP_REASONS = ["Rotto o danneggiato", "Invendibile", "Fermo da troppo tempo", "Non conforme"];
+const SCRAP_REASONS = MOTIVI_SCARTO;
 type Outcome = { tone: "ok" | "warn"; verb?: "carico" | "scarico" | "scarto"; title: string; detail?: string; undo?: () => void; sell?: string; load?: { label: string; run: () => void }; rottami?: boolean };
 
 // Lo scaffale scansionato resta attivo per prendere più pezzi di fila, ma non per sempre:

@@ -13,8 +13,10 @@ const PUBBLICI = [
   "/ebay-simulato",
   "/scopri",
   "/news",
+  "/app",
   "/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3",
 ];
+// /app/scarica è sotto /app ma controlla da sé l'accesso: l'app Android la scarica solo chi ha un'azienda registrata
 const FILE_PUBBLICI = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/favicon.ico"];
 
 export function percorsoPubblico(percorso: string): boolean {

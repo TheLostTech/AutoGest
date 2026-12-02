@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITO}/news`, lastModified: ultima, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITO}/privacy`, lastModified: INFORMATIVA_PRIVACY.versione, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITO}/condizioni`, lastModified: CONDIZIONI.versione, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${SITO}/app`, changeFrequency: "monthly", priority: 0.6 },
     ...ARTICOLI.map((a) => ({
       url: `${SITO}/news/${a.slug}`,
       lastModified: a.aggiornato ?? a.data,
