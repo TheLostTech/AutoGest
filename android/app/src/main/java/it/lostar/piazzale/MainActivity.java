@@ -146,9 +146,32 @@ public class MainActivity extends Activity {
             apriLink(linkDelServer(intent));
         } else if (indirizzo.isEmpty()) {
             mostraImpostazioni("Benvenuto. Inquadra il QR del server di Piazzale, oppure scrivi l'indirizzo.");
+        } else if (BuildConfig.CHROME && apriInChrome(indirizzo + "/accesso")) {
+            finish();
         } else {
             apri(indirizzo);
         }
+    }
+
+    // Scheda di Chrome (Custom Tab) senza librerie: il gestionale gira nel motore di Chrome, con i suoi cookie
+    private boolean apriInChrome(String url) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        Bundle sessione = new Bundle();
+        sessione.putBinder("android.support.customtabs.extra.SESSION", null);
+        i.putExtras(sessione);
+        i.putExtra("android.support.customtabs.extra.TOOLBAR_COLOR", 0xFF1E3A8A);
+        i.putExtra("android.support.customtabs.extra.TITLE_VISIBILITY", 1);
+        i.addCategory(Intent.CATEGORY_BROWSABLE);
+        for (String pacchetto : new String[] {"com.android.chrome", null}) {
+            i.setPackage(pacchetto);
+            try {
+                startActivity(i);
+                return true;
+            } catch (ActivityNotFoundException e) {
+                // niente Chrome: si prova con il browser predefinito
+            }
+        }
+        return false;
     }
 
     // ---------- Finestra web ----------

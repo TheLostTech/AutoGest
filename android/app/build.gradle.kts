@@ -11,6 +11,10 @@ val hostServer = indirizzo.substringAfter("://").substringBefore('/').substringB
 // Senza queste voci si compila solo la versione di prova, firmata con la chiave di debug del Mac.
 val chiave = (findProperty("PIAZZALE_KEYSTORE") as String?)?.let { file(it) }
 
+// -Ppiazzale.chrome=true: l'app apre il gestionale in una scheda di Chrome invece che nella finestra web interna
+// (stesso motore, password e cookie di Chrome). Per quando la finestra interna dà problemi su un telefono.
+val chrome = (findProperty("piazzale.chrome") as String?) == "true"
+
 android {
     namespace = "it.lostar.piazzale"
     compileSdk = 36
@@ -20,8 +24,9 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 3
-        versionName = "1.0"
+        versionName = if (chrome) "1.0-chrome" else "1.0"
         buildConfigField("String", "INDIRIZZO", "\"$indirizzo\"")
+        buildConfigField("boolean", "CHROME", "$chrome")
         manifestPlaceholders["hostServer"] = hostServer
     }
 
