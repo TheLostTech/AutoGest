@@ -55,10 +55,11 @@ La versione che si scarica dal sito è firmata con la chiave vera, che **non** s
 («Piazzale chiave firma Android»). Leggi `~/.piazzale-android/LEGGIMI.txt`: senza quel file non si pubblicano più aggiornamenti.
 
 ```bash
-cd android && ./gradlew assembleRelease -Ppiazzale.indirizzo=https://miopiazzale.it && cp app/build/outputs/apk/release/app-release.apk ../public/piazzale.apk
+cd android && ./gradlew assembleRelease -Ppiazzale.indirizzo=https://miopiazzale.it && cp app/build/outputs/apk/release/app-release.apk ../scaricabili/piazzale.apk
 ```
 
 - Prima alza `versionCode` e `versionName` in `app/build.gradle.kts`, poi aggiorna versione e peso in `src/app/app/page.tsx`.
+- Il file sta in `scaricabili/`, non in `public/`: lo consegna `/app/scarica` solo a chi è entrato con un'azienda registrata (non la demo); gli altri vanno all'accesso.
 - Dentro l'app restano il nostro sito e il pagamento di Stripe (`checkout.stripe.com`, `billing.stripe.com`); tutto il resto va nel browser.
 - I link `https://miopiazzale.it/conferma…` delle email si aprono nell'app: Android lo verifica con `public/.well-known/assetlinks.json`, che contiene l'impronta della chiave.
 - Chi ha l'APK di prova (chiave di debug) deve disinstallarla prima: le firme sono diverse.

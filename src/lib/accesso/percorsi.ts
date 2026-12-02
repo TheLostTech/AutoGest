@@ -1,7 +1,7 @@
 // Pagine che si aprono senza accesso. Puro: lo usano il proxy, il caricamento del client e la sincronizzazione.
 const PUBBLICI = ["/accesso", "/demo", "/negozio", "/ebay-simulato", "/scopri", "/news", "/app"];
-// piazzale.apk: l'app Android si scarica senza accesso (il proxy altrimenti la rimanderebbe alla pagina di accesso)
-const FILE_PUBBLICI = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/favicon.ico", "/piazzale.apk"];
+// /app/scarica è sotto /app ma controlla da sé l'accesso: l'app Android la scarica solo chi ha un'azienda registrata
+const FILE_PUBBLICI = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/favicon.ico"];
 
 export function percorsoPubblico(percorso: string): boolean {
   if (FILE_PUBBLICI.includes(percorso)) return true;

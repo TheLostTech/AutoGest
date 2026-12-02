@@ -3,13 +3,13 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { Download, Smartphone } from "lucide-react";
 import { BRAND } from "@/lib/config";
-import { Piede, SITO, Testata } from "@/components/sito/Sito";
+import { APK, Piede, REGISTRAZIONE, SITO, Testata } from "@/components/sito/Sito";
 import "../scopri/scopri.css";
 
 // L'app Android: stessa Piazzale del computer, con fotocamera, foto e stampa dal piazzale.
-// Il file è public/piazzale.apk (firmato con la chiave in ~/.piazzale-android, vedi android/README.md):
-// a ogni versione nuova si aggiornano il file e queste voci.
-const APP = { file: "/piazzale.apk", versione: "1.0", peso: "2,7 MB", android: "Android 8 o successivo" };
+// Il file è scaricabili/piazzale.apk (firmato con la chiave in ~/.piazzale-android, vedi android/README.md) e lo consegna
+// /app/scarica solo a chi è entrato con un'azienda registrata. A ogni versione nuova si aggiornano il file e queste voci.
+const APP = { file: APK, versione: "1.0", peso: "2,7 MB", android: "Android 8 o successivo" };
 
 const TITOLO = "Piazzale sul telefono: l'app per Android";
 const DESCRIZIONE = "Scansioni le etichette con la fotocamera, fotografi i pezzi e stampi le etichette dal piazzale. Stesso account e stessi dati del computer.";
@@ -23,10 +23,10 @@ export const metadata: Metadata = {
 };
 
 const PASSI = [
-  ["Scarica il file", "Tocca «Scarica l'app per Android» dal telefono e apri il file quando ha finito, dalla notifica o dalla cartella Download."],
+  ["Scarica il file", "Dal telefono tocca «Scarica l'app per Android» e accedi con l'account della tua azienda. Quando lo scarico finisce, apri il file dalla notifica o dalla cartella Download."],
   ["Consenti l'installazione", "Android chiede di consentire le installazioni dall'app con cui l'hai aperto (per esempio Chrome): tocca Impostazioni, attiva «Consenti da questa fonte» e torna indietro."],
   ["Installa", "Tocca Installa. Se compare Google Play Protect, tocca «Altri dettagli» e poi «Installa comunque»: l'app non è ancora sul Play Store."],
-  ["Entra", "Apri Piazzale e accedi con il tuo account, oppure registrati gratis da lì. Se hai già un account sul computer, usa quello."],
+  ["Entra", "Apri Piazzale e accedi con lo stesso account che usi sul computer."],
 ] as const;
 
 export default async function AppPage() {
@@ -47,13 +47,20 @@ export default async function AppPage() {
               </p>
               <a
                 href={APP.file}
-                download="piazzale.apk"
                 className="mt-8 inline-flex min-h-14 items-center gap-3 rounded-md bg-band px-6 text-lg font-semibold text-white hover:bg-band-deep"
               >
                 <Download className="size-6" aria-hidden /> Scarica l&apos;app per Android
               </a>
               <p className="mt-3 text-[15px] text-ink-3">
                 Versione {APP.versione} · {APP.peso} · {APP.android}
+              </p>
+              <p id="solo-aziende" className="mt-6 max-w-[56ch] scroll-mt-6 rounded-md border border-hair bg-label p-4 text-[16px] leading-[1.6] text-ink-2">
+                <b className="text-ink">L&apos;app si scarica dopo aver registrato la tua azienda.</b> Se hai già un account, tocca il pulsante: ti chiediamo di
+                accedere e poi lo scarico parte da solo. Se non ce l&apos;hai,{" "}
+                <a href={REGISTRAZIONE} className="font-semibold text-band underline">
+                  registra l&apos;azienda
+                </a>
+                .
               </p>
             </div>
             <div className="hidden justify-self-center rounded-md border border-hair bg-label p-6 text-center md:block">

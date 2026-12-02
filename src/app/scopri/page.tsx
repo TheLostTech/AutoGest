@@ -4,7 +4,8 @@ import Link from "next/link";
 import { BRAND, PRODUTTORE } from "@/lib/config";
 import { ORDINE_MODULI } from "@/lib/moduli";
 import { LISTINO, euro } from "@/lib/listino";
-import { DEMO, Piede, SITO, Testata } from "@/components/sito/Sito";
+import { Download } from "lucide-react";
+import { APK, DEMO, Piede, SITO, Testata } from "@/components/sito/Sito";
 import { EtichettaStampata, EtichettaPiccola, Percorso } from "./parti";
 import { Offerta } from "./offerta";
 import "./scopri.css";
@@ -161,12 +162,16 @@ export default function ScopriPage() {
                 <a href={DEMO} className="inline-flex h-14 items-center rounded-md bg-band px-6 text-[17px] font-semibold text-white hover:bg-band-deep">
                   Apri la demo
                 </a>
-                <a href="#in-regola" className="inline-flex h-14 items-center rounded-md border border-hair bg-label px-6 text-[17px] font-semibold text-ink hover:border-ink-3">
-                  Come ti tiene in regola
+                <a href={APK} className="inline-flex h-14 items-center gap-2.5 rounded-md border border-hair bg-label px-6 text-[17px] font-semibold text-ink hover:border-ink-3">
+                  <Download className="size-5" aria-hidden /> Scarica l&apos;app per Android
                 </a>
               </div>
               <p className="mt-6 max-w-[52ch] text-[15px] text-ink-3">
-                Gira nel browser: telefono in piazzale, computer al banco, pistola laser in magazzino. Niente da installare sui telefoni.
+                Gira nel browser: telefono in piazzale, computer al banco, pistola laser in magazzino. Sui telefoni Android c&apos;è anche l&apos;app:{" "}
+                <Link href="/app" className="underline hover:text-ink">
+                  come si installa
+                </Link>
+                .
               </p>
             </div>
 
@@ -310,6 +315,12 @@ export default function ScopriPage() {
               <div className="mt-9 flex flex-wrap gap-3">
                 <a href={DEMO} className="inline-flex h-14 items-center rounded-md bg-label px-6 text-[17px] font-semibold text-band hover:bg-band-tint">
                   Apri la demo
+                </a>
+                <a
+                  href={APK}
+                  className="inline-flex h-14 items-center gap-2.5 rounded-md border border-white/40 px-6 text-[17px] font-semibold text-white hover:bg-white/10"
+                >
+                  <Download className="size-5" aria-hidden /> Scarica l&apos;app per Android
                 </a>
                 <a
                   href={PRODUTTORE.sito}
