@@ -98,7 +98,7 @@ export function Plate({ plate, size = "md" }: { plate: string; size?: "sm" | "md
   return (
     <span className={`inline-flex items-stretch overflow-hidden rounded-[4px] border border-ink/70 bg-white ${s}`}>
       <span className={`${band} bg-band`} aria-hidden />
-      <span className="code flex items-center px-2 font-semibold tracking-[0.06em] text-ink">{plate.slice(0, 2)} {plate.slice(2, 5)} {plate.slice(5)}</span>
+      <span className="code flex items-center whitespace-nowrap px-2 font-semibold tracking-[0.06em] text-ink">{plate.slice(0, 2)} {plate.slice(2, 5)} {plate.slice(5)}</span>
       <span className={`${band} bg-band`} aria-hidden />
     </span>
   );

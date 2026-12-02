@@ -8,7 +8,7 @@ import type { AuditEvent } from "@/lib/types";
 import { buzz } from "@/lib/feedback";
 
 // Pagine che mostrano già il loro esito, grande e accanto all'azione: lì niente conferma a comparsa
-const OWN_FEEDBACK = [/^\/scansione/, /^\/ricambi\/[^/]+$/, /^\/negozio/, /^\/(etichetta|etichette-scaffale|documento|certificato)\b/];
+const OWN_FEEDBACK = [/^\/scansione/, /^\/ricambi\/[^/]+$/, /^\/negozio/, /^\/(etichetta|etichette-scaffale|documento|certificato|radiazione)\b/];
 
 interface Toast {
   key: number;

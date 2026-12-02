@@ -5,6 +5,7 @@ import { bonificaStato, isDraft, MISSING_TEXT, missingFields, periodKeyOf, perio
 import { typeById } from "./catalog";
 import { eerByCode, fmtKg, stockByEer } from "./ambiente";
 import { distruzioneDal, identOk } from "./pratica";
+import { elencoDaRadiare, richieste } from "./radiazioni";
 import type { Fir, Order, Part, Role, SalesDoc, StockRule, Vehicle, WasteMove } from "./types";
 
 export type Urgency = "scaduto" | "oggi" | "settimana" | "quando-puoi";
@@ -33,6 +34,9 @@ export const TERMS = {
 };
 
 const DAY = 864e5;
+// La radiazione di questo veicolo è nella voce unica delle radiazioni: da richiedere, o già in una richiesta cumulativa
+const raggruppata = (v: Vehicle) =>
+  !!v.presaInCarico && (!v.radiazione || v.radiazione.stato === "da richiedere" || (v.radiazione.stato === "richiesta" && !!v.radiazione.lotto));
 const addDays = (iso: string, d: number) => new Date(new Date(iso).getTime() + d * DAY).toISOString();
 const oldest = (xs: { createdAt: string }[]) => xs.map((x) => x.createdAt).sort()[0];
 
@@ -98,13 +102,14 @@ export function buildAgenda(
         id: `pratica-${v.id}`,
         kind: "pratica",
         title: `Completa la presa in carico di ${v.id}`,
-        detail: `${name(v)} · ${!v.conferente ? "chi consegna e documenti da registrare" : !v.visura ? (v.visuraRichiesta ? (v.visuraRichiesta.pdf ? "visura PRA arrivata: esito da registrare" : "visura PRA richiesta, in attesa del PDF") : "visura PRA da fare") : !identOk(v) ? "manca il telaio verificato" : "CRD da generare"}`,
+        detail: `${name(v)} · ${!v.conferente ? "chi consegna e documenti da registrare" : !v.visura ? (v.visuraRichiesta ? (v.visuraRichiesta.pdf ? "visura PRA arrivata: esito da registrare" : "visura PRA richiesta, in attesa del PDF") : "visura PRA da fare") : !identOk(v) ? "manca il telaio verificato" : "presa in carico sul portale e numero del CRD da registrare"}`,
         action: "Apri pratica",
         href: `/veicoli/${v.id}#pratica`,
         due: addDays(v.intakeAt, TERMS.registraPratica),
         roles: ["accettazione", "responsabile"],
       });
-    else if (v.radiazione?.stato !== "completata")
+    // Da richiedere o già in una richiesta cumulativa: una voce sola per tutti, dopo questo giro
+    else if (v.radiazione?.stato !== "completata" && !raggruppata(v))
       items.push({
         id: `radiazione-${v.id}`,
         kind: "pratica",
@@ -168,6 +173,37 @@ export function buildAgenda(
         due: v.id === activeVehicleId ? new Date().toISOString() : undefined,
         roles: ["smontatore"],
       });
+  }
+
+  // Radiazioni: si fanno cumulative (un bollo per tutta la richiesta), quindi una voce per l'elenco e una per richiesta aperta
+  const daRadiare = elencoDaRadiare(vehicles).filter((r) => raggruppata(r.v));
+  if (daRadiare.length) {
+    const scadute = daRadiare.filter((r) => r.livello === "scaduta").length;
+    const vicine = daRadiare.filter((r) => r.livello === "oggi" || r.livello === "vicina").length;
+    const n = daRadiare.length;
+    items.push({
+      id: "radiazione-cumulativa",
+      kind: "pratica",
+      title: n === 1 ? "1 veicolo da radiare" : `${n} veicoli da radiare`,
+      detail: [scadute ? `${scadute} oltre i 30 giorni` : "", vicine ? `${vicine} entro 7 giorni` : "", "prepara la richiesta cumulativa"].filter(Boolean).join(" · "),
+      action: "Prepara",
+      href: "/veicoli/radiazioni",
+      due: daRadiare[0].scadenza,
+      roles: ["accettazione", "responsabile"],
+    });
+  }
+  for (const r of richieste(vehicles).filter((x) => x.stato === "da registrare")) {
+    const aperti = r.veicoli.filter((v) => v.radiazione?.stato === "richiesta");
+    items.push({
+      id: `radiazione-${r.id}`,
+      kind: "pratica",
+      title: `Registra la radiazione della richiesta ${r.id}`,
+      detail: `${aperti.length} veicoli · preparata il ${new Date(r.at).toLocaleDateString("it-IT", { day: "numeric", month: "short" })} · in attesa delle ricevute del PRA`,
+      action: "Registra",
+      href: "/veicoli/radiazioni",
+      due: aperti.map((v) => addDays(v.presaInCarico?.at ?? v.intakeAt, TERMS.radiazione)).sort()[0],
+      roles: ["accettazione", "responsabile"],
+    });
   }
 
   // Ricambi: raggruppati, perché sono tanti e si lavorano in serie

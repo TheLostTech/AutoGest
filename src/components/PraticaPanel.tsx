@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { CircleAlert, Check, FileText, Loader2, Printer, RefreshCw, Upload } from "lucide-react";
+import { CircleAlert, Check, Copy, ExternalLink, FileText, Layers, Loader2, Printer, RefreshCw, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
   ATTESTAZIONE,
@@ -23,6 +23,8 @@ import {
   type StepState,
 } from "@/lib/pratica";
 import { dateIt } from "@/lib/logic";
+import { scadenzaRadiazione } from "@/lib/radiazioni";
+import { useSessione } from "@/lib/accesso/client";
 
 // Importi ufficiali con i centesimi (es. emolumenti 13,50 €)
 const eur = (n: number) => n.toLocaleString("it-IT", { style: "currency", currency: "EUR" });
@@ -32,7 +34,7 @@ import { fetchAzienda } from "@/lib/accesso/azienda-client";
 
 // La pratica come percorso RVFU: un passo alla volta, l'azione compare solo sul passo attuale.
 export function PraticaPanel({ v }: { v: Vehicle }) {
-  const { updateVehicle, vehicles, role, operatore } = useStore();
+  const { updateVehicle, role } = useStore();
   const steps = praticaSteps(v);
   // La pratica la gestisce l'ufficio: gli altri ruoli la vedono in sola lettura
   const canEdit = role === "accettazione" || role === "responsabile";
@@ -40,8 +42,8 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
   const [nome, setNome] = useState(v.conferente?.nome ?? "");
   const [cf, setCf] = useState(v.conferente?.cf ?? "");
   const [docId, setDocId] = useState(v.conferente?.documento ?? "");
-  const consegna = v.presaInCarico?.at ?? v.intakeAt;
-  const deadline = new Date(new Date(consegna).getTime() + RADIAZIONE.terminiGiorni * 864e5).toISOString();
+  // 30 giorni dalla consegna e dal certificato (art. 5 c. 8 D.Lgs. 209/2003); prima della presa in carico si conta dall'ingresso
+  const deadline = scadenzaRadiazione(v.presaInCarico ? v : { presaInCarico: { at: v.intakeAt, by: "" } })!;
   const rad = v.radiazione;
   const dal = distruzioneDal(v);
   const changed =
@@ -153,44 +155,37 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
           {steps.visura === "attuale" && <VisuraPra v={v} />}
         </Step>
 
-        {/* 3 · Presa in carico nel RVFU e CRD */}
+        {/* 3 · Presa in carico sul portale del RVFU: il CRD lo emette il portale, qui si registrano numero, data e PDF */}
         <Step
           readOnly={!canEdit}
           n={3}
           state={steps.presa}
-          title="Presa in carico e certificato digitale (CRD)"
+          title="Presa in carico e certificato di rottamazione (CRD)"
           summary={
             v.presaInCarico
-              ? `${dateIt(v.presaInCarico.at, true)} · ${v.presaInCarico.by} · consegna la copia stampata a chi ha portato il veicolo. Targhe e documenti si distruggono non prima del ${dateIt(new Date(new Date(v.presaInCarico.at).getTime() + RADIAZIONE.conservazioneGiorni * 864e5).toISOString())}`
+              ? `CRD n. ${v.dossier.number} del ${dataOra(v.presaInCarico.at)} · ${v.presaInCarico.by}. Stampa il CRD dal portale in due copie: una a chi ha consegnato il veicolo, l'altra firmata da lui resta a te. Targhe e documenti si distruggono non prima del ${dateIt(dal!)}`
               : !identOk(v)
                 ? "Bloccata: serve il telaio (VIN) verificato sul veicolo, vedi l'avviso in alto nella scheda"
-                : "Nel RVFU: il CRD riceve un codice nazionale e si può annullare solo in giornata"
+                : "Sul portale del RVFU: fai la presa in carico, il CRD riceve un numero nazionale e si può annullare solo in giornata. Poi scrivi qui il numero"
           }
         >
-          {steps.presa === "attuale" && (
-            <Button
-              size="sm"
-              onClick={() => {
-                const number = v.dossier.number || nextCertNumber(vehicles);
-                updateVehicle(
-                  v.id,
-                  {
-                    presaInCarico: { at: new Date().toISOString(), by: operatore ? `${operatore.nome}${operatore.assistenza ? " (assistenza)" : ""}` : "Operatore" },
-                    dossier: { ...v.dossier, number, kind: "Certificato di Rottamazione Digitale", status: "in corso" },
-                    radiazione: { stato: "da richiedere" },
-                  },
-                  "Presa in carico nel RVFU (simulata)",
-                  `CRD ${number}`,
-                );
-              }}
-            >
-              Prendi in carico e genera il CRD
-            </Button>
-          )}
+          {steps.presa === "attuale" && <PresaInCarico v={v} />}
           {steps.presa === "fatto" && (
-            <Link href={`/certificato/${v.id}`} target="_blank" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-band">
-              <Printer className="size-4" aria-hidden /> Stampa la copia del CRD
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              {v.presaInCarico?.crd ? (
+                <a href={v.presaInCarico.crd} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 text-[15px] font-semibold text-band">
+                  <Printer className="size-4" aria-hidden /> Stampa il CRD (PDF del portale)
+                </a>
+              ) : (
+                <CaricaPdf
+                  label="Allega il PDF del CRD"
+                  onCaricato={(url) => updateVehicle(v.id, { presaInCarico: { ...v.presaInCarico!, crd: url } }, "PDF del certificato di rottamazione allegato", `CRD n. ${v.dossier.number}`)}
+                />
+              )}
+              <Link href={`/certificato/${v.id}`} target="_blank" className="inline-flex min-h-10 items-center gap-1.5 text-[15px] font-semibold text-band">
+                <FileText className="size-4" aria-hidden /> Riepilogo per il cliente
+              </Link>
+            </div>
           )}
         </Step>
 
@@ -202,12 +197,14 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
           title="Radiazione dal PRA"
           summary={
             rad?.stato === "completata"
-              ? `Radiato il ${dateIt(rad.completataAt!)} · ricevuta del PRA n. ${rad.estremi}${rad.ricevuta ? "" : " · PDF non allegato"}`
+              ? `Radiato il ${dateIt(rad.completataAt!)} · ricevuta del PRA n. ${rad.estremi}${rad.lotto ? ` · richiesta cumulativa ${rad.lotto}` : ""}${rad.ricevuta ? "" : " · PDF non allegato"}`
+              : rad?.stato === "richiesta" && rad.lotto
+                ? `Nella richiesta cumulativa ${rad.lotto} del ${dateIt(rad.richiestaAt!)} · in attesa della ricevuta del PRA: l'esito si registra dalla pagina Radiazioni`
               : rad?.stato === "richiesta"
                 ? `Inviata il ${dateIt(rad.richiestaAt!)} · ${rad.codice ?? RADIAZIONE.codicePratica} ${rad.canale === "agenzia" ? "tramite agenzia" : "nel RVFU"} · in attesa della ricevuta del PRA`
                 : rad?.stato === "da integrare"
                   ? `Il PRA ha chiesto un'integrazione il ${dateIt(rad.integrazione!.at)}: completa il fascicolo e invialo di nuovo entro il ${dateIt(deadline)}`
-                  : `Entro il ${dateIt(deadline)}: 30 giorni dalla consegna`
+                  : `Entro il ${dateIt(deadline)}: 30 giorni dalla consegna e dal certificato. Di solito va nella richiesta cumulativa con gli altri veicoli`
           }
           note={
             ((rad?.stato === "completata" && rad.ricevuta) || (rad?.stato === "da integrare" && rad.integrazione)) && (
@@ -227,8 +224,20 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
             )
           }
         >
-          {steps.radiazione === "attuale" && rad?.stato !== "richiesta" && <InvioRadiazione v={v} />}
-          {steps.radiazione === "attuale" && rad?.stato === "richiesta" && <EsitoRadiazione v={v} />}
+          {steps.radiazione === "attuale" && (rad?.stato !== "richiesta" || rad.lotto) && (
+            <Link href="/veicoli/radiazioni" className="mb-3 inline-flex min-h-10 items-center gap-1.5 text-[15px] font-semibold text-band">
+              <Layers className="size-4" aria-hidden /> {rad?.lotto ? `Apri la richiesta ${rad.lotto}` : "Radiazione cumulativa con gli altri veicoli"}
+            </Link>
+          )}
+          {steps.radiazione === "attuale" && rad?.stato !== "richiesta" && (
+            <details className="group">
+              <summary className="min-h-10 cursor-pointer text-sm font-semibold text-ink-2">Oppure da sola, con il suo bollo</summary>
+              <div className="mt-2">
+                <InvioRadiazione v={v} />
+              </div>
+            </details>
+          )}
+          {steps.radiazione === "attuale" && rad?.stato === "richiesta" && !rad.lotto && <EsitoRadiazione v={v} />}
           {rad?.stato === "completata" && !rad.ricevuta && (
             <CaricaPdf
               label="Allega il PDF della ricevuta"
@@ -258,9 +267,142 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
         </Step>
       </ol>
       <p className="border-t border-hair-soft px-4 py-2.5 text-[13px] text-ink-3">
-        {!canEdit && "La pratica la gestisce l'ufficio. "}Flusso RVFU, obbligatorio dal 7/6/2024. RVFU e invio della radiazione sono simulati nel prototipo: la ricevuta del PRA si registra a mano e si allega in PDF. La visura PRA è vera se Openapi è collegato in Impostazioni → Collegamenti. Fonti e costi in docs/INTEGRAZIONI.md.
+        {!canEdit && "La pratica la gestisce l'ufficio. "}Flusso RVFU, obbligatorio dal 7/6/2024. Presa in carico e radiazione si fanno sul portale del RVFU: qui si registrano numero del CRD, ricevute del PRA e PDF. La visura PRA è vera se Openapi è collegato in Impostazioni → Collegamenti. Fonti e costi in docs/INTEGRAZIONI.md.
       </p>
     </Panel>
+  );
+}
+
+const dataOra = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+// Valore per <input type="datetime-local">, in ora locale e al minuto
+const oraLocale = (d: Date | string) => {
+  const x = new Date(d);
+  const due = (n: number) => String(n).padStart(2, "0");
+  return `${x.getFullYear()}-${due(x.getMonth() + 1)}-${due(x.getDate())}T${due(x.getHours())}:${due(x.getMinutes())}`;
+};
+
+// Applicativo del Registro unico dei veicoli fuori uso (area privata, con SPID o CIE e VPN ACI)
+const PORTALE_RVFU = "https://www.ilportaledeltrasporto.it/web/ptr/";
+
+// Passo 3: la presa in carico si fa sul portale, che emette il CRD con il numero nazionale (DPR 177/2022, art. 2).
+// Qui: i dati da ricopiare sul portale, poi numero, data e ora del CRD e il PDF da ristampare per il cliente.
+function PresaInCarico({ v }: { v: Vehicle }) {
+  const { updateVehicle, vehicles, operatore } = useStore();
+  const { accesso } = useSessione();
+  const [numero, setNumero] = useState(v.dossier.number ?? "");
+  const [quando, setQuando] = useState(() => oraLocale(new Date()));
+  const [pdf, setPdf] = useState<string>();
+  const adesso = oraLocale(new Date());
+  const n = numero.trim();
+  const doppio = n ? vehicles.find((x) => x.id !== v.id && x.dossier.number.trim().toUpperCase() === n.toUpperCase()) : undefined;
+  const quandoOk = !!quando && quando <= adesso;
+  const primaIngresso = !!quando && quando < oraLocale(v.intakeAt).slice(0, 10);
+  const proprietario = v.visura?.intestatario && v.visura.intestatario !== v.conferente?.nome ? v.visura.intestatario : undefined;
+  const dati: [string, string | undefined][] = [
+    ["Targa", v.plate],
+    ["Telaio", v.vin],
+    ["Marca e modello", `${v.make} ${v.model}`.trim()],
+    ["Chi consegna", v.conferente?.nome],
+    ["Codice fiscale o P. IVA", v.conferente?.cf],
+    ["Documento d'identità", v.conferente?.documento],
+    ["Proprietario (dalla visura)", proprietario],
+  ];
+
+  return (
+    <div className="space-y-3">
+      <div className="rounded-md border border-hair bg-carton">
+        <p className="flex flex-wrap items-center justify-between gap-2 border-b border-hair-soft px-3 py-2 text-sm font-semibold">
+          Dati da inserire sul portale
+          <a href={PORTALE_RVFU} target="_blank" rel="noreferrer" className="inline-flex min-h-9 items-center gap-1.5 text-band">
+            Apri il portale <ExternalLink className="size-4" aria-hidden />
+          </a>
+        </p>
+        <dl className="divide-y divide-hair-soft text-[15px]">
+          {dati
+            .filter(([, x]) => !!x)
+            .map(([k, x]) => (
+              <div key={k} className="flex items-center gap-2 py-1 pl-3 pr-1">
+                <div className="min-w-0 flex-1">
+                  <dt className="text-[13px] text-ink-3">{k}</dt>
+                  <dd className="code break-all font-semibold">{x}</dd>
+                </div>
+                <Copia testo={x!} etichetta={k} />
+              </div>
+            ))}
+        </dl>
+      </div>
+      <div className="grid gap-2">
+        <input
+          className="field code h-11 uppercase"
+          value={numero}
+          onChange={(e) => setNumero(e.target.value)}
+          placeholder="Numero del CRD dato dal portale"
+          aria-label="Numero del certificato di rottamazione digitale"
+        />
+        <input type="datetime-local" className="field h-11" value={quando} max={adesso} onChange={(e) => setQuando(e.target.value)} aria-label="Data e ora del CRD" />
+      </div>
+      {doppio && <p className="text-sm font-semibold text-danger">Questo numero è già sulla pratica di {doppio.id} ({doppio.plate}): ogni CRD ha un numero unico.</p>}
+      {!quandoOk && quando && <p className="text-sm text-danger">La data del CRD non può essere nel futuro.</p>}
+      {primaIngresso && <p className="text-sm text-warn">La data è prima dell&apos;ingresso registrato ({dateIt(v.intakeAt)}): controllala.</p>}
+      {pdf ? (
+        <a className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-band underline-offset-2 hover:underline" href={pdf} target="_blank" rel="noreferrer">
+          <FileText className="size-4" aria-hidden /> PDF del CRD allegato
+        </a>
+      ) : (
+        <CaricaPdf label="Allega il PDF del CRD scaricato dal portale" onCaricato={setPdf} />
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          size="sm"
+          disabled={!n || !!doppio || !quandoOk}
+          onClick={() =>
+            updateVehicle(
+              v.id,
+              {
+                presaInCarico: { at: new Date(quando).toISOString(), by: operatore ? `${operatore.nome}${operatore.assistenza ? " (assistenza)" : ""}` : "Operatore", ...(pdf ? { crd: pdf } : {}) },
+                dossier: { ...v.dossier, number: n.toUpperCase(), kind: "Certificato di Rottamazione Digitale", status: "in corso" },
+                radiazione: v.radiazione ?? { stato: "da richiedere" },
+              },
+              "Presa in carico registrata",
+              `CRD n. ${n.toUpperCase()} dal portale RVFU${pdf ? "" : " (PDF non allegato)"}`,
+            )
+          }
+        >
+          Registra la presa in carico
+        </Button>
+        {accesso?.azienda.demo && !n && (
+          <button type="button" className="min-h-10 text-sm font-semibold text-ink-3 underline-offset-2 hover:underline" onClick={() => setNumero(nextCertNumber(vehicles))}>
+            Numero di prova (demo)
+          </button>
+        )}
+      </div>
+      <p className="text-[13px] text-ink-3">
+        Dal numero e dalla data del CRD partono i 30 giorni per la radiazione. Il CRD si stampa dal portale in due copie: una a chi consegna il veicolo, l&apos;altra firmata da lui resta a te.
+      </p>
+    </div>
+  );
+}
+
+function Copia({ testo, etichetta }: { testo: string; etichetta: string }) {
+  const [fatto, setFatto] = useState(false);
+  return (
+    <button
+      type="button"
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded text-band hover:bg-band-tint"
+      aria-label={`Copia ${etichetta}`}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(testo);
+          setFatto(true);
+          setTimeout(() => setFatto(false), 1500);
+        } catch {
+          // Senza permesso agli appunti il dato resta da selezionare a mano
+        }
+      }}
+    >
+      {fatto ? <Check className="size-5" aria-hidden /> : <Copy className="size-5" aria-hidden />}
+      <span className="sr-only">{fatto ? "Copiato" : "Copia"}</span>
+    </button>
   );
 }
 
@@ -627,7 +769,7 @@ function EsitoRadiazione({ v }: { v: Vehicle }) {
 const PDF_PREFIX = "data:application/pdf;base64,";
 const MAX_PDF = 8 * 1024 * 1024;
 
-function CaricaPdf({ label, onCaricato }: { label: string; onCaricato: (url: string) => void }) {
+export function CaricaPdf({ label, onCaricato }: { label: string; onCaricato: (url: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [errore, setErrore] = useState("");
 

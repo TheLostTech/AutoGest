@@ -59,6 +59,8 @@ export const MODULI: Record<Modulo, { nome: string; frase: string; punti: string
 // Prefissi per segmenti; "*" vale qualsiasi segmento. Tutto il resto è Magazzino (la base).
 const PERCORSI: [string, Modulo][] = [
   ["/certificato", "accettazione"],
+  ["/radiazione", "accettazione"], // elenco stampabile della richiesta di radiazione cumulativa
+  ["/veicoli/radiazioni", "accettazione"],
   ["/ambiente", "ambiente"],
   ["/veicoli/*/bonifica", "ambiente"],
   ["/vendite", "vendite"],

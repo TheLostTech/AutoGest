@@ -45,6 +45,7 @@ const AREAS: Area[] = [
     subs: [
       { href: "/veicoli", label: "Elenco veicoli", roles: ALL_ROLES },
       { href: "/veicoli/nuovo", label: "Nuovo ingresso", roles: ["accettazione", "responsabile"] },
+      { href: "/veicoli/radiazioni", label: "Radiazioni", roles: ["accettazione", "responsabile"] },
       { href: "/campo", label: "Smontaggio", roles: ["smontatore", "responsabile"] },
     ],
   },
