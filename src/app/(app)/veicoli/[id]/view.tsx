@@ -10,6 +10,7 @@ import { BonificaBadge, Button, ButtonLink, Empty, Notice, Panel, Plate } from "
 import { bonificaClock } from "@/lib/agenda";
 import { RecoveryList } from "@/components/RecoveryList";
 import { PraticaPanel } from "@/components/PraticaPanel";
+import { DocumentiPratica } from "@/components/DocumentiPratica";
 import { PartRow } from "@/components/PartRow";
 import { dateIt } from "@/lib/logic";
 import { platformById } from "@/lib/catalog";
@@ -189,6 +190,12 @@ export default function SchedaVeicolo() {
           <div id="pratica">
             <Bloccato modulo="accettazione" funzione="Pratica, visura e radiazione PRA">
               <PraticaPanel v={v} />
+            </Bloccato>
+          </div>
+
+          <div id="documenti">
+            <Bloccato modulo="accettazione" funzione="Documenti della pratica">
+              <DocumentiPratica v={v} />
             </Bloccato>
           </div>
 

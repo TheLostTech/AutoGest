@@ -25,7 +25,8 @@ import {
 import { conSpunte, documentiDaFoto, FOTO, fotoInfo, SEZIONI, fotoValida } from "@/lib/acquisizione";
 import type { LetturaFoto } from "@/lib/lettore-documenti";
 import { confrontoTarga, confrontoTelaio, type LetturaLibretto } from "@/lib/libretto";
-import { compressImage, VIN_RE } from "@/lib/services";
+import { VIN_RE } from "@/lib/services";
+import { fotoDocumentoLeggera } from "@/lib/foto-documento";
 import { useSessione } from "@/lib/accesso/client";
 import { fetchAzienda } from "@/lib/accesso/azienda-client";
 import type { ConferenteTipo, CosaFoto, DocumentoIdentita, FotoDocumento, TipoDocumento, Vehicle } from "@/lib/types";
@@ -188,7 +189,8 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
     setErrore("");
     let anteprima: string;
     try {
-      anteprima = await compressImage(file, 1600);
+      // Sul server va la versione leggera (bianco e nero, ≤ 1280 px, ≤ 150 KB); la lettura dei dati usa l'originale qui sotto
+      anteprima = await fotoDocumentoLeggera(file);
     } catch {
       setErrore("La foto non si apre: rifalla.");
       return;
