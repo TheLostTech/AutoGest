@@ -2,7 +2,7 @@
 
 import { controllaDimensione } from "@/lib/limiti-file";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useState, useRef } from "react";
+import { Fragment, useCallback, useEffect, useState, useRef, useLayoutEffect } from "react";
 import { CircleAlert, Check, Copy, ExternalLink, FileText, Layers, Loader2, Printer, RefreshCw, Upload } from "lucide-react";
 import { useStore } from "@/lib/store";
 import {
@@ -45,25 +45,40 @@ const fascicoloDaFoto = PER_PRESA.concat("attestazione", "denuncia");
 export function PraticaPanel({ v }: { v: Vehicle }) {
   const { updateVehicle, role } = useStore();
   const steps = praticaSteps(v);
-  // Dopo un salvataggio (passo fatto) si resta sul passo da fare adesso: sul telefono, chiudendo la tastiera o
-  // accorciandosi il modulo, la pagina scivolava altrove
-  const attuale = ([steps.docs, steps.visura, steps.presa, steps.radiazione, steps.distruzione].indexOf("attuale") + 1) || 0;
-  const primo = useRef(true);
+  // Dopo un tocco (Salva, Prendi in carico…) la pagina resta dov'era: il pulsante toccato resta allo stesso punto
+  // dello schermo; se sparisce (il modulo si chiude e la pagina si accorcia di molto) torna in vista il passo in cui si
+  // era, con il successivo subito sotto. Prima, sul telefono, si finiva molto più in basso.
+  const tocco = useRef<{ el: HTMLElement; top: number; passo: string; at: number } | null>(null);
+  const segnaTocco = (e: React.PointerEvent | React.MouseEvent) => {
+    const el = (e.target as HTMLElement).closest("button, a, label, input[type=checkbox]") as HTMLElement | null;
+    const passo = (e.target as HTMLElement).closest('li[id^="passo-"]')?.id;
+    if (el && passo) tocco.current = { el, top: el.getBoundingClientRect().top, passo, at: Date.now() };
+  };
+  // Si interviene solo quando la pratica cambia dopo il tocco (i salvataggi con le foto arrivano dopo qualche secondo);
+  // se nel frattempo la persona scorre la pagina da sé, il tocco si dimentica
   useEffect(() => {
-    if (primo.current) {
-      primo.current = false;
+    const dimentica = () => (tocco.current = null);
+    window.addEventListener("touchmove", dimentica, { passive: true });
+    window.addEventListener("wheel", dimentica, { passive: true });
+    return () => {
+      window.removeEventListener("touchmove", dimentica);
+      window.removeEventListener("wheel", dimentica);
+    };
+  }, []);
+  useLayoutEffect(() => {
+    const t = tocco.current;
+    if (!t || Date.now() - t.at > 20_000) return;
+    if (t.el.isConnected) {
+      const d = t.el.getBoundingClientRect().top - t.top;
+      if (Math.abs(d) > 4) window.scrollBy({ top: d, behavior: "instant" });
       return;
     }
-    if (!attuale) return;
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    const t = setTimeout(() => {
-      const el = document.getElementById(`passo-${attuale}`);
-      if (!el) return;
-      const top = el.getBoundingClientRect().top;
-      if (top < 80 || top > window.innerHeight * 0.6) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 250);
-    return () => clearTimeout(t);
-  }, [attuale]);
+    tocco.current = null;
+    const li = document.getElementById(t.passo);
+    if (!li) return;
+    const top = li.getBoundingClientRect().top;
+    if (top < 60 || top > window.innerHeight * 0.5) li.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [v]);
   // La pratica la gestisce l'ufficio: gli altri ruoli la vedono in sola lettura
   const canEdit = role === "accettazione" || role === "responsabile";
   // 30 giorni dalla consegna e dal certificato (art. 5 c. 8 D.Lgs. 209/2003); prima della presa in carico si conta dall'ingresso
@@ -80,7 +95,7 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
 
   return (
     <Panel title="Pratica di demolizione · RVFU" action={v.dossier.number && <span className="code text-[15px] font-semibold text-ink">{v.dossier.number}</span>}>
-      <ol className="p-4">
+      <ol className="p-4" onPointerDownCapture={segnaTocco} onClickCapture={segnaTocco}>
         {/* 1 · Chi consegna e documenti */}
         <Step
           readOnly={!canEdit}
