@@ -21,6 +21,8 @@ const barlowCondensed = Barlow_Condensed({
 export const metadata: Metadata = {
   title: `${BRAND.azienda} · Gestionale`,
   description: "Prototipo del gestionale integrato per autodemolizione: veicoli, smontaggio, magazzino, etichette, vendite e negozio.",
+  // Nome sotto l'icona quando si aggiunge alla schermata Home dell'iPhone (l'icona è app/apple-icon.png, il resto in app/manifest.ts)
+  appleWebApp: { title: BRAND.azienda, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
