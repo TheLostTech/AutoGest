@@ -46,13 +46,13 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
   const { updateVehicle, role } = useStore();
   const steps = praticaSteps(v);
   // Dopo un tocco (Salva, Prendi in carico…) la pagina resta dov'era: il pulsante toccato resta allo stesso punto
-  // dello schermo; se sparisce (il modulo si chiude e la pagina si accorcia di molto) torna in vista il passo in cui si
-  // era, con il successivo subito sotto. Prima, sul telefono, si finiva molto più in basso.
-  const tocco = useRef<{ el: HTMLElement; top: number; passo: string; at: number } | null>(null);
+  // dello schermo; se sparisce (il modulo si chiude e la pagina si accorcia di molto) resta fermo il fondo del passo,
+  // cioè il passo dopo resta dov'era. Prima, sul telefono, si finiva molto più in basso o in alto.
+  const tocco = useRef<{ el: HTMLElement; top: number; passo: string; fondo: number; at: number } | null>(null);
   const segnaTocco = (e: React.PointerEvent | React.MouseEvent) => {
     const el = (e.target as HTMLElement).closest("button, a, label, input[type=checkbox]") as HTMLElement | null;
-    const passo = (e.target as HTMLElement).closest('li[id^="passo-"]')?.id;
-    if (el && passo) tocco.current = { el, top: el.getBoundingClientRect().top, passo, at: Date.now() };
+    const li = (e.target as HTMLElement).closest('li[id^="passo-"]');
+    if (el && li) tocco.current = { el, top: el.getBoundingClientRect().top, passo: li.id, fondo: li.getBoundingClientRect().bottom, at: Date.now() };
   };
   // Si interviene solo quando la pratica cambia dopo il tocco (i salvataggi con le foto arrivano dopo qualche secondo);
   // se nel frattempo la persona scorre la pagina da sé, il tocco si dimentica
@@ -73,11 +73,13 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
       if (Math.abs(d) > 4) window.scrollBy({ top: d, behavior: "instant" });
       return;
     }
+    // Il pulsante è sparito (il passo si è chiuso o è cambiato): resta fermo il fondo del passo, così quello che c'era
+    // sotto il punto toccato (il passo dopo) rimane dov'era sullo schermo, senza salti né in alto né in basso
     tocco.current = null;
     const li = document.getElementById(t.passo);
     if (!li) return;
-    const top = li.getBoundingClientRect().top;
-    if (top < 60 || top > window.innerHeight * 0.5) li.scrollIntoView({ behavior: "instant", block: "start" });
+    const d = li.getBoundingClientRect().bottom - t.fondo;
+    if (Math.abs(d) > 4) window.scrollBy({ top: d, behavior: "instant" });
   }, [v]);
   // La pratica la gestisce l'ufficio: gli altri ruoli la vedono in sola lettura
   const canEdit = role === "accettazione" || role === "responsabile";
