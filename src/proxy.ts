@@ -25,5 +25,5 @@ export function proxy(req: NextRequest) {
 
 export const config = {
   // Esclusi i file statici e le immagini di Next
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|wasm|gz|txt|xml|json|js|css|woff2?)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|wasm|gz|txt|xml|json|js|mjs|css|woff2?)$).*)"],
 };

@@ -5,6 +5,7 @@ import { Hydrator } from "@/components/Hydrator";
 import { BRAND } from "@/lib/config";
 import { PressFeedback } from "@/components/PressFeedback";
 import { Conferme } from "@/components/Conferme";
+import { VisoreAllegati } from "@/components/VisoreAllegati";
 
 const barlow = Barlow({
   variable: "--font-barlow",
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Hydrator>
           {children}
           <Conferme />
+          <VisoreAllegati />
         </Hydrator>
       </body>
     </html>

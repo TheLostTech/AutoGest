@@ -23,3 +23,7 @@ for (const f of ["tesseract-core-lstm.wasm.js", "tesseract-core-simd-lstm.wasm.j
   copia(path.join(pkg("tesseract.js-core"), f), path.join(tess, f));
 }
 copia(path.join(pkg("@tesseract.js-data/ita"), "4.0.0_best_int/ita.traineddata.gz"), path.join(tess, "ita.traineddata.gz"));
+
+// pdf.js (versione «legacy», va anche sugli iPhone non aggiornati): disegna le pagine dei PDF della pratica nel visore
+// del gestionale, così si aprono con un tasto per chiudere anche nell'app dalla schermata Home e in quella Android
+copia(path.join(pkg("pdfjs-dist"), "legacy/build/pdf.worker.min.mjs"), path.join(pub, "pdfjs/pdf.worker.min.mjs"));
