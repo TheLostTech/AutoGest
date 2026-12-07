@@ -9,7 +9,7 @@ import { CONDITIONS, typeById } from "@/lib/catalog";
 import { dateIt, euro, openOrderFor, publishChecks } from "@/lib/logic";
 import { firstFreeSlot, locLong, locToString, normLoc, warehouseFor } from "@/lib/warehouse";
 import { LocationPicker, locComplete, startLocation } from "@/components/LocationPicker";
-import { CatalogPanel } from "@/components/CatalogPanel";
+import { CodiciPezzo } from "@/components/CodiciPezzo";
 import { catalogFor } from "@/lib/partsdb";
 import { ShippingChoice } from "@/components/ShippingChoice";
 import { asksShipping, isShippable } from "@/lib/spedizione";
@@ -334,7 +334,7 @@ export default function SchedaRicambio() {
             </dl>
           </Panel>
 
-          <CatalogPanel part={p} vehicle={v} />
+          <CodiciPezzo part={p} vehicle={v} />
 
           {annuncio && (
             <Panel title="Annuncio">

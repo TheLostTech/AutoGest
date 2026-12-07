@@ -114,11 +114,4 @@ export function catalogFor(typeId: string, platformId: string, side?: string): C
   };
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-export async function lookupCatalog(typeId: string, platformId: string, side?: string) {
-  await sleep(800);
-  return catalogFor(typeId, platformId, side);
-}
-
 export const platformLabel = (id: string) => platformById(id)?.label ?? id;

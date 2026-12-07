@@ -8,7 +8,8 @@ import { useStore } from "@/lib/store";
 import { CONDITIONS, sidesFor, typeById } from "@/lib/catalog";
 import { savePhoto, suggestComponent } from "@/lib/services";
 import { recoveryList } from "@/lib/logic";
-import { catalogFor, platformLabel } from "@/lib/partsdb";
+import { catalogFor } from "@/lib/partsdb";
+import { CodiciLibretto } from "@/components/CodiciPezzo";
 import { suggestUsedPrice } from "@/lib/pricing";
 import type { Condition } from "@/lib/types";
 import { Button, ButtonLink, Empty, Field, Plate } from "@/components/ui";
@@ -49,7 +50,6 @@ function NuovoPezzo() {
   const [oem, setOem] = useState("");
   const [defects, setDefects] = useState("");
   const [price, setPrice] = useState("");
-  const [oemOk, setOemOk] = useState(false);
   const [savedId, setSavedId] = useState<string>();
   const [tried, setTried] = useState(false);
 
@@ -89,11 +89,10 @@ function NuovoPezzo() {
       condition,
       status: "bozza",
       side: side || undefined,
-      oem: oemOk && cat ? cat.oem : oem.trim() || undefined,
-      oemVerified: oemOk,
+      // Il codice OE lo scrive solo chi lo legge sul pezzo: niente codici da cataloghi (quello di prima era simulato)
+      oem: oem.trim().toUpperCase() || undefined,
+      oemVerified: false,
       spedibile: asksShipping(t.shippable) ? spedibile : undefined,
-      manufacturer: (oemOk || oem.trim()) && cat ? cat.manufacturer : undefined,
-      compat: oemOk && cat ? { platforms: cat.platforms, source: cat.source, verified: true, checkedAt: new Date().toISOString() } : undefined,
       km: v!.km,
       defects: defects.trim() || undefined,
       price: price ? Number(price) : undefined,
@@ -140,7 +139,6 @@ function NuovoPezzo() {
               setOem("");
               setDefects("");
               setPrice("");
-              setOemOk(false);
               setTried(false);
               setSavedId(undefined);
               router.replace(`/campo/${v.id}/nuovo`);
@@ -214,7 +212,7 @@ function NuovoPezzo() {
 
       <div className="mt-5 space-y-5">
         <Field label="Che pezzo è?" error={tried && !t ? "Scegli la tipologia" : undefined}>
-          <TypePicker className="text-[17px] font-semibold" value={typeId ?? ""} vuoto="Seleziona…" onChange={(v) => { setTypeId(v || undefined); setMisura(""); setOemOk(false); if (aiState === "proposed") setAiState("rejected"); }} />
+          <TypePicker className="text-[17px] font-semibold" value={typeId ?? ""} vuoto="Seleziona…" onChange={(v) => { setTypeId(v || undefined); setMisura(""); if (aiState === "proposed") setAiState("rejected"); }} />
         </Field>
 
         {t?.misure && (
@@ -231,7 +229,7 @@ function NuovoPezzo() {
             <legend className="mb-1.5 text-sm font-semibold">Lato / posizione</legend>
             <div className="grid grid-cols-2 gap-2">
               {sidesFor(t.id).map((s) => (
-                <button key={s} onClick={() => { setSide(s); setOemOk(false); }} className={`min-h-12 rounded-md border font-semibold ${side === s ? "border-band bg-band text-white" : "border-hair bg-label"}`}>{s}</button>
+                <button key={s} onClick={() => setSide(s)} className={`min-h-12 rounded-md border font-semibold ${side === s ? "border-band bg-band text-white" : "border-hair bg-label"}`}>{s}</button>
               ))}
             </div>
             {tried && !side && <p className="mt-1 text-sm font-medium text-danger">Indica il lato</p>}
@@ -253,30 +251,16 @@ function NuovoPezzo() {
 
         {t && asksShipping(t.shippable) && <ShippingChoice value={spedibile} onChange={setSpedibile} />}
 
-        {cat && (!t?.sided || side) && (
-          <div className={`rounded-md border p-4 ${oemOk ? "border-ok bg-ok-bg" : "border-hair bg-label"}`}>
-            <p className="text-[15px]">Codice OE atteso</p>
-            <p className="code text-[26px] font-bold leading-tight">{cat.oem}</p>
-            <p className="text-sm text-ink-2">{cat.manufacturer} · montabile su {cat.platforms.length} {cat.platforms.length === 1 ? "modello" : "modelli"}{cat.platforms.length > 1 ? `: ${cat.platforms.map(platformLabel).join(", ")}` : ""}</p>
-            <p className="mt-1 text-[13px] text-ink-3">Fonte: catalogo ricambi (simulato)</p>
-            {oemOk ? (
-              <p className="mt-3 flex items-center gap-2 font-semibold text-ok"><Check className="size-5" strokeWidth={3} aria-hidden /> Codice verificato sul pezzo: compatibilità dichiarata</p>
-            ) : (
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                <Button variant="secondary" onClick={() => setOemOk(true)}>Coincide col pezzo</Button>
-                <Button variant="quiet" onClick={() => (document.querySelector("details") as HTMLDetailsElement | null)?.setAttribute("open", "")}>Diverso / illeggibile</Button>
-              </div>
-            )}
-          </div>
-        )}
+        {/* Il codice che chiedono clienti e ricambisti: quello del motore, dal libretto (P.5). Lo eredita ogni pezzo */}
+        {t && <CodiciLibretto v={v} />}
 
         <details className="rounded-md border border-hair bg-label">
           <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden">
             <ChevronRight className="size-5 shrink-0 text-band transition-transform duration-200 [[open]>summary>&]:rotate-90" aria-hidden />
-            Dati facoltativi: codice OEM, difetti, prezzo
+            Dati facoltativi: codice sul pezzo, difetti, prezzo
           </summary>
           <div className="space-y-4 border-t border-hair-soft p-4">
-            <Field label="Codice OEM (se leggibile)" hint="Non dichiara compatibilità finché non viene verificato">
+            <Field label="Codice letto sul pezzo (se c'è)" hint="Dall'etichetta o dalla punzonatura del componente. Non dichiara compatibilità">
               <input className="field code uppercase" value={oem} onChange={(e) => setOem(e.target.value)} />
             </Field>
             <Field label="Difetti">
