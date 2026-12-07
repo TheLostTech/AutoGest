@@ -33,6 +33,7 @@ export const EBAY_CATEGORY_QUERY: Record<string, string> = {
 interface TitleInput {
   tipo: string;
   lato?: string;
+  colore?: string; // solo per i pezzi verniciati: si perde per primo se il titolo è lungo
   marca?: string;
   modello?: string;
   versione?: string;
@@ -45,7 +46,7 @@ function join(parts: (string | undefined)[]): string {
 }
 
 function compose(t: TitleInput): string {
-  return join([t.tipo, t.lato, t.marca, t.modello, t.versione, t.anni, t.oem ? `OE ${t.oem}` : "", "usato"]);
+  return join([t.tipo, t.lato, t.colore?.toLowerCase(), t.marca, t.modello, t.versione, t.anni, t.oem ? `OE ${t.oem}` : "", "usato"]);
 }
 
 // Tronca a parola intera, entro `max` caratteri; "" se non entra nemmeno una parola.
@@ -67,6 +68,9 @@ function sideWithoutType(tipo: string, lato?: string): string | undefined {
 export function buildTitle(t: TitleInput): string {
   let cur: TitleInput = { ...t, lato: sideWithoutType(t.tipo, t.lato) };
   let s = compose(cur);
+  if (s.length <= MAX_TITOLO) return s;
+  cur = { ...cur, colore: undefined }; // resta nelle caratteristiche e nella descrizione
+  s = compose(cur);
   if (s.length <= MAX_TITOLO) return s;
   cur = { ...cur, versione: undefined };
   s = compose(cur);
@@ -99,6 +103,7 @@ export function buildDescription(d: {
   difetti?: string;
   km?: number;
   veicolo?: string;
+  colore?: string;
   oem?: string;
   spedibile: boolean;
   quanti: number;
@@ -111,6 +116,7 @@ export function buildDescription(d: {
     if (d.km !== undefined) righe.push(`Chilometri del veicolo d'origine: ${migliaia(d.km)} km`);
   }
   if (d.veicolo) righe.push(`Veicolo d'origine: ${d.veicolo}`);
+  if (d.colore) righe.push(`Colore: ${d.colore} (quello del veicolo d'origine)`);
   if (d.oem) righe.push(`Codice originale: ${d.oem}`);
   righe.push("Pezzo controllato e catalogato con codice univoco");
   if (multi) righe.push(`Disponibili ${d.quanti} pezzi uguali: le foto mostrano il pezzo che riceverai`);
@@ -148,6 +154,7 @@ export function compatVehicles(
 export function aspectsFor(d: {
   marca?: string;
   motore?: string; // codice motore del veicolo d'origine (P.5 del libretto)
+  colore?: string; // colore del veicolo d'origine, solo per i pezzi verniciati
   oem?: string;
   lato?: string;
   tipo: string;
@@ -155,6 +162,7 @@ export function aspectsFor(d: {
   const r: Record<string, string> = { Tipo: d.tipo };
   if (d.marca) r["Marca"] = d.marca;
   if (d.motore) r["Codice motore"] = d.motore;
+  if (d.colore) r["Colore"] = d.colore;
   if (d.oem) r["Numero ricambio produttore"] = d.oem;
   if (d.lato) r["Posizionamento sul veicolo"] = d.lato;
   return r;
@@ -174,6 +182,7 @@ export function generateText(input: {
   modello?: string;
   versione?: string;
   anno?: number;
+  colore?: string;
   oem?: string;
   condizione: string;
   spiegazione: string;
@@ -185,6 +194,7 @@ export function generateText(input: {
   const titolo = buildTitle({
     tipo: input.tipo,
     lato: input.lato,
+    colore: input.colore,
     marca: input.marca,
     modello: input.modello,
     versione: input.versione,
@@ -198,6 +208,7 @@ export function generateText(input: {
     difetti: input.difetti,
     km: input.km,
     veicolo: veicolo || undefined,
+    colore: input.colore,
     oem: input.oem,
     spedibile: input.spedibile,
     quanti: input.quanti,

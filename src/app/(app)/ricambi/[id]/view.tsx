@@ -7,9 +7,12 @@ import { ArrowUpFromLine, BadgeCheck, Camera, CircleCheck, CircleX, MapPin, Prin
 import { useStore } from "@/lib/store";
 import { CONDITIONS, typeById } from "@/lib/catalog";
 import { dateIt, euro, openOrderFor, publishChecks } from "@/lib/logic";
-import { firstFreeSlot, locLong, locToString, normLoc, warehouseFor } from "@/lib/warehouse";
+import { locLong, locToString, normLoc, warehouseFor } from "@/lib/warehouse";
+import { altezzaInPila, primaLibera } from "@/lib/piantina";
 import { LocationPicker, locComplete, startLocation } from "@/components/LocationPicker";
 import { CodiciPezzo } from "@/components/CodiciPezzo";
+import { colorePezzo } from "@/lib/colore";
+import { PallinoColore } from "@/components/SceltaColore";
 import { catalogFor } from "@/lib/partsdb";
 import { ShippingChoice } from "@/components/ShippingChoice";
 import { asksShipping, isShippable } from "@/lib/spedizione";
@@ -43,7 +46,7 @@ export default function SchedaRicambio() {
   if (!p) return <Empty title={`Ricambio ${id} non trovato`}>Controlla il codice sull&apos;etichetta o cerca nel magazzino.</Empty>;
   const t = typeById(p.typeId);
   const suggestedWh = warehouseFor(t.category, t.shippable, s.warehouses);
-  const pickLoc = loc ?? firstFreeSlot(suggestedWh, s.parts) ?? startLocation(suggestedWh.id, s.warehouses, s.parts);
+  const pickLoc = loc ?? primaLibera(suggestedWh, s.parts, p.typeId, s.warehouses) ?? startLocation(suggestedWh.id, s.warehouses, s.parts);
   const listing = listingOf(p, s.annunci);
   const annuncio = p.annuncioId ? s.annunci.find((a) => a.id === p.annuncioId) : undefined;
   const annuncioQty = annuncio ? quantityOf(annuncio, s.parts) : 0;
@@ -83,7 +86,10 @@ export default function SchedaRicambio() {
                 <>Nell&apos;<Link href="/rottami" className="text-band underline">area rottami</Link>, in attesa di ritiro{p.scrap?.reason ? ` · ${p.scrap.reason}` : ""}</>
               )
             ) : (
-              locLong(p.location)
+              <>
+                {locLong(p.location)}
+                {altezzaInPila(p, s.parts) && ` · ${altezzaInPila(p, s.parts)}° dall'alto`}
+              </>
             )}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -162,6 +168,12 @@ export default function SchedaRicambio() {
                     <>
                       <dt className="text-ink-3">Codice motore</dt>
                       <dd className="code font-semibold">{v.codiceMotore}</dd>
+                    </>
+                  )}
+                  {colorePezzo(p, v) && (
+                    <>
+                      <dt className="text-ink-3">Colore</dt>
+                      <dd className="font-semibold"><PallinoColore nome={colorePezzo(p, v)} /></dd>
                     </>
                   )}
                   <dt className="text-ink-3">Pratica</dt>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { colorePezzo } from "@/lib/colore";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { Camera, Check, ChevronLeft, ChevronRight, Loader2, Printer, Sparkles, X } from "lucide-react";
@@ -286,6 +287,7 @@ function NuovoPezzo() {
             <span className="block text-sm text-ink-3">
               da {v.id} · {v.plate} · pratica {v.dossier.number || "da registrare"}
               {v.codiceMotore && ` · motore ${v.codiceMotore}`}
+              {t && colorePezzo({ typeId: t.id }, v) && ` · colore ${colorePezzo({ typeId: t.id }, v)!.toLowerCase()}`}
             </span>
           </p>
         )}

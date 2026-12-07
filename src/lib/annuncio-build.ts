@@ -3,6 +3,7 @@ import { CONDITIONS, typeById } from "./catalog.ts";
 import { groupKey, negozioStato, nextToShip, partsOf } from "./annunci.ts";
 import { aspectsFor, generateText, gpsrFor } from "./annuncio-testo.ts";
 import { isShippable } from "./spedizione.ts";
+import { colorePezzo } from "./colore.ts";
 import type { Annuncio, Gpsr, Part, Vehicle } from "./types";
 
 /** Testo dal primo pezzo (tipo, lato, veicolo d'origine, codice); difetti e km da `pick`, il pezzo che parte. */
@@ -17,6 +18,7 @@ function textOf(first: Part, pick: Part, vehicles: Vehicle[], spedibile: boolean
     modello: v?.model,
     versione: v?.version,
     anno: v?.year,
+    colore: colorePezzo(first, v),
     oem: first.oem,
     condizione: CONDITIONS[first.condition].label,
     spiegazione: CONDITIONS[first.condition].hint,
@@ -37,7 +39,7 @@ export function buildAnnuncio(seed: Part[], vehicles: Vehicle[], id: string, at:
   const { titolo, descrizione } = textOf(p, p, vehicles, spedibile, quanti);
   const a: Annuncio = {
     id,
-    chiave: groupKey(p, spedibile),
+    chiave: groupKey(p, spedibile, colorePezzo(p, v)),
     typeId: p.typeId,
     side: p.side,
     condition: p.condition,
@@ -47,7 +49,7 @@ export function buildAnnuncio(seed: Part[], vehicles: Vehicle[], id: string, at:
     titolo,
     descrizione,
     testoModificato: false,
-    caratteristiche: aspectsFor({ marca: v?.make, motore: v?.codiceMotore, oem: p.oem, lato: p.side, tipo: t.name }),
+    caratteristiche: aspectsFor({ marca: v?.make, motore: v?.codiceMotore, colore: colorePezzo(p, v), oem: p.oem, lato: p.side, tipo: t.name }),
     gpsr: gpsrFor(v?.year, v?.make),
     negozio: { stato: "online" },
     createdAt: at,
@@ -86,13 +88,13 @@ export function fieldsFromPart(p: Part, vehicles: Vehicle[]): Pick<Annuncio, "ch
   const v = vehicles.find((x) => x.id === p.vehicleId);
   const spedibile = isShippable(p, t.shippable);
   return {
-    chiave: groupKey(p, spedibile),
+    chiave: groupKey(p, spedibile, colorePezzo(p, v)),
     typeId: p.typeId,
     side: p.side,
     condition: p.condition,
     oem: p.oem,
     spedibile,
-    caratteristiche: aspectsFor({ marca: v?.make, motore: v?.codiceMotore, oem: p.oem, lato: p.side, tipo: t.name }),
+    caratteristiche: aspectsFor({ marca: v?.make, motore: v?.codiceMotore, colore: colorePezzo(p, v), oem: p.oem, lato: p.side, tipo: t.name }),
   };
 }
 

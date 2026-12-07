@@ -6,6 +6,7 @@ import { typeById, CONDITIONS } from "@/lib/catalog";
 import { locToString } from "@/lib/warehouse";
 import type { Part, Vehicle } from "@/lib/types";
 import { BRAND } from "@/lib/config";
+import { colorePezzo } from "@/lib/colore";
 
 // Firma del sistema: la scheda ricambio È l'etichetta che verrà stampata e applicata al pezzo.
 export function PartLabel({ part, vehicle, size = "md", className = "" }: { part: Part; vehicle?: Vehicle; size?: "md" | "print"; className?: string }) {
@@ -35,6 +36,12 @@ export function PartLabel({ part, vehicle, size = "md", className = "" }: { part
               <>
                 <dt className="font-semibold text-ink-3">Motore</dt>
                 <dd className="code truncate font-semibold text-ink">{vehicle.codiceMotore}</dd>
+              </>
+            )}
+            {colorePezzo(part, vehicle) && (
+              <>
+                <dt className="font-semibold text-ink-3">Colore</dt>
+                <dd className="truncate font-semibold text-ink">{colorePezzo(part, vehicle)}</dd>
               </>
             )}
             <dt className="font-semibold text-ink-3">Pratica</dt>

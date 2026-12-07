@@ -1,6 +1,7 @@
 // Ordine e pagamento del negozio online: la logica sta qui, senza "use client", così la usano sia lo store del
 // browser (gestionale e banco) sia il server (ordini del negozio pubblico). Stesse regole, stessi eventi nel registro.
 import { alignedPrice, membershipAfter, placementFor, refreshAnnuncio, groupKey, shopPicks } from "./annunci.ts";
+import { colorePezzo } from "./colore.ts";
 import { textFor } from "./annuncio-build.ts";
 import { typeById } from "./catalog.ts";
 import { euro, publishChecks } from "./logic.ts";
@@ -52,7 +53,7 @@ function toccaAnnuncio(w: StatoCondiviso, at: string, aid: string, predefinito: 
 function collocaPezzo(w: StatoCondiviso, at: string, partId: string, predefinito: Attore) {
   const p = w.parts.find((x) => x.id === partId);
   if (!p || p.status !== "disponibile" || p.annuncioId || !checksPass(w, p)) return;
-  const place = placementFor(p, groupKey(p, shipOf(p)), w.annunci);
+  const place = placementFor(p, groupKey(p, shipOf(p), colorePezzo(p, w.vehicles.find((v) => v.id === p.vehicleId))), w.annunci);
   if (place.kind !== "unisci") return;
   w.parts = w.parts.map((x) => (x.id === partId ? { ...x, annuncioId: place.annuncioId } : x));
   registra(w, at, { entity: "annuncio", entityId: place.annuncioId, action: "Pezzo aggiunto all'annuncio", detail: partId }, predefinito);

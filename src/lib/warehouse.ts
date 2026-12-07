@@ -1,4 +1,5 @@
 import type { Location, Part } from "./types";
+import type { Piantina } from "./piantina";
 
 // Struttura fisica del magazzino (demo). Formato come il gestionale attuale del cliente:
 // Mag/Corsia 3/T03 · Scaffale 104 · Ripiano B · Contenitore 1
@@ -13,6 +14,7 @@ export interface Warehouse {
   ripiani: string; // lettere dal basso
   contenitori: number; // 0 = ripiano libero (pezzi voluminosi)
   perSlot: number; // capienza indicativa per contenitore/ripiano
+  piantina?: Piantina; // struttura disegnata dal demolitore (scaffali e file); assente = disegnata in automatico da corsie e scaffali
 }
 
 export const WAREHOUSES: Warehouse[] = [
@@ -64,13 +66,17 @@ export const ripianiCount = (w: Warehouse) => w.corsie * w.scaffali * w.ripiani.
 export const originLabel = (p: Pick<Part, "vehicleId" | "pastDossier">) =>
   p.vehicleId || (p.pastDossier ? `pratica ${p.pastDossier.number}` : "provenienza non documentata");
 
+// Pila di una fila in cortile: corsia = codice della fila (F1), scaffale = numero della pila, nessun ripiano. Codice P/F1-2.
+export const isPila = (l: Pick<Location, "corsia" | "ripiano">) => !l.ripiano && /^F\d+$/.test(l.corsia);
+
 export function locToString(l?: Location) {
   if (!l) return "—";
-  return `${l.mag}/${l.corsia}-${l.scaffale}-${l.ripiano}${l.contenitore ? `-${l.contenitore}` : ""}`;
+  return `${l.mag}/${l.corsia}-${l.scaffale}${l.ripiano ? `-${l.ripiano}` : ""}${l.contenitore ? `-${l.contenitore}` : ""}`;
 }
 
 export function locLong(l?: Location) {
   if (!l) return "Posizione da assegnare";
+  if (isPila(l)) return `Mag ${l.mag} · Fila ${l.corsia} · Pila ${l.scaffale}`;
   return `Mag/Corsia ${l.mag}/${l.corsia} · Scaffale ${l.scaffale} · Ripiano ${l.ripiano}${l.contenitore ? ` · Contenitore ${l.contenitore}` : ""}`;
 }
 
@@ -88,6 +94,8 @@ export function splitShelfCode(raw: string): Location | undefined {
   if (slash < 1) return undefined;
   const mag = s.slice(0, slash).trim();
   const rest = s.slice(slash + 1).split(/[-/\s]+/).filter(Boolean);
+  // Pila di una fila in cortile: P/F1-2
+  if (rest.length === 2 && /^F\d+$/.test(rest[0]) && /^\d+$/.test(rest[1])) return { mag, corsia: rest[0], scaffale: String(Number(rest[1])), ripiano: "" };
   if (rest.length < 3 || rest.length > 4) return undefined;
   return normLoc(mag, rest[0], rest[1], rest[2], rest[3]);
 }

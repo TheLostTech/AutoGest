@@ -11,6 +11,8 @@ import { PLATFORMS } from "@/lib/catalog";
 import { pesoDiverso } from "@/lib/stime";
 import { savePhoto, lookupPlate, OCR_SAMPLES, PLATE_RE, simulateOcr, VIN_RE, type OcrResult } from "@/lib/services";
 import { useModuli } from "@/lib/use-moduli";
+import { normColore } from "@/lib/colore";
+import { SceltaColore } from "@/components/SceltaColore";
 
 // Ogni «Nuovo ingresso» parte da un modulo vuoto: senza, ricompariva il veicolo appena registrato
 export default function Page() {
@@ -99,7 +101,7 @@ function NuovoVeicolo() {
       weightKg: f.weight ? Number(f.weight) : undefined,
       massaLibretto: f.massa ? Number(f.massa) : undefined,
       codiceMotore: f.motore.trim().toUpperCase() || undefined,
-      color: f.color,
+      color: normColore(f.color),
       dossier: { number: "", kind: "Certificato di Rottamazione Digitale", status: "da registrare" },
       verification: verified ? "verificato" : "da verificare",
       work: "accettato",
@@ -219,6 +221,11 @@ function NuovoVeicolo() {
             <Field label="Codice motore" hint="Campo P.5 del libretto: lo ereditano tutti i pezzi">
               <input className="field code uppercase tracking-wide" value={f.motore} onChange={(e) => setF({ ...f, motore: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} maxLength={12} placeholder="Es. 188A7000" autoComplete="off" />
             </Field>
+            <div className="sm:col-span-2">
+              <span className="mb-1.5 block text-sm font-semibold text-ink">Colore</span>
+              <SceltaColore key={lookupState} value={f.color} onChange={(color) => setF((x) => ({ ...x, color }))} />
+              <span className="mt-1 block text-sm text-ink-3">Lo ereditano porte, cofani, paraurti e gli altri pezzi verniciati: scheda, etichetta, ricerca e annunci.</span>
+            </div>
             <Field label="Chilometri">
               <input className="field code" inputMode="numeric" value={f.km} onChange={set("km")} />
             </Field>

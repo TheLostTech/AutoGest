@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { colorePezzo } from "@/lib/colore";
 import { useRouter } from "next/navigation";
 import { Boxes, CarFront, FileText, Leaf, PackageCheck, Search, Shapes, X, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
@@ -102,8 +103,10 @@ function SearchBox({ onClose }: { onClose: () => void }) {
       });
     // Il codice motore (P.5) è del veicolo e lo ereditano i pezzi: «188A7000» trova i pezzi di tutti i motori uguali
     const motore = new Map(vehicles.map((v) => [v.id, v.codiceMotore]));
+    // Il colore lo ereditano i pezzi verniciati: «porta rossa» trova le porte dei veicoli rossi
+    const vPer = new Map(vehicles.map((v) => [v.id, v]));
     parts
-      .filter((p) => has(p.id, p.legacyCode, p.oem, motore.get(p.vehicleId)) || corrisponde(q, [p.description, typeById(p.typeId).name, p.misura, p.manufacturer]))
+      .filter((p) => has(p.id, p.legacyCode, p.oem, motore.get(p.vehicleId)) || corrisponde(q, [p.description, typeById(p.typeId).name, p.misura, p.manufacturer, colorePezzo(p, vPer.get(p.vehicleId))]))
       .slice(0, 6)
       .forEach((p) =>
         hits.push({
@@ -111,7 +114,7 @@ function SearchBox({ onClose }: { onClose: () => void }) {
           icon: Boxes,
           id: p.id,
           title: p.description,
-          sub: [p.status, p.price ? euro(p.price) : undefined, p.oem && `OE ${p.oem}`, motore.get(p.vehicleId) && `motore ${motore.get(p.vehicleId)}`, p.legacyCode && `vecchio ${p.legacyCode}`].filter(Boolean).join(" · "),
+          sub: [p.status, p.price ? euro(p.price) : undefined, colorePezzo(p, vPer.get(p.vehicleId))?.toLowerCase(), p.oem && `OE ${p.oem}`, motore.get(p.vehicleId) && `motore ${motore.get(p.vehicleId)}`, p.legacyCode && `vecchio ${p.legacyCode}`].filter(Boolean).join(" · "),
           href: `/ricambi/${p.id}`,
         }),
       );

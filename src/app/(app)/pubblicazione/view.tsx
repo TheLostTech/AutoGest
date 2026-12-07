@@ -9,6 +9,7 @@ import { gpsrBlocksEbay, groupKey, listingOf, placementFor, type Placement } fro
 import { bozzaFor } from "@/lib/annuncio-build";
 import { typeById } from "@/lib/catalog";
 import { isShippable } from "@/lib/spedizione";
+import { colorePezzo } from "@/lib/colore";
 import type { Part } from "@/lib/types";
 import { AnnuncioPreview } from "@/components/AnnuncioPreview";
 import { AnnunciList } from "@/components/AnnunciList";
@@ -27,7 +28,7 @@ export default function Pubblicazione() {
     };
   }, []);
   const vById = new Map(s.vehicles.map((v) => [v.id, v]));
-  const keyOf = (p: Part) => groupKey(p, isShippable(p, typeById(p.typeId).shippable));
+  const keyOf = (p: Part) => groupKey(p, isShippable(p, typeById(p.typeId).shippable), colorePezzo(p, vById.get(p.vehicleId)));
   const queue = s.parts
     .filter((p) => (p.status === "bozza" || p.status === "disponibile") && listingOf(p, s.annunci) !== "pubblicato")
     .map((p) => {

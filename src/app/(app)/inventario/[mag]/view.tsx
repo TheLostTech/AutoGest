@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ClipboardCheck, Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { originLabel } from "@/lib/warehouse";
+import { isPila, originLabel } from "@/lib/warehouse";
 import { typeById } from "@/lib/catalog";
 import { corrisponde } from "@/lib/cerca";
 import { ButtonLink, Empty, StatusChip } from "@/components/ui";
@@ -65,7 +65,7 @@ export default function InventarioMagazzino() {
               <section key={k} className="rounded-md border border-hair bg-label">
                 <header className="flex items-center justify-between gap-3 border-b border-hair-soft px-4 py-2.5">
                   <h2 className="code text-[17px] font-bold">
-                    {w.id}/{c} · Scaffale {s} · Ripiano {r}
+                    {isPila({ corsia: c, ripiano: r }) ? `${w.id}/${c} · Pila ${s}` : `${w.id}/${c} · Scaffale ${s} · Ripiano ${r}`}
                   </h2>
                   <Link
                     href={`/inventario/conta?mag=${encodeURIComponent(w.id)}&c=${c}&s=${s}&r=${r}`}

@@ -11,6 +11,8 @@ import { datiCompleti, datiRifiuto, movesForBonifica, movesForIntake, stockByEer
 import { differenzaPesata } from "./stime";
 import { DEFAULT_LISTINI, onlinePrice, type Listino } from "./pricing";
 import { typeById } from "./catalog";
+import { colorePezzo } from "./colore";
+import { piantinaDi, problemi, pezziSenzaPosto, spiegaSenzaPosto, type Piantina } from "./piantina";
 import { GPSR_ERRORE, categoriaEbayDa, gpsrAfterVehicleChange, gpsrBlocksEbay, groupKey, listingFieldsChanged, listingOf, missingNote, partsOf, pickForSale, placementFor, quantityOf } from "./annunci";
 import { buildAnnuncio, fieldsFromPart, gpsrOf, type BozzaAnnuncio } from "./annuncio-build";
 import { isShippable } from "./spedizione";
@@ -157,6 +159,8 @@ interface Actions {
   cancelQuote: (docId: string) => void;
   saveListini: (l: Listino[]) => void;
   addWarehouse: (w: Warehouse) => void;
+  /** Salva la piantina disegnata: rifiutata se ha problemi o se toglie un posto con pezzi sopra */
+  savePiantina: (mag: string, piantina: Piantina) => Result;
   closeCount: (c: Omit<InventoryCount, "id" | "at" | "by">) => string;
   log: (e: Omit<AuditEvent, "id" | "at" | "user" | "role" | "device"> & Partial<Pick<AuditEvent, "user" | "role" | "device">>) => void;
   setModulo: (id: Modulo, attivo: boolean) => void;
@@ -309,7 +313,7 @@ export const useStore = create<State & Actions>()(
 
       // ——— Annunci ———
       const shipOf = (p: Part) => isShippable(p, typeById(p.typeId).shippable);
-      const keyOf = (p: Part) => groupKey(p, shipOf(p));
+      const keyOf = (p: Part) => groupKey(p, shipOf(p), colorePezzo(p, get().vehicles.find((v) => v.id === p.vehicleId)));
       // Dati del pezzo che decidono l'annuncio: se cambiano, il pezzo può dover cambiare annuncio
       const sigOf = (p: Part) => JSON.stringify([p.typeId, p.oem ?? "", p.oemVerified, p.side ?? "", p.condition, shipOf(p)]);
       const annuncioEvent = (aid: string, action: string, detail?: string, actor?: Actor) => event({ entity: "annuncio", entityId: aid, action, detail, ...actor });
@@ -426,6 +430,17 @@ export const useStore = create<State & Actions>()(
           const changed = listingFieldsChanged(prev, next);
           if (!changed.text) return;
           const aids = [...new Set(get().parts.filter((p) => p.vehicleId === id && p.annuncioId).map((p) => p.annuncioId!))];
+          // Colore cambiato: la caratteristica «Colore» degli annunci dei pezzi verniciati segue il veicolo
+          if ((prev.color ?? "") !== (next.color ?? ""))
+            set((st) => ({
+              annunci: st.annunci.map((a) => {
+                if (!aids.includes(a.id)) return a;
+                const { Colore: _vecchio, ...resto } = a.caratteristiche;
+                void _vecchio;
+                const colore = colorePezzo(a, next);
+                return { ...a, caratteristiche: colore ? { ...resto, Colore: colore } : resto };
+              }),
+            }));
           if (changed.gpsr)
             set((st) => ({
               annunci: st.annunci.map((a) => {
@@ -477,7 +492,7 @@ export const useStore = create<State & Actions>()(
               push(annuncioEvent(a.id, "Pezzo uscito dall'annuncio", `${id} · dati cambiati: torna in coda`));
             } else if (keyChanged) {
               const f = fieldsFromPart(next, get().vehicles);
-              const generated = ["Tipo", "Marca", "Codice motore", "Numero ricambio produttore", "Posizionamento sul veicolo"];
+              const generated = ["Tipo", "Marca", "Codice motore", "Colore", "Numero ricambio produttore", "Posizionamento sul veicolo"];
               const kept = Object.fromEntries(Object.entries(a.caratteristiche).filter(([k]) => !generated.includes(k)));
               set((s) => ({ annunci: s.annunci.map((x) => (x.id === a.id ? { ...x, ...f, caratteristiche: { ...kept, ...f.caratteristiche } } : x)) }));
               push(annuncioEvent(a.id, "Dati dell'annuncio aggiornati", `da ${id}`));
@@ -501,7 +516,7 @@ export const useStore = create<State & Actions>()(
 
         setLocation: (id, loc) => {
           const p = get().parts.find((x) => x.id === id);
-          set((s) => ({ parts: s.parts.map((x) => (x.id === id ? { ...x, location: loc, missingSince: undefined } : x)) }));
+          set((s) => ({ parts: s.parts.map((x) => (x.id === id ? { ...x, location: loc, posatoAt: now(), missingSince: undefined } : x)) }));
           push(event({ entity: "ricambio", entityId: id, action: p?.location ? "Ricambio spostato" : "Posizione assegnata", detail: p?.location ? `${locToString(p.location)} → ${locToString(loc)}` : locToString(loc) }));
           placePart(id);
         },
@@ -1166,6 +1181,20 @@ export const useStore = create<State & Actions>()(
         addWarehouse: (w) => {
           set((s) => ({ warehouses: [...s.warehouses, w] }));
           push(event({ entity: "regola", entityId: `MAG-${w.id}`, action: "Magazzino creato", detail: w.corsie ? `${w.name} · ${w.corsie} corsie × ${w.scaffali} scaffali × ${w.ripiani.length} ripiani` : `${w.name} · ubicazioni libere` }));
+        },
+
+        savePiantina: (mag, piantina) => {
+          const w = get().warehouses.find((x) => x.id === mag);
+          if (!w) return { ok: false, error: "Magazzino non trovato" };
+          const errori = problemi(piantina);
+          if (errori.length) return { ok: false, error: errori[0] };
+          const senza = pezziSenzaPosto(mag, piantinaDi(w, get().parts), piantina, get().parts);
+          if (senza.length) return { ok: false, error: spiegaSenzaPosto(senza) };
+          set((s) => ({ warehouses: s.warehouses.map((x) => (x.id === mag ? { ...x, piantina } : x)) }));
+          const sc = piantina.elementi.filter((e) => e.tipo === "scaffale").length;
+          const fi = piantina.elementi.length - sc;
+          push(event({ entity: "regola", entityId: `MAG-${mag}`, action: "Piantina del magazzino salvata", detail: `${w.name} · ${sc === 1 ? "1 scaffale" : `${sc} scaffali`} · ${fi === 1 ? "1 fila" : `${fi} file`}` }));
+          return { ok: true, value: undefined };
         },
 
         closeCount: (c) => {

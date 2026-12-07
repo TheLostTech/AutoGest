@@ -7,7 +7,7 @@ import { ArrowLeft, Camera, Check, Loader2, Printer, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CONDITIONS, PART_TYPES, sidesFor, typeById } from "@/lib/catalog";
 import { savePhoto, identifyFromPhoto } from "@/lib/services";
-import { locLong, locToString, normLoc } from "@/lib/warehouse";
+import { isPila, locLong, locToString, normLoc } from "@/lib/warehouse";
 import { Button, Empty, Field, Notice } from "@/components/ui";
 import type { Condition } from "@/lib/types";
 import { ShippingChoice } from "@/components/ShippingChoice";
@@ -65,7 +65,7 @@ export default function AggiungiRicambio() {
   const auto = t ? `${t.name}${misura ? ` ${misura}` : ""}${model ? ` ${model}` : ""}${side ? ` ${side.toLowerCase()}` : ""}` : "";
   const description = (dicitura ?? auto).trim();
   const loc = normLoc(w.id, sticky.corsia, sticky.scaffale, sticky.ripiano, sticky.contenitore);
-  const locOk = !!loc.corsia && !!loc.scaffale && !!loc.ripiano;
+  const locOk = !!loc.corsia && !!loc.scaffale && (!!loc.ripiano || isPila(loc));
   const dupLegacy = legacy.trim() && parts.find((p) => p.legacyCode?.toUpperCase() === legacy.trim().toUpperCase());
   const ok = !!t && description.length >= 4 && locOk && !!condition && (!t.sided || !!side) && (!t.misure || !!misura) && !dupLegacy;
   const knownPast = [...new Map(parts.filter((p) => p.pastDossier).map((p) => [p.pastDossier!.number, p.pastDossier!])).values()];
@@ -277,7 +277,7 @@ export default function AggiungiRicambio() {
             ))}
           </div>
           <p className={`mt-2 text-[15px] ${locOk ? "font-semibold" : tried ? "font-semibold text-danger" : "text-ink-3"}`}>
-            {locOk ? locLong(loc) : "Servono almeno corsia, scaffale e ripiano"}
+            {locOk ? locLong(loc) : "Servono almeno corsia, scaffale e ripiano (per una pila: fila e numero, es. F1 e 2)"}
           </p>
         </section>
 

@@ -322,6 +322,7 @@ export interface Part {
   notes?: string;
   price?: number;
   location?: Location;
+  posatoAt?: string; // quando è stato messo nella posizione attuale: in una pila l'ultimo arrivato sta in cima
   // Scartato: tolto dallo scaffale e messo nell'area rottami, in attesa del ritiro a peso
   scrap?: ScrapInfo;
   photos: string[];

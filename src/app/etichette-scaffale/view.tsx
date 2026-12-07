@@ -5,7 +5,8 @@ import { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { corsiaId, layoutOf, natural, normLoc, scaffaleId } from "@/lib/warehouse";
+import { corsiaId, isPila, layoutOf, natural, normLoc, scaffaleId } from "@/lib/warehouse";
+import { ripianiDi, type ElFila, type ElScaffale } from "@/lib/piantina";
 import { ShelfLabel } from "@/components/ShelfLabel";
 import { QrAddressNote, usePublicBase } from "@/components/codes";
 import type { Location } from "@/lib/types";
@@ -46,11 +47,15 @@ function Stampa() {
   const { ready } = usePublicBase();
 
   const labels = useMemo(() => {
-    const lay = layoutOf(w, parts);
+    // Le pile delle file in cortile hanno la loro etichetta (sotto): qui solo scaffali
+    const lay = layoutOf(w, parts.filter((p) => !p.location || !isPila(p.location)));
     const want = normLoc(w.id, corsia || "X", scaffale || "X", "X");
-    // Scaffali da etichettare: quelli previsti dal magazzino più quelli già usati; uno scaffale scritto a mano vale anche se vuoto
+    // Scaffali da etichettare: quelli della piantina (o previsti dal magazzino) più quelli già usati; uno scaffale scritto a mano vale anche se vuoto
     const combos = new Map<string, [string, string]>();
-    for (let c = 1; c <= w.corsie; c++) for (let s = 1; s <= w.scaffali; s++) combos.set(`${corsiaId(c)}|${scaffaleId(s, w)}`, [corsiaId(c), scaffaleId(s, w)]);
+    const dallaPiantina = new Map<string, ElScaffale>();
+    if (w.piantina) for (const el of w.piantina.elementi) if (el.tipo === "scaffale") dallaPiantina.set(`${el.corsia}|${el.scaffale}`, el);
+    if (w.piantina) for (const [k, el] of dallaPiantina) combos.set(k, [el.corsia, el.scaffale]);
+    else for (let c = 1; c <= w.corsie; c++) for (let s = 1; s <= w.scaffali; s++) combos.set(`${corsiaId(c)}|${scaffaleId(s, w)}`, [corsiaId(c), scaffaleId(s, w)]);
     for (const p of lay.inside) combos.set(`${p.location!.corsia}|${p.location!.scaffale}`, [p.location!.corsia, p.location!.scaffale]);
     if (corsia && scaffale) combos.set(`${want.corsia}|${want.scaffale}`, [want.corsia, want.scaffale]);
     const picked = [...combos.values()]
@@ -60,11 +65,23 @@ function Stampa() {
     const out: Location[] = [];
     for (const [c, s] of picked) {
       const onShelf = lay.inside.filter((p) => p.location!.corsia === c && p.location!.scaffale === s);
-      const rips = ripiani.trim() ? parseList(ripiani) : lay.ripiani(onShelf);
+      const el = dallaPiantina.get(`${c}|${s}`);
+      const rips = ripiani.trim()
+        ? parseList(ripiani)
+        : el
+          ? [...new Set([...ripianiDi(el), ...onShelf.map((p) => p.location!.ripiano)])].sort(natural)
+          : lay.ripiani(onShelf);
       for (const r of rips) {
         out.push({ mag: w.id, corsia: c, scaffale: s, ripiano: r });
-        if (boxes) for (const b of lay.contenitori(onShelf.filter((p) => p.location!.ripiano === r))) out.push({ mag: w.id, corsia: c, scaffale: s, ripiano: r, contenitore: b });
+        const boxList = el ? [...new Set([...Array.from({ length: el.colonne }, (_, i) => String(i + 1)), ...onShelf.filter((p) => p.location!.ripiano === r).map((p) => p.location!.contenitore).filter((x): x is string => !!x)])].sort(natural) : lay.contenitori(onShelf.filter((p) => p.location!.ripiano === r));
+        if (boxes) for (const b of boxList) out.push({ mag: w.id, corsia: c, scaffale: s, ripiano: r, contenitore: b });
       }
+    }
+    // Una etichetta per pila: P/F1-1, P/F1-2…
+    const file = (w.piantina?.elementi ?? []).filter((e): e is ElFila => e.tipo === "fila").sort((a, b) => natural(a.codice, b.codice));
+    for (const f of file) {
+      if (corsia && want.corsia !== f.codice) continue;
+      for (let i = 1; i <= f.pile; i++) if (!scaffale || want.scaffale === String(i)) out.push({ mag: w.id, corsia: f.codice, scaffale: String(i), ripiano: "" });
     }
     return out;
   }, [w, parts, corsia, scaffale, ripiani, boxes]);
