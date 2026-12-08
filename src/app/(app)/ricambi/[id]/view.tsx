@@ -176,6 +176,12 @@ export default function SchedaRicambio() {
                       <dd className="font-semibold"><PallinoColore nome={colorePezzo(p, v)} /></dd>
                     </>
                   )}
+                  {v.tipoVariante && (
+                    <>
+                      <dt className="text-ink-3">Tipo (D.2)</dt>
+                      <dd className="code font-semibold">{v.tipoVariante}</dd>
+                    </>
+                  )}
                   <dt className="text-ink-3">Pratica</dt>
                   <dd className="code font-semibold">{v.dossier.number || "da registrare"} <span className="font-sans font-normal text-ink-3">· {v.dossier.status}</span></dd>
                   <dt className="text-ink-3">Km veicolo</dt>

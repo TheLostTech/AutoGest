@@ -91,7 +91,7 @@ function SearchBox({ onClose }: { onClose: () => void }) {
   if (query.length >= 2) {
     const has = (...xs: (string | undefined)[]) => xs.some((x) => x && norm(x).includes(query));
     vehicles
-      .filter((v) => has(v.id, v.plate, v.vin, `${v.make}${v.model}`, v.dossier.number, v.conferente?.nome, v.codiceMotore))
+      .filter((v) => has(v.id, v.plate, v.vin, `${v.make}${v.model}`, v.dossier.number, v.conferente?.nome, v.codiceMotore, v.tipoVariante))
       .slice(0, 5)
       .forEach((v) => hits.push({ group: "Veicoli", icon: CarFront, id: v.id, title: `${v.make} ${v.model}`, sub: `${v.plate} · ${v.vin || "telaio non acquisito"} · ${v.work}`, href: `/veicoli/${v.id}` }));
     // Tipologie: "bobina accensione" porta al magazzino filtrato, anche se di quel pezzo non ce n'è nessuno
@@ -105,8 +105,10 @@ function SearchBox({ onClose }: { onClose: () => void }) {
     const motore = new Map(vehicles.map((v) => [v.id, v.codiceMotore]));
     // Il colore lo ereditano i pezzi verniciati: «porta rossa» trova le porte dei veicoli rossi
     const vPer = new Map(vehicles.map((v) => [v.id, v]));
+    // Anche il tipo (D.2): i pezzi di tutti i veicoli dello stesso tipo omologato
+    const tipo = new Map(vehicles.map((v) => [v.id, v.tipoVariante]));
     parts
-      .filter((p) => has(p.id, p.legacyCode, p.oem, motore.get(p.vehicleId)) || corrisponde(q, [p.description, typeById(p.typeId).name, p.misura, p.manufacturer, colorePezzo(p, vPer.get(p.vehicleId))]))
+      .filter((p) => has(p.id, p.legacyCode, p.oem, motore.get(p.vehicleId), tipo.get(p.vehicleId)) || corrisponde(q, [p.description, typeById(p.typeId).name, p.misura, p.manufacturer, colorePezzo(p, vPer.get(p.vehicleId))]))
       .slice(0, 6)
       .forEach((p) =>
         hits.push({

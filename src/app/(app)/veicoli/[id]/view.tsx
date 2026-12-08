@@ -99,7 +99,11 @@ export default function SchedaVeicolo() {
               <dd>{v.year || "—"} · {v.fuel}</dd>
               <dt className="text-ink-3">Codice motore</dt>
               <dd>
-                <CodiceMotore v={v} />
+                <CodiceLibretto v={v} campo="codiceMotore" />
+              </dd>
+              <dt className="text-ink-3">Tipo (D.2)</dt>
+              <dd>
+                <CodiceLibretto v={v} campo="tipoVariante" />
               </dd>
               {(v.cilindrataCc || v.potenzaKw) && (
                 <>
@@ -284,45 +288,54 @@ function ColoreVeicolo({ v }: { v: Vehicle }) {
   );
 }
 
-// Codice motore (P.5 del libretto): si scrive qui se non è arrivato dall'ingresso o dalla foto del libretto.
-// Lo ereditano tutti i pezzi del veicolo: chi cerca «188A7000» trova i ricambi di tutti i motori uguali.
-function CodiceMotore({ v }: { v: Vehicle }) {
+// Codici del libretto che servono a vendere i pezzi: si scrivono qui se non sono arrivati dall'ingresso o dalla foto del libretto.
+// Li ereditano tutti i pezzi del veicolo (scheda, etichetta, ricerca): chi cerca «188A7000» trova i ricambi di tutti i motori uguali.
+const CODICI_LIBRETTO = {
+  // (P.5) codice motore: solo lettere e cifre
+  codiceMotore: { nome: "Codice motore", segnaposto: "P.5 del libretto", max: 12, larghezza: "w-[14ch]", pulisci: (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "") },
+  // (D.2) tipo, variante e versione: tra le parti ci sono spazi o barre («169 AXA1A 04B», «1K/AXX/CAXCA»)
+  tipoVariante: { nome: "Tipo (D.2)", segnaposto: "D.2 del libretto", max: 32, larghezza: "w-[22ch]", pulisci: (x: string) => x.toUpperCase().replace(/[^A-Z0-9 /.-]/g, "").replace(/\s+/g, " ") },
+} as const;
+
+function CodiceLibretto({ v, campo }: { v: Vehicle; campo: keyof typeof CODICI_LIBRETTO }) {
   const { updateVehicle } = useStore();
+  const c = CODICI_LIBRETTO[campo];
+  const attuale = v[campo] ?? "";
   const [modifica, setModifica] = useState(false);
-  const [valore, setValore] = useState(v.codiceMotore ?? "");
-  const nuovo = valore.trim().toUpperCase();
+  const [valore, setValore] = useState(attuale);
+  const nuovo = valore.trim();
   if (!modifica)
     return (
       <span className="flex flex-wrap items-center gap-x-3">
-        <span className={v.codiceMotore ? "code text-[18px] font-semibold tracking-wide" : "text-ink-3"}>{v.codiceMotore || "non inserito"}</span>
+        <span className={attuale ? "code text-[18px] font-semibold tracking-wide" : "text-ink-3"}>{attuale || "non inserito"}</span>
         <button
           type="button"
           className="min-h-10 text-sm font-semibold text-band"
           onClick={() => {
-            setValore(v.codiceMotore ?? "");
+            setValore(attuale);
             setModifica(true);
           }}
         >
-          {v.codiceMotore ? "Correggi" : "Inserisci"}
+          {attuale ? "Correggi" : "Inserisci"}
         </button>
       </span>
     );
   return (
     <span className="flex flex-wrap items-center gap-2">
       <input
-        className="field code h-10 w-[14ch] min-w-0 uppercase tracking-wide"
+        className={`field code h-10 ${c.larghezza} min-w-0 max-w-full uppercase tracking-wide`}
         value={valore}
-        maxLength={12}
-        onChange={(e) => setValore(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-        placeholder="P.5 del libretto"
-        aria-label="Codice motore"
+        maxLength={c.max}
+        onChange={(e) => setValore(c.pulisci(e.target.value))}
+        placeholder={c.segnaposto}
+        aria-label={c.nome}
         autoFocus
       />
       <Button
         size="sm"
-        disabled={nuovo.length < 3 || nuovo === (v.codiceMotore ?? "")}
+        disabled={nuovo.length < 3 || nuovo === attuale}
         onClick={() => {
-          updateVehicle(v.id, { codiceMotore: nuovo }, "Codice motore registrato", v.codiceMotore ? `${v.codiceMotore} → ${nuovo}` : nuovo);
+          updateVehicle(v.id, { [campo]: nuovo }, `${c.nome} registrato`, attuale ? `${attuale} → ${nuovo}` : nuovo);
           setModifica(false);
         }}
       >

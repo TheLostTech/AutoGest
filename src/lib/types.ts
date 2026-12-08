@@ -39,6 +39,7 @@ export interface Vehicle {
   cilindrataCc?: number; // (P.1) del libretto
   potenzaKw?: number; // (P.2) del libretto
   primaImmatricolazione?: string; // (B) del libretto, AAAA-MM-GG
+  tipoVariante?: string; // (D.2) del libretto: tipo, variante e versione, per la compatibilità dei pezzi
   bonifica?: Bonifica;
   // Pratica: conferimento → documenti → visura → presa in carico → radiazione
   conferente?: {

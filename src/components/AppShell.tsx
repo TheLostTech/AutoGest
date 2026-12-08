@@ -115,7 +115,8 @@ const AREAS: Area[] = [
   },
 ];
 
-// Barra inferiore del telefono: le 4 cose che il ruolo usa davvero sul campo
+// Barra inferiore del telefono: le cose che il ruolo usa davvero sul campo.
+// Scansiona non sta qui: è il tasto rotondo al centro della barra (vedi SCAN_CENTRALE)
 type Tab = { label: string; icon: LucideIcon } & ({ area: string } | { href: string });
 const MOBILE_TABS: Record<Role, Tab[]> = {
   accettazione: [
@@ -127,13 +128,11 @@ const MOBILE_TABS: Record<Role, Tab[]> = {
   smontatore: [
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
     { href: "/campo", label: "Smontaggio", icon: Wrench },
-    { href: "/scansione", label: "Scansiona", icon: ScanLine },
     { area: "ricambi", label: "Ricambi", icon: Boxes },
   ],
   magazziniere: [
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
     { href: "/inventario", label: "Inventario", icon: ClipboardList },
-    { href: "/scansione", label: "Scansiona", icon: ScanLine },
     { area: "ricambi", label: "Ricambi", icon: Boxes },
   ],
   responsabile: [
@@ -146,7 +145,6 @@ const MOBILE_TABS: Record<Role, Tab[]> = {
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
     { area: "vendite", label: "Vendite", icon: ShoppingCart },
     { area: "ricambi", label: "Ricambi", icon: Boxes },
-    { href: "/scansione", label: "Scansiona", icon: ScanLine },
   ],
   consulente: [
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
@@ -168,6 +166,17 @@ function useAttesaPagamento(): boolean {
   }, []);
   return attesa;
 }
+// Chi tocca pezzi e scaffali ha Scansiona come tasto principale, al centro della barra inferiore.
+// Il consulente ambientale non maneggia pezzi: per lui resta l'icona nella testata
+const SCAN_CENTRALE: Record<Role, boolean> = {
+  accettazione: true,
+  smontatore: true,
+  magazziniere: true,
+  responsabile: true,
+  vendite: true,
+  consulente: false,
+};
+const GRID_COLS: Record<number, string> = { 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6" };
 
 const matches = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
@@ -232,7 +241,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     areas.filter(areaAperta).map((a) => ({ area: a.id, label: a.label, icon: a.icon })),
     tabAperta,
   );
-  const hasScanTab = tabs.some((t) => "href" in t && t.href === "/scansione");
+  const hasScanTab = SCAN_CENTRALE[role] && subAperta({ href: "/scansione" });
   // Aree che non stanno nella barra inferiore: finiscono sotto "Altro"
   const tabAreas = new Set(tabs.flatMap((t) => ("area" in t ? [t.area] : [])));
   const moreAreas = areas.filter((a) => !tabAreas.has(a.id));
@@ -467,10 +476,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
 
         {/* Barra inferiore mobile: bersagli grandi, usabili coi guanti */}
-        <nav className={`no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-hair bg-label pb-[env(safe-area-inset-bottom)] md:hidden ${moreAreas.length ? "grid-cols-5" : "grid-cols-4"}`} aria-label="Aree">
-          {tabs.map((t) => {
+        <nav className={`no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-hair bg-label pb-[env(safe-area-inset-bottom)] md:hidden ${GRID_COLS[tabs.length + (moreAreas.length ? 1 : 0) + (hasScanTab ? 1 : 0)] ?? "grid-cols-5"}`} aria-label="Aree">
+          {tabs.flatMap((t, i) => {
             const on = tabActive(t);
-            return (
+            // Scansiona al centro: dopo la metà delle voci (Altro compreso)
+            const centro = i === Math.floor((tabs.length + (moreAreas.length ? 1 : 0)) / 2);
+            const scan =
+              hasScanTab && centro ? (
+                <Link
+                  key="scansiona"
+                  href="/scansione"
+                  className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[12px] font-semibold ${matches(path, "/scansione") ? "text-band" : "text-ink-2"}`}
+                  aria-current={matches(path, "/scansione") ? "page" : undefined}
+                >
+                  {/* Stesso ingombro delle altre icone, così la scritta resta in riga; il cerchio sporge sopra la barra */}
+                  <span className="relative h-8 w-14">
+                    <span className={`absolute bottom-0 left-0 grid size-14 place-items-center rounded-full text-white shadow-md ring-4 ring-label ${matches(path, "/scansione") ? "bg-band-deep" : "bg-band"}`}>
+                      <ScanLine className="size-7" strokeWidth={2.25} aria-hidden />
+                    </span>
+                  </span>
+                  Scansiona
+                </Link>
+              ) : null;
+            return [scan, (
               <Link
                 key={t.label}
                 href={tabHref(t)}
@@ -482,7 +510,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
                 {t.label}
               </Link>
-            );
+            )];
           })}
           {moreAreas.length > 0 && (
             <button

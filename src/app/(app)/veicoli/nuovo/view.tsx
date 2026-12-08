@@ -38,7 +38,7 @@ function NuovoVeicolo() {
   const [lookupState, setLookupState] = useState<"idle" | "loading" | "found" | "notfound" | "error">("idle");
   const [lookupError, setLookupError] = useState("");
   const [simulateFail, setSimulateFail] = useState(false);
-  const [f, setF] = useState({ make: "", model: "", version: "", platform: "", year: "", fuel: "Benzina", vin: "", color: "", km: "", weight: "", massa: "", motore: "", notes: "" });
+  const [f, setF] = useState({ make: "", model: "", version: "", platform: "", year: "", fuel: "Benzina", vin: "", color: "", km: "", weight: "", massa: "", motore: "", tipo: "", notes: "" });
   const [touched, setTouched] = useState(false);
   // Dopo "Registra ingresso" il veicolo è già nell'elenco mentre si apre la sua scheda: senza questo, per un attimo
   // la pagina lo trovava come doppione di sé stesso e diceva "Veicolo già presente".
@@ -101,6 +101,7 @@ function NuovoVeicolo() {
       weightKg: f.weight ? Number(f.weight) : undefined,
       massaLibretto: f.massa ? Number(f.massa) : undefined,
       codiceMotore: f.motore.trim().toUpperCase() || undefined,
+      tipoVariante: f.tipo.trim() || undefined,
       color: normColore(f.color),
       dossier: { number: "", kind: "Certificato di Rottamazione Digitale", status: "da registrare" },
       verification: verified ? "verificato" : "da verificare",
@@ -220,6 +221,9 @@ function NuovoVeicolo() {
             </Field>
             <Field label="Codice motore" hint="Campo P.5 del libretto: lo ereditano tutti i pezzi">
               <input className="field code uppercase tracking-wide" value={f.motore} onChange={(e) => setF({ ...f, motore: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} maxLength={12} placeholder="Es. 188A7000" autoComplete="off" />
+            </Field>
+            <Field label="Tipo, variante, versione" hint="Campo D.2 del libretto: serve per la compatibilità dei pezzi">
+              <input className="field code uppercase tracking-wide" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value.toUpperCase().replace(/[^A-Z0-9 /.-]/g, "").replace(/\s+/g, " ") })} maxLength={32} placeholder="Es. 169 AXA1A 04B" autoComplete="off" />
             </Field>
             <div className="sm:col-span-2">
               <span className="mb-1.5 block text-sm font-semibold text-ink">Colore</span>
