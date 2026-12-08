@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Boxes, Briefcase, CarFront, ClipboardList, ExternalLink, LayoutGrid, Leaf, Lock, Menu, ScanLine, Send, Settings, ShoppingCart, Wrench, X, type LucideIcon } from "lucide-react";
+import { Boxes, Briefcase, CarFront, ClipboardList, ExternalLink, LayoutGrid, Leaf, Lock, Menu, Package, ScanLine, Send, Settings, ShoppingCart, Trash2, Warehouse, Wrench, X, type LucideIcon } from "lucide-react";
 import { attivo, moduloDi, tabsAttive } from "@/lib/moduli";
 import { useModuli } from "@/lib/use-moduli";
 import { ModuloBloccato } from "./ModuloBloccato";
@@ -109,7 +109,8 @@ const AREAS: Area[] = [
 ];
 
 // Barra inferiore del telefono: le cose che il ruolo usa davvero sul campo.
-// Scansiona non sta qui: è il tasto rotondo al centro della barra (vedi SCAN_CENTRALE)
+// Sempre 4 voci: Scansiona va in mezzo, due a sinistra e due a destra (vedi SCAN_CENTRALE).
+// Tutte le aree stanno nel menu in alto a sinistra
 type Tab = { label: string; icon: LucideIcon } & ({ area: string } | { href: string });
 const MOBILE_TABS: Record<Role, Tab[]> = {
   accettazione: [
@@ -122,11 +123,13 @@ const MOBILE_TABS: Record<Role, Tab[]> = {
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
     { href: "/campo", label: "Smontaggio", icon: Wrench },
     { area: "ricambi", label: "Ricambi", icon: Boxes },
+    { href: "/rottami", label: "Rottami", icon: Trash2 },
   ],
   magazziniere: [
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
     { href: "/inventario", label: "Inventario", icon: ClipboardList },
     { area: "ricambi", label: "Ricambi", icon: Boxes },
+    { href: "/magazzino", label: "Ubicazioni", icon: Warehouse },
   ],
   responsabile: [
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
@@ -138,6 +141,7 @@ const MOBILE_TABS: Record<Role, Tab[]> = {
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
     { area: "vendite", label: "Vendite", icon: ShoppingCart },
     { area: "ricambi", label: "Ricambi", icon: Boxes },
+    { href: "/ordini", label: "Ordini", icon: Package },
   ],
   consulente: [
     { area: "oggi", label: "Oggi", icon: LayoutGrid },
@@ -204,9 +208,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     tabAperta,
   );
   const hasScanTab = SCAN_CENTRALE[role] && subAperta({ href: "/scansione" });
-  // Aree che non stanno nella barra inferiore: finiscono sotto "Altro"
-  const tabAreas = new Set(tabs.flatMap((t) => ("area" in t ? [t.area] : [])));
-  const moreAreas = areas.filter((a) => !tabAreas.has(a.id));
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -324,7 +325,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Testata mobile */}
         <header className="no-print sticky top-0 z-30 bg-band text-white md:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-            <Link href="/" className="shrink-0" aria-label={`${BRAND.azienda}, pagina iniziale`}>
+            {/* Menu con tutte le aree, prima del marchio: la barra in basso resta per le 4 voci e Scansiona */}
+            <button onClick={() => setMore(true)} className="-ml-1.5 grid size-10 shrink-0 place-items-center rounded" aria-label="Menu" aria-haspopup="dialog">
+              <Menu className="size-6" aria-hidden />
+            </button>
+            <Link href="/" className="mr-auto shrink-0" aria-label={`${BRAND.azienda}, pagina iniziale`}>
               <Logo className="text-[27px]" />
             </Link>
             <div className="flex shrink-0 items-center gap-2">
@@ -409,11 +414,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </footer>
 
         {/* Barra inferiore mobile: bersagli grandi, usabili coi guanti */}
-        <nav className={`no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-hair bg-label pb-[env(safe-area-inset-bottom)] md:hidden ${GRID_COLS[tabs.length + (moreAreas.length ? 1 : 0) + (hasScanTab ? 1 : 0)] ?? "grid-cols-5"}`} aria-label="Aree">
+        <nav className={`no-print fixed inset-x-0 bottom-0 z-30 grid border-t border-hair bg-label pb-[env(safe-area-inset-bottom)] md:hidden ${GRID_COLS[tabs.length + (hasScanTab ? 1 : 0)] ?? "grid-cols-5"}`} aria-label="Aree">
           {tabs.flatMap((t, i) => {
             const on = tabActive(t);
-            // Scansiona al centro: dopo la metà delle voci (Altro compreso)
-            const centro = i === Math.floor((tabs.length + (moreAreas.length ? 1 : 0)) / 2);
+            // Scansiona al centro: dopo la metà delle voci
+            const centro = i === Math.floor(tabs.length / 2);
             const scan =
               hasScanTab && centro ? (
                 <Link
@@ -445,35 +450,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             )];
           })}
-          {moreAreas.length > 0 && (
-            <button
-              onClick={() => setMore(true)}
-              className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[12px] font-semibold ${moreAreas.some((a) => a.id === cur?.areaId) ? "text-band" : "text-ink-2"}`}
-            >
-              <span className={`grid h-8 w-14 place-items-center rounded-full ${moreAreas.some((a) => a.id === cur?.areaId) ? "bg-band-tint" : ""}`}>
-                <Menu className="size-[22px]" strokeWidth={2} aria-hidden />
-              </span>
-              Altro
-            </button>
-          )}
         </nav>
 
-        {/* Foglio "Altro": le aree che non stanno nella barra */}
+        {/* Menu: tutte le aree, si apre dal pulsante in alto a sinistra */}
         <dialog
           ref={moreRef}
           onClose={() => setMore(false)}
           onClick={(e) => e.target === e.currentTarget && setMore(false)}
-          aria-label="Altre aree"
+          aria-label="Menu"
           className="sheet m-0 mt-auto w-full max-w-full rounded-t-xl bg-label p-0 text-ink backdrop:bg-ink/50 md:hidden"
         >
           <div className="flex items-center justify-between border-b border-hair-soft px-4 py-3">
-            <span className="code text-[15px] font-bold uppercase tracking-wide text-ink-2">Altre aree</span>
+            <span className="code text-[15px] font-bold uppercase tracking-wide text-ink-2">Menu</span>
             <button onClick={() => setMore(false)} className="grid size-10 place-items-center text-ink-3" aria-label="Chiudi">
               <X className="size-5" aria-hidden />
             </button>
           </div>
           <ul className="px-2 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
-            {moreAreas.map((a) => (
+            {areas.map((a) => (
               <li key={a.id} className="mb-2">
                 <p className={`flex items-center gap-2 px-2 py-1 font-semibold ${areaAperta(a) ? "" : "text-ink-3"}`}>
                   <a.icon className="size-5 text-ink-3" aria-hidden /> {a.label}
