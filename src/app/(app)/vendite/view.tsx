@@ -1,15 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { FileText, Info, Trash2, Zap } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FileText, Info, ScanLine, Trash2, VideoOff, X, Zap } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Button, Field, Notice, PageTitle, Panel, PartImage } from "@/components/ui";
 import { euro } from "@/lib/logic";
 import { PartDetailSheet } from "@/components/PartDetailSheet";
 import { OrdiniPanel } from "@/components/OrdiniPanel";
 import { listPrice } from "@/lib/pricing";
+import { extractId, findPartByCode } from "@/lib/codice-pezzo";
+import { useCodeCamera } from "@/lib/use-code-camera";
+import { beep, buzz } from "@/lib/feedback";
+
+// Il conto del banco resta aperto mentre si va a scansionare o a vedere un pezzo e si torna:
+// vive nella scheda del browser finché non si incassa, si preventiva o si svuota.
+const CARRELLO = "piazzale:banco-carrello";
+function leggiCarrello(): string[] {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(CARRELLO) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function Page() {
   return (
@@ -21,8 +36,21 @@ export default function Page() {
 
 function Vendite() {
   const sp = useSearchParams();
+  const router = useRouter();
   const s = useStore();
-  const [cart, setCart] = useState<string[]>(() => (sp.get("pezzo") ? [sp.get("pezzo")!] : []));
+  // Il pezzo che arriva da Scansiona («Vendi al banco») si aggiunge al conto già aperto, non lo sostituisce
+  const pezzo = sp.get("pezzo");
+  const [cart, setCart] = useState<string[]>(() => {
+    const salvato = typeof window === "undefined" ? [] : leggiCarrello();
+    return pezzo && !salvato.includes(pezzo) ? [...salvato, pezzo] : salvato;
+  });
+  useEffect(() => {
+    sessionStorage.setItem(CARRELLO, JSON.stringify(cart));
+  }, [cart]);
+  // Tolto dall'indirizzo, così ricaricando la pagina un pezzo già venduto non torna nel conto
+  useEffect(() => {
+    if (pezzo) router.replace("/vendite", { scroll: false });
+  }, [pezzo, router]);
   const [q, setQ] = useState("");
   const [customer, setCustomer] = useState("");
   const [msg, setMsg] = useState<{ tone: "ok" | "danger" | "warn"; text: React.ReactNode } | null>(null);
@@ -34,7 +62,48 @@ function Vendite() {
 
   const avail = s.parts.filter((p) => p.status === "disponibile");
   const query = q.trim().toUpperCase();
-  const results = query ? avail.filter((p) => !cart.includes(p.id) && (p.id.includes(query) || p.description.toUpperCase().includes(query))).slice(0, 6) : [];
+  // Dal QR arriva l'indirizzo intero, dalla pistola laser l'ID, a mano anche abbreviato («r-5», «2389»)
+  const idLetto = query ? extractId(query) : undefined;
+  const results = query ? avail.filter((p) => !cart.includes(p.id) && (p.id === idLetto || p.legacyCode === query || p.id.includes(query) || p.description.toUpperCase().includes(query)))
+        .sort((a, b) => Number(b.id === idLetto) - Number(a.id === idLetto))
+        .slice(0, 6)
+    : [];
+  const letto = query ? findPartByCode(s.parts, query) : undefined;
+  const nonVendibile = letto && !results.includes(letto) ? (cart.includes(letto.id) ? `${letto.id} è già nel conto.` : `${letto.id} è ${letto.status}: non si vende.`) : "";
+
+  // Ogni codice letto entra nel conto: si possono passare più pezzi di fila senza chiudere la fotocamera
+  const [scan, setScan] = useState(false);
+  const [lettura, setLettura] = useState<{ tone: "ok" | "warn"; text: string } | null>(null);
+  function aggiungiDaCodice(raw: string) {
+    const p = findPartByCode(s.parts, raw);
+    let esito: { tone: "ok" | "warn"; text: string };
+    if (!p) esito = { tone: "warn", text: `Codice «${raw.trim()}» non riconosciuto.` };
+    else if (cart.includes(p.id)) esito = { tone: "warn", text: `${p.id} è già nel conto.` };
+    else if (p.status !== "disponibile") esito = { tone: "warn", text: `${p.id} · ${p.description} è ${p.status}: non si vende.` };
+    else {
+      setCart((c) => (c.includes(p.id) ? c : [...c, p.id]));
+      esito = { tone: "ok", text: `${p.id} · ${p.description} aggiunto al conto.` };
+    }
+    if (esito.tone === "ok") {
+      buzz(60);
+      beep("ok");
+    } else {
+      buzz([40, 60, 40]);
+      beep("warn");
+    }
+    setLettura(esito);
+  }
+  const { videoRef: camVideo, camera, start: camStart, stop: camStop } = useCodeCamera(aggiungiDaCodice);
+  function apriScan() {
+    setScan(true);
+    setLettura(null);
+    void camStart();
+  }
+  function chiudiScan() {
+    camStop();
+    setScan(false);
+    setLettura(null);
+  }
   const cartParts = cart.map((id) => s.parts.find((p) => p.id === id)!).filter(Boolean);
   const listino = s.listini.find((l) => l.id === listinoId) ?? s.listini[0];
   const priceOf = (p: { price?: number }) => listPrice(p.price, listino);
@@ -61,6 +130,7 @@ function Vendite() {
       setMsg({ tone: "ok", text: <>Ordine <b className="code">{r.value}</b> incassato: pezzi venduti. {docType === "fattura" ? "Fattura" : "Scontrino"} {docLink(doc)}{docType === "fattura" ? " inviata allo SdI (simulato)" : ""}.</> });
     } else setMsg({ tone: "ok", text: <>Ordine <b className="code">{r.value}</b> creato: pezzi riservati in attesa di pagamento.</> });
     setCart([]);
+    chiudiScan();
     setCustomer("");
     setTaxId("");
   }
@@ -69,6 +139,7 @@ function Vendite() {
     const id = s.createQuote(cart, who(), prices, listino?.name);
     setMsg({ tone: "ok", text: <>Preventivo {docLink(id)} creato. I pezzi restano disponibili: la riserva scatta solo quando il cliente conferma.</> });
     setCart([]);
+    chiudiScan();
   }
 
   function race() {
@@ -95,9 +166,65 @@ function Vendite() {
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <Panel title="Vendita al banco">
           <div className="space-y-4 p-4">
-            <Field label="Aggiungi ricambio" hint="Cerca per ID (anche da scansione) o descrizione">
-              <input className="field" value={q} onChange={(e) => setQ(e.target.value)} placeholder="R-0023… / faro Panda" />
-            </Field>
+            <div>
+              <label htmlFor="banco-cerca" className="mb-1.5 block text-sm font-semibold text-ink">Aggiungi ricambio</label>
+              <div className="flex gap-2">
+                <input
+                  id="banco-cerca"
+                  className="field min-w-0 flex-1"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    // La pistola laser scrive il codice e preme Invio: con un solo pezzo trovato entra subito nel conto
+                    if (e.key === "Enter" && results.length === 1) {
+                      e.preventDefault();
+                      setCart([...cart, results[0].id]);
+                      setQ("");
+                    }
+                  }}
+                  placeholder="R-0023… / faro Panda"
+                  enterKeyHint="search"
+                />
+                <Button variant={scan ? "primary" : "secondary"} onClick={scan ? chiudiScan : apriScan} aria-pressed={scan} className="shrink-0">
+                  {scan ? <X className="size-5" aria-hidden /> : <ScanLine className="size-5" aria-hidden />}
+                  {scan ? "Chiudi" : "Scansiona"}
+                </Button>
+              </div>
+              <span className="mt-1 block text-sm text-ink-3">Scansiona l&apos;etichetta, o cerca per ID o descrizione. Puoi aggiungere più pezzi allo stesso conto.</span>
+            </div>
+            {scan && (
+              <div className="space-y-2">
+                {/* L'esito sta sopra il riquadro: sul telefono sotto finirebbe dietro la barra in basso */}
+                <div aria-live="polite">
+                  {lettura ? <Notice tone={lettura.tone}>{lettura.text}</Notice> : <p className="text-sm text-ink-3">Inquadra il QR o il codice a barre dell&apos;etichetta: ogni pezzo letto entra nel conto.</p>}
+                </div>
+                <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-ink">
+                  <video ref={camVideo} className={`size-full object-cover ${camera === "on" ? "" : "hidden"}`} playsInline muted />
+                  {camera === "on" && <div className="pointer-events-none absolute inset-[18%] rounded-lg border-4 border-white/90" aria-hidden />}
+                  {camera !== "on" && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-white">
+                      {camera === "starting" && <p className="text-[17px] font-semibold">Apro la fotocamera…</p>}
+                      {camera === "off" && (
+                        <Button variant="secondary" onClick={() => void camStart()} className="border-white">
+                          <ScanLine className="size-5" aria-hidden /> Attiva fotocamera
+                        </Button>
+                      )}
+                      {(camera === "unsupported" || camera === "denied" || camera === "insecure") && (
+                        <>
+                          <VideoOff className="size-8" aria-hidden />
+                          <p className="max-w-xs">
+                            {camera === "denied"
+                              ? "Accesso alla fotocamera negato. Consentilo nelle impostazioni del browser, oppure scrivi il codice qui sopra."
+                              : "Da qui la fotocamera non legge i codici. Scrivi il codice qui sopra o usa la pistola laser."}
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+            {nonVendibile && results.length === 0 && <Notice tone="warn">{nonVendibile}</Notice>}
             {results.length > 0 && (
               <ul className="divide-y divide-hair-soft rounded-md border border-hair">
                 {results.map((p) => (
