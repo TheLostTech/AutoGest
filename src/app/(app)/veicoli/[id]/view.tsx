@@ -17,6 +17,7 @@ import { fmtKg, itemKg } from "@/lib/ambiente";
 import { useModuli } from "@/lib/use-moduli";
 import { Bloccato } from "@/components/ModuloBloccato";
 import { DatiRegistroPanel } from "@/components/DatiRegistroPanel";
+import type { Vehicle } from "@/lib/types";
 
 export default function SchedaVeicolo() {
   const { id } = useParams<{ id: string }>();
@@ -93,6 +94,26 @@ export default function SchedaVeicolo() {
               <dd className="code text-[18px] font-semibold tracking-wide">{v.vin || "non acquisito"}</dd>
               <dt className="text-ink-3">Anno · alim.</dt>
               <dd>{v.year || "—"} · {v.fuel}</dd>
+              <dt className="text-ink-3">Codice motore</dt>
+              <dd>
+                <CodiceLibretto v={v} campo="codiceMotore" />
+              </dd>
+              <dt className="text-ink-3">Tipo (D.2)</dt>
+              <dd>
+                <CodiceLibretto v={v} campo="tipoVariante" />
+              </dd>
+              {(v.cilindrataCc || v.potenzaKw) && (
+                <>
+                  <dt className="text-ink-3">Motore</dt>
+                  <dd>{[v.cilindrataCc && `${v.cilindrataCc.toLocaleString("it-IT")} cc`, v.potenzaKw && `${v.potenzaKw} kW`].filter(Boolean).join(" · ")}</dd>
+                </>
+              )}
+              {v.primaImmatricolazione && (
+                <>
+                  <dt className="text-ink-3">Prima immatr.</dt>
+                  <dd>{v.primaImmatricolazione.split("-").reverse().join("/")}</dd>
+                </>
+              )}
               <dt className="text-ink-3">Chilometri</dt>
               <dd className="code text-[18px]">{v.km?.toLocaleString("it-IT") ?? "—"}</dd>
               <dt className="text-ink-3">Peso ingresso</dt>
@@ -208,5 +229,65 @@ export default function SchedaVeicolo() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Codici del libretto che servono a vendere i pezzi: si scrivono qui se non sono arrivati dall'ingresso o dalla foto del libretto.
+// Li ereditano tutti i pezzi del veicolo (scheda, etichetta, ricerca): chi cerca «188A7000» trova i ricambi di tutti i motori uguali.
+const CODICI_LIBRETTO = {
+  // (P.5) codice motore: solo lettere e cifre
+  codiceMotore: { nome: "Codice motore", segnaposto: "P.5 del libretto", max: 12, larghezza: "w-[14ch]", pulisci: (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "") },
+  // (D.2) tipo, variante e versione: tra le parti ci sono spazi o barre («169 AXA1A 04B», «1K/AXX/CAXCA»)
+  tipoVariante: { nome: "Tipo (D.2)", segnaposto: "D.2 del libretto", max: 32, larghezza: "w-[22ch]", pulisci: (x: string) => x.toUpperCase().replace(/[^A-Z0-9 /.-]/g, "").replace(/\s+/g, " ") },
+} as const;
+
+function CodiceLibretto({ v, campo }: { v: Vehicle; campo: keyof typeof CODICI_LIBRETTO }) {
+  const { updateVehicle } = useStore();
+  const c = CODICI_LIBRETTO[campo];
+  const attuale = v[campo] ?? "";
+  const [modifica, setModifica] = useState(false);
+  const [valore, setValore] = useState(attuale);
+  const nuovo = valore.trim();
+  if (!modifica)
+    return (
+      <span className="flex flex-wrap items-center gap-x-3">
+        <span className={attuale ? "code text-[18px] font-semibold tracking-wide" : "text-ink-3"}>{attuale || "non inserito"}</span>
+        <button
+          type="button"
+          className="min-h-10 text-sm font-semibold text-band"
+          onClick={() => {
+            setValore(attuale);
+            setModifica(true);
+          }}
+        >
+          {attuale ? "Correggi" : "Inserisci"}
+        </button>
+      </span>
+    );
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <input
+        className={`field code h-10 ${c.larghezza} min-w-0 max-w-full uppercase tracking-wide`}
+        value={valore}
+        maxLength={c.max}
+        onChange={(e) => setValore(c.pulisci(e.target.value))}
+        placeholder={c.segnaposto}
+        aria-label={c.nome}
+        autoFocus
+      />
+      <Button
+        size="sm"
+        disabled={nuovo.length < 3 || nuovo === attuale}
+        onClick={() => {
+          updateVehicle(v.id, { [campo]: nuovo }, `${c.nome} registrato`, attuale ? `${attuale} → ${nuovo}` : nuovo);
+          setModifica(false);
+        }}
+      >
+        Salva
+      </Button>
+      <button type="button" className="min-h-10 px-1 text-sm font-semibold text-ink-3" onClick={() => setModifica(false)}>
+        Annulla
+      </button>
+    </span>
   );
 }

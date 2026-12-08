@@ -35,6 +35,11 @@ export interface Vehicle {
   createdBy: string;
   weightKg?: number; // peso alla pesa all'ingresso (obbligatoria: All. I p. 2.1 f-bis D.Lgs. 209/2003)
   massaLibretto?: number; // massa in ordine di marcia da libretto (campo G), dai dati della targa
+  codiceMotore?: string; // (P.5) del libretto: lo ereditano tutti i pezzi (scheda, etichetta, ricerca, annunci)
+  cilindrataCc?: number; // (P.1) del libretto
+  potenzaKw?: number; // (P.2) del libretto
+  primaImmatricolazione?: string; // (B) del libretto, AAAA-MM-GG
+  tipoVariante?: string; // (D.2) del libretto: tipo, variante e versione, per la compatibilità dei pezzi
   bonifica?: Bonifica;
   // Pratica: conferimento → documenti → visura → presa in carico → radiazione
   conferente?: { tipo: ConferenteTipo; nome: string; cf?: string; documento?: string }; // cf = codice fiscale o partita IVA

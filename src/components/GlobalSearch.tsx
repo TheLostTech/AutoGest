@@ -90,7 +90,7 @@ function SearchBox({ onClose }: { onClose: () => void }) {
   if (query.length >= 2) {
     const has = (...xs: (string | undefined)[]) => xs.some((x) => x && norm(x).includes(query));
     vehicles
-      .filter((v) => has(v.id, v.plate, v.vin, `${v.make}${v.model}`, v.dossier.number, v.conferente?.nome))
+      .filter((v) => has(v.id, v.plate, v.vin, `${v.make}${v.model}`, v.dossier.number, v.conferente?.nome, v.codiceMotore, v.tipoVariante))
       .slice(0, 5)
       .forEach((v) => hits.push({ group: "Veicoli", icon: CarFront, id: v.id, title: `${v.make} ${v.model}`, sub: `${v.plate} · ${v.vin || "telaio non acquisito"} · ${v.work}`, href: `/veicoli/${v.id}` }));
     // Tipologie: "bobina accensione" porta al magazzino filtrato, anche se di quel pezzo non ce n'è nessuno
@@ -100,8 +100,12 @@ function SearchBox({ onClose }: { onClose: () => void }) {
         const n = parts.filter((p) => p.typeId === t.id && p.status !== "venduto" && p.status !== "scartato").length;
         hits.push({ group: "Tipologie", icon: Shapes, id: t.id, code: "", title: t.name, sub: `${t.category} · ${n === 0 ? "nessun pezzo in magazzino" : n === 1 ? "1 pezzo in magazzino" : `${n} pezzi in magazzino`}`, href: `/ricambi?tipo=${encodeURIComponent(t.id)}` });
       });
+    // Il codice motore (P.5) è del veicolo e lo ereditano i pezzi: «188A7000» trova i pezzi di tutti i motori uguali
+    const motore = new Map(vehicles.map((v) => [v.id, v.codiceMotore]));
+    // Anche il tipo (D.2): i pezzi di tutti i veicoli dello stesso tipo omologato
+    const tipo = new Map(vehicles.map((v) => [v.id, v.tipoVariante]));
     parts
-      .filter((p) => has(p.id, p.legacyCode, p.oem) || corrisponde(q, [p.description, typeById(p.typeId).name, p.misura, p.manufacturer]))
+      .filter((p) => has(p.id, p.legacyCode, p.oem, motore.get(p.vehicleId), tipo.get(p.vehicleId)) || corrisponde(q, [p.description, typeById(p.typeId).name, p.misura, p.manufacturer]))
       .slice(0, 6)
       .forEach((p) =>
         hits.push({
@@ -109,7 +113,7 @@ function SearchBox({ onClose }: { onClose: () => void }) {
           icon: Boxes,
           id: p.id,
           title: p.description,
-          sub: [p.status, p.price ? euro(p.price) : undefined, p.oem && `OE ${p.oem}`, p.legacyCode && `vecchio ${p.legacyCode}`].filter(Boolean).join(" · "),
+          sub: [p.status, p.price ? euro(p.price) : undefined, p.oem && `OE ${p.oem}`, motore.get(p.vehicleId) && `motore ${motore.get(p.vehicleId)}`, p.legacyCode && `vecchio ${p.legacyCode}`].filter(Boolean).join(" · "),
           href: `/ricambi/${p.id}`,
         }),
       );
