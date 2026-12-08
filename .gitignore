@@ -55,3 +55,6 @@ __pycache__/
 
 # ambiente di prova dell'app Android (scripts/piazzale-test.sh)
 .dati-test/
+
+# Stato locale della CLI di Supabase
+supabase/.temp/

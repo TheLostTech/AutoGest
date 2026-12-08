@@ -1,6 +1,7 @@
 // Disegna le immagini dei social di Piazzale (profilo, copertina Facebook, primi post) nella cartella social/.
 // Usa il Chrome installato e playwright-core del manuale:  cd scripts/manuale && npm install  (una volta)
 // Uso:  node scripts/social/disegna.js
+//       node scripts/social/disegna.js --mio   stesse immagini con il marchio MioPiazzale, in social/piano/ (gli originali restano)
 // I caratteri (Barlow e Barlow Condensed) arrivano da Google Fonts: serve la rete.
 
 const path = require("path");
@@ -9,7 +10,10 @@ const radice = path.resolve(__dirname, "../..");
 const { chromium } = require(path.join(radice, "scripts/manuale/node_modules/playwright-core"));
 const QRCode = require(path.join(radice, "node_modules/qrcode"));
 const JSBARCODE = fs.readFileSync(path.join(radice, "node_modules/jsbarcode/dist/JsBarcode.all.min.js"), "utf8");
-const OUT = path.join(radice, "social");
+const MIO = process.argv.includes("--mio");
+const ARGS = process.argv.slice(2).filter((a) => a !== "--mio");
+const OUT = path.join(radice, MIO ? "social/piano" : "social");
+const NOME = MIO ? "MioPiazzale" : "Piazzale";
 
 const C = {
   ground: "#eef0ee",
@@ -36,6 +40,7 @@ body{font-family:'Barlow',sans-serif;color:${C.ink};-webkit-font-smoothing:antia
 .logo{font-family:'Barlow Condensed',sans-serif;font-weight:800;text-transform:uppercase;letter-spacing:.02em;line-height:1;white-space:nowrap}
 .logo .p{color:${C.grigio}} .logo .s{font-size:.76em} .logo .a{color:${C.giallo};font-size:.76em}
 .logo.scuro .p{color:#8a929c}
+.logo .m{color:#fff} .logo.scuro .m{color:${C.deep}}
 .firma{font-family:'Barlow Condensed',sans-serif;font-weight:700;letter-spacing:.14em;text-transform:uppercase;display:flex;align-items:center;gap:.55em}
 .firma i{display:inline-flex;gap:.16em;height:1.15em}
 .firma i b{width:.2em;height:100%;background:currentColor;opacity:.55}
@@ -47,7 +52,7 @@ body{font-family:'Barlow',sans-serif;color:${C.ink};-webkit-font-smoothing:antia
 `;
 
 const logo = (px, cls = "") =>
-  `<span class="logo ${cls}" style="font-size:${px}px"><span class="p">P<span class="s">iazz</span></span><span class="a">ale</span></span>`;
+  `<span class="logo ${cls}" style="font-size:${px}px">${MIO ? `<span class="m">M<span class="s">io</span></span>` : ""}<span class="p">P<span class="s">iazz</span></span><span class="a">ale</span></span>`;
 const firma = (px, colore) =>
   `<span class="firma" style="font-size:${px}px;color:${colore}"><i><b></b><b></b><b></b></i><span><span style="text-transform:none;letter-spacing:.02em;font-weight:600">by</span> Lostar Technology</span></span>`;
 const targa = (px, n) => `<span class="targa" style="font-size:${px}px"><span class="eu">I</span><span class="n">${n}</span></span>`;
@@ -97,7 +102,7 @@ async function immagini() {
     {
       nome: "profilo",
       w: 1080, h: 1080, sfondo: C.deep,
-      corpo: `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${logo(272)}</div>`,
+      corpo: `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">${logo(MIO ? 196 : 272)}</div>`,
     },
     {
       nome: "copertina-facebook",
@@ -155,7 +160,7 @@ async function immagini() {
       </div>
       <div style="position:absolute;left:84px;right:84px;top:700px">
         ${titolo("il formulario rifiuti è solo digitale.", 104, "#fff")}
-        ${sotto("Con Piazzale lo firmi quando passa il trasportatore. Il registro si scarica da solo.", "#cfd9f2")}
+        ${sotto(`Con ${NOME} lo firmi quando passa il trasportatore. Il registro si scarica da solo.`, "#cfd9f2")}
       </div>
       <div style="position:absolute;left:84px;right:84px;bottom:70px;display:flex;justify-content:space-between;align-items:center">
         ${logo(54)}
@@ -217,7 +222,7 @@ async function immagini() {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ channel: "chrome" });
-  const solo = process.argv[2];
+  const solo = ARGS[0];
   for (const im of await immagini()) {
     if (solo && im.nome !== solo) continue;
     const page = await browser.newPage({ viewport: { width: im.w, height: im.h }, deviceScaleFactor: 1 });
