@@ -129,6 +129,28 @@ export default function SchedaVeicolo() {
             </dl>
           </Panel>
 
+          {moduli.has("ambiente") && !moduli.has("accettazione") && <DatiRegistroPanel v={v} />}
+
+          <div id="pratica">
+            <Bloccato modulo="accettazione" funzione="Pratica, visura e radiazione PRA">
+              <PraticaPanel v={v} />
+            </Bloccato>
+          </div>
+
+          <Panel title="Storico veicolo">
+            <ul className="divide-y divide-hair-soft text-[15px]">
+              {history.slice(0, 8).map((e) => (
+                <li key={e.id} className="px-4 py-2.5">
+                  <span className="font-semibold">{e.action}</span>
+                  {e.detail && <span className="text-ink-2"> · {e.detail}</span>}
+                  <span className="block text-sm text-ink-3">{dateIt(e.at, true)} · {e.user}</span>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </div>
+
+        <div className="space-y-6">
           <div id="bonifica">
           <Panel
             title="Bonifica"
@@ -188,28 +210,9 @@ export default function SchedaVeicolo() {
           </Panel>
           </div>
 
-          {moduli.has("ambiente") && !moduli.has("accettazione") && <DatiRegistroPanel v={v} />}
-
-          <div id="pratica">
-            <Bloccato modulo="accettazione" funzione="Pratica, visura e radiazione PRA">
-              <PraticaPanel v={v} />
-            </Bloccato>
-          </div>
-
-          <Panel title="Storico veicolo">
-            <ul className="divide-y divide-hair-soft text-[15px]">
-              {history.slice(0, 8).map((e) => (
-                <li key={e.id} className="px-4 py-2.5">
-                  <span className="font-semibold">{e.action}</span>
-                  {e.detail && <span className="text-ink-2"> · {e.detail}</span>}
-                  <span className="block text-sm text-ink-3">{dateIt(e.at, true)} · {e.user}</span>
-                </li>
-              ))}
-            </ul>
+          <Panel title="Analisi recupero vs scorte">
+            <RecoveryList vehicle={v} addHref={v.work === "smontato" ? undefined : (t) => `/campo/${v.id}/nuovo?tipo=${t}`} />
           </Panel>
-        </div>
-
-        <div className="space-y-6">
           <Panel title={`Ricambi originati · ${parts.length}`}>
             {parts.length === 0 ? (
               <Empty title="Nessun ricambio ancora catalogato">Avvia lo smontaggio per catalogare i pezzi dal telefono.</Empty>
@@ -222,9 +225,6 @@ export default function SchedaVeicolo() {
                 ))}
               </ul>
             )}
-          </Panel>
-          <Panel title="Analisi recupero vs scorte">
-            <RecoveryList vehicle={v} addHref={v.work === "smontato" ? undefined : (t) => `/campo/${v.id}/nuovo?tipo=${t}`} />
           </Panel>
         </div>
       </div>
