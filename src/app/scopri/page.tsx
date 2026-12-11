@@ -4,16 +4,32 @@ import Link from "next/link";
 import { BRAND, PRODUTTORE } from "@/lib/config";
 import { ORDINE_MODULI } from "@/lib/moduli";
 import { LISTINO, euro } from "@/lib/listino";
-import { Download } from "lucide-react";
+import { ChevronDown, Download } from "lucide-react";
 import { APK, DEMO, Piede, SITO, Testata } from "@/components/sito/Sito";
 import { EtichettaStampata, EtichettaPiccola, Percorso } from "./parti";
+import { DOMANDE } from "./domande";
 import { Offerta } from "./offerta";
 import "./scopri.css";
 
+// La ricerca da prendere è «gestionale per autodemolizioni»: sta nel titolo, nella descrizione e nell'H1.
+const TITOLO = "Gestionale per autodemolizioni e ricambi usati";
+const DESCRIZIONE = `Software gestionale per autodemolizioni: registro rifiuti, pratiche di radiazione, magazzino ricambi usati e vendita. Da ${euro(LISTINO.magazzino.mese)} al mese.`;
+
 export const metadata: Metadata = {
-  title: `${BRAND.azienda} · Il gestionale per autodemolizioni`,
-  description:
-    `Il gestionale per autodemolizioni che ti tiene a norma mentre lavori: bonifica entro i termini, registro rifiuti e RENTRI, formulari digitali, pratica RVFU e radiazione. Poi smontaggio, etichette, magazzino e vendita al banco e online. A moduli, da ${euro(LISTINO.magazzino.mese)} al mese.`,
+  metadataBase: new URL(SITO),
+  title: `${TITOLO} · ${BRAND.azienda}`,
+  description: DESCRIZIONE,
+  alternates: { canonical: "/scopri" },
+  openGraph: {
+    type: "website",
+    locale: "it_IT",
+    title: `${TITOLO} · ${BRAND.azienda}`,
+    description: DESCRIZIONE,
+    url: "/scopri",
+    siteName: BRAND.azienda,
+    images: [{ url: "/renders/scatola-wide.png", width: 1600, height: 900, alt: `${BRAND.azienda}, gestionale per autodemolizioni` }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 const FERMATE = [
@@ -142,21 +158,27 @@ const OFFERTA_LD = {
   })),
 };
 
+const DOMANDE_LD = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: DOMANDE.map((q) => ({ "@type": "Question", name: q.d, acceptedAnswer: { "@type": "Answer", text: q.r } })),
+};
+
 export default function ScopriPage() {
   return (
     <div className="scopri min-h-dvh bg-ground text-ink">
       <Testata />
 
       <main id="contenuto">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(OFFERTA_LD).replace(/</g, "\\u003c") }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([OFFERTA_LD, DOMANDE_LD]).replace(/</g, "\\u003c") }} />
         {/* Apertura */}
         <section className="relative overflow-hidden">
           <div className="mx-auto grid max-w-[1240px] gap-2 px-4 pb-20 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-12 md:px-8 md:pb-28">
             <div className="order-2 pt-2 md:order-1 md:pt-24">
-              <h1 className="scopri-titolo max-w-[13ch] text-balance">Lavori in piazzale. Le carte si fanno da sole.</h1>
+              <h1 className="scopri-titolo scopri-titolo-lungo max-w-[16ch]">Il gestionale per autodemolizioni che fa le carte da solo.</h1>
               <p className="mt-6 max-w-[54ch] text-[18px] leading-[1.55] text-ink-2 md:text-[20px]">
-                Il gestionale per autodemolizioni che ti tiene a norma con il lavoro di tutti i giorni. Fotografi la targa, segni la bonifica, firmi il formulario: pratica,
-                registro rifiuti e scadenze si compilano mentre lavori. Nessuna ora persa davanti a un vecchio gestionale a ricopiare dati.
+                Il software che unisce accettazione dei veicoli, bonifica, registro rifiuti e RENTRI, pratiche di radiazione e magazzino dei ricambi usati. Tu lavori in piazzale:
+                registro e scadenze si compilano intanto, senza ricopiare dati la sera.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
                 <a href={DEMO} className="inline-flex h-14 items-center rounded-md bg-band px-6 text-[17px] font-semibold text-white hover:bg-band-deep">
@@ -189,7 +211,7 @@ export default function ScopriPage() {
           <div className="mx-auto max-w-[1240px] px-4 py-20 md:px-8 md:py-28">
             <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
               <div>
-                <h2 className="scopri-h2 max-w-[15ch]">A norma con il lavoro di tutti i giorni.</h2>
+                <h2 className="scopri-h2 max-w-[18ch]">Registro rifiuti, RENTRI e radiazioni: a norma lavorando.</h2>
                 <p className="mt-5 max-w-[52ch] text-[18px] leading-[1.6] text-ink-2">
                   Ogni gesto in piazzale diventa la riga di registro, il passo della pratica o il promemoria che la legge ti chiede. Nessuno ricopia niente la sera in ufficio.
                 </p>
@@ -238,7 +260,7 @@ export default function ScopriPage() {
         {/* Il percorso di un pezzo */}
         <section id="percorso" className="scroll-mt-4 border-t border-hair bg-carton">
           <div className="mx-auto max-w-[1240px] px-4 py-20 md:px-8 md:py-28">
-            <h2 className="scopri-h2 max-w-[18ch]">Un faro, dalla targa allo scontrino.</h2>
+            <h2 className="scopri-h2 max-w-[22ch]">Magazzino ricambi usati: un faro, dalla targa allo scontrino.</h2>
             <p className="mt-5 max-w-[60ch] text-[18px] leading-[1.55] text-ink-2">
               Ogni ricambio sa da che macchina viene. Segui il faro anteriore sinistro di una Grande Punto: sei fermate, un solo codice, nessun dato ricopiato a mano.
             </p>
@@ -270,7 +292,7 @@ export default function ScopriPage() {
         {/* Quanto costa: la base, i moduli che si aggiungono e come si attivano */}
         <section id="costo" className="scroll-mt-4 border-t border-hair bg-carton">
           <div className="mx-auto max-w-[1240px] px-4 py-20 md:px-8 md:py-28">
-            <h2 className="scopri-h2 max-w-[17ch]">Paghi il magazzino. Il resto quando ti serve.</h2>
+            <h2 className="scopri-h2 max-w-[22ch]">Quanto costa il gestionale: paghi il magazzino, il resto quando ti serve.</h2>
             <p className="mt-5 max-w-[62ch] text-[18px] leading-[1.6] text-ink-2">
               Il Magazzino è la base e c&apos;è sempre: veicoli, smontaggio, etichette, scaffali e vendita online. Pratiche, Ambiente e Banco si aggiungono uno per uno, quando ti
               servono. Quelli che non hai li vedi nel gestionale, bloccati, e li attivi da lì.
@@ -300,6 +322,42 @@ export default function ScopriPage() {
                 </p>
                 <p className="mt-3 text-[17px] leading-[1.6] text-ink-2">Al banco non aggiungiamo niente.</p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Domande frequenti: aperte con details, così il testo è nella pagina anche senza JavaScript */}
+        <section id="domande" aria-labelledby="domande-titolo" className="scroll-mt-4 border-t border-hair">
+          <div className="mx-auto grid max-w-[1240px] gap-10 px-4 py-20 md:px-8 md:py-28 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+            <div className="lg:sticky lg:top-8 lg:self-start">
+              <h2 id="domande-titolo" className="scopri-h2 max-w-[14ch]">
+                Domande frequenti sul gestionale
+              </h2>
+              <p className="mt-5 max-w-[40ch] text-[18px] leading-[1.6] text-ink-2">
+                Quello che ci chiede chi ha un&apos;autodemolizione. Per le norme ci sono le{" "}
+                <Link href="/news" className="font-semibold text-band underline decoration-band/40 underline-offset-4 hover:decoration-band">
+                  schede con le fonti
+                </Link>
+                .
+              </p>
+            </div>
+            <div className="border-b border-hair">
+              {DOMANDE.map((q, i) => (
+                <details key={q.d} open={i === 0} className="group border-t border-hair">
+                  <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-5 text-ink hover:text-band [&::-webkit-details-marker]:hidden">
+                    <h3 className="text-[20px] font-bold leading-snug tracking-[-0.01em] md:text-[22px]">{q.d}</h3>
+                    <ChevronDown className="size-6 shrink-0 text-band transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+                  </summary>
+                  <div className="max-w-[62ch] pb-7 text-[17px] leading-[1.6] text-ink-2">
+                    <p>{q.r}</p>
+                    {q.link && (
+                      <Link href={q.link.href} className="mt-2 inline-block font-semibold text-band underline decoration-band/40 underline-offset-4 hover:decoration-band">
+                        {q.link.testo}
+                      </Link>
+                    )}
+                  </div>
+                </details>
+              ))}
             </div>
           </div>
         </section>
