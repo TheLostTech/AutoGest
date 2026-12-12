@@ -1,5 +1,6 @@
 import { ARTICOLI } from "@/lib/news";
 import { BRAND, PRODUTTORE } from "@/lib/config";
+import { DOMANDE } from "@/app/scopri/domande";
 import { SITO } from "@/components/sito/Sito";
 
 // Indice per gli assistenti AI (convenzione llms.txt, https://llmstxt.org): chi siamo, le pagine pubbliche e,
@@ -30,6 +31,10 @@ export function GET() {
     "",
     `- [Il gestionale](${SITO}/scopri): cosa fa e per chi`,
     `- [Normative](${SITO}/news): tutte le schede`,
+    "",
+    "## Domande frequenti",
+    "",
+    ...DOMANDE.map((q) => `- ${q.d} ${q.r}`),
     "",
     "## Schede normative",
     "",

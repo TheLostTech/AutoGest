@@ -65,6 +65,9 @@ export function Piede() {
           <Link href="/scopri" className="hover:text-white">
             Il gestionale
           </Link>
+          <Link href="/scopri#domande" className="hover:text-white">
+            Domande frequenti
+          </Link>
           <Link href="/news" className="hover:text-white">
             Normative commentate
           </Link>
