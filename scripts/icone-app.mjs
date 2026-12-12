@@ -20,6 +20,8 @@ const uscite = [
   [piena, 192, "public/icone/app-192.png"],
   [piena, 512, "public/icone/app-512.png"],
   [mascherabile, 512, "public/icone/app-maskable-512.png"],
+  // Icona dell'app iPhone (ios/): una sola da 1024, Xcode ricava le altre
+  [piena, 1024, "ios/Piazzale/Assets.xcassets/AppIcon.appiconset/icona-1024.png"],
 ];
 
 mkdirSync("public/icone", { recursive: true });

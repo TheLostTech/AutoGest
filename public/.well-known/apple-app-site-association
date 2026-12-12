@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["236YG4QFYP.it.lostar.piazzale"],
+        "components": [{ "/": "/conferma*", "comment": "Link di conferma dell'account nelle email: si aprono nell'app iPhone" }]
+      }
+    ]
+  }
+}

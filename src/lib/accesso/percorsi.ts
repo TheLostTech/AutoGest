@@ -2,7 +2,8 @@
 const PUBBLICI = ["/accesso", "/demo", "/negozio", "/ebay-simulato", "/scopri", "/news", "/app"];
 // /app/scarica è sotto /app ma controlla da sé l'accesso: l'app Android la scarica solo chi ha un'azienda registrata
 // manifest.webmanifest: il telefono lo legge prima dell'accesso, per installare l'app dalla schermata Home
-const FILE_PUBBLICI = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/favicon.ico", "/manifest.webmanifest"];
+// apple-app-site-association: iOS lo legge per aprire nell'app iPhone i link /conferma delle email (non ha estensione, il proxy lo vedrebbe)
+const FILE_PUBBLICI = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/favicon.ico", "/manifest.webmanifest", "/.well-known/apple-app-site-association"];
 
 export function percorsoPubblico(percorso: string): boolean {
   if (FILE_PUBBLICI.includes(percorso)) return true;

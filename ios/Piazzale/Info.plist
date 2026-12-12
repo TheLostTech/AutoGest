@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Indirizzo con cui l'app parte: si cambia con PIAZZALE_INDIRIZZO nelle impostazioni di compilazione -->
+	<key>PiazzaleIndirizzo</key>
+	<string>$(PIAZZALE_INDIRIZZO)</string>
+	<!-- Solo per le prove nel simulatore con il gestionale acceso sul Mac (http://127.0.0.1) -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Sfondo</string>
+	</dict>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+	<key>UIApplicationShortcutItems</key>
+	<array>
+		<dict>
+			<key>UIApplicationShortcutItemType</key>
+			<string>it.lostar.piazzale.cambia-server</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Cambia server</string>
+			<key>UIApplicationShortcutItemIconSymbolName</key>
+			<string>server.rack</string>
+		</dict>
+	</array>
+</dict>
+</plist>
