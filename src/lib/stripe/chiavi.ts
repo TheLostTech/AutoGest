@@ -97,6 +97,17 @@ export function stessoAmbiente(a: Abbonamento, m: ModalitaStripe): boolean {
 }
 
 /**
+ * Con le chiavi vere un abbonamento scritto senza chiavi o con quelle di prova (`prova: true`) non vale come pagato:
+ * pagato con una carta di prova conta come scaduto (la sincronizzazione lo salterebbe e resterebbe sbloccato per sempre),
+ * e lo spostamento degli strumenti di prova non conta più. Le aziende ancora in prova gratuita restano com'erano.
+ */
+export function valeNellAmbiente(a: Abbonamento, m: ModalitaStripe): Abbonamento {
+  if (m !== "live" || !a.prova) return a;
+  const pagatoDiProva = a.stato === "attivo" || a.stato === "in-ritardo" || a.stato === "disdetto";
+  return { ...a, spostamentoProva: 0, ...(pagatoDiProva ? { stato: "scaduto" as const } : {}) };
+}
+
+/**
  * Abbonamento di un altro ambiente Stripe, mai pagato, rifatto da zero per l'ambiente `m` (azione "azzera-e-crea"):
  * si tolgono i dati Stripe dell'altro ambiente, non la prova. La fine della prova resta; lo spostamento degli strumenti
  * di prova resta solo con le chiavi di prova, così un'azienda passata alle chiavi vere non lo porta con sé.

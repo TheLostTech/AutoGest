@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ABBONAMENTO_NUOVO, type Abbonamento } from "../abbonamento.ts";
-import { abbonamentoAzzerato, azioneCliente, aziendaDaEvento, chiaveCheckout, daSincronizzare, eventoDiUnAltroAmbiente, origineRitorno, pagamentoInCorso, sessioniDaScadere, type SessioneCheckout, ESPANSIONI, espansioneValida, etichettaStripe, modalitaDaChiave, sincronizzazioneLimitata, stessoAmbiente } from "./chiavi.ts";
+import { abbonamentoAzzerato, azioneCliente, aziendaDaEvento, chiaveCheckout, daSincronizzare, eventoDiUnAltroAmbiente, origineRitorno, pagamentoInCorso, sessioniDaScadere, type SessioneCheckout, ESPANSIONI, espansioneValida, etichettaStripe, modalitaDaChiave, sincronizzazioneLimitata, stessoAmbiente, valeNellAmbiente } from "./chiavi.ts";
 
 test("modalitaDaChiave: senza chiave è spenta", () => {
   assert.equal(modalitaDaChiave(undefined, undefined), "spenta");
@@ -198,4 +198,21 @@ test("eventoDiUnAltroAmbiente: livemode deve andare con la modalità (live ⇔ l
   // Spento: lo decide la route (503, Stripe ritenta quando la chiave c'è)
   assert.equal(eventoDiUnAltroAmbiente(true, "spenta"), false);
   assert.equal(eventoDiUnAltroAmbiente(false, "spenta"), false);
+});
+
+test("con le chiavi vere un abbonamento pagato con le carte di prova conta come scaduto", () => {
+  const pagatoDiProva: Abbonamento = { ...ABBONAMENTO_NUOVO(true, 0), stato: "attivo", moduli: ["magazzino"], pagatoAlmenoUnaVolta: true, spostamentoProva: 5 };
+  for (const stato of ["attivo", "in-ritardo", "disdetto"] as const) {
+    const v = valeNellAmbiente({ ...pagatoDiProva, stato }, "live");
+    assert.equal(v.stato, "scaduto");
+    assert.equal(v.spostamentoProva, 0);
+  }
+  // In prova gratuita (nato senza chiavi o con quelle di prova): resta nuovo, lo spostamento non conta più
+  const nuovo: Abbonamento = { ...ABBONAMENTO_NUOVO(true, 0), fineProva: 100, spostamentoProva: 50 };
+  assert.deepEqual(valeNellAmbiente(nuovo, "live"), { ...nuovo, spostamentoProva: 0 });
+  // Pagato con le chiavi vere, o chiavi di prova, o Stripe spento: nulla cambia
+  const vero: Abbonamento = { ...ABBONAMENTO_NUOVO(false, 0), stato: "attivo" };
+  assert.equal(valeNellAmbiente(vero, "live"), vero);
+  assert.equal(valeNellAmbiente(pagatoDiProva, "prova"), pagatoDiProva);
+  assert.equal(valeNellAmbiente(pagatoDiProva, "spenta"), pagatoDiProva);
 });
