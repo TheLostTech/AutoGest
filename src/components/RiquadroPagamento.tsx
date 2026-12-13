@@ -5,6 +5,7 @@
 // registrazione-pagamento, sezione 3; prova-15-giorni, sezione 4: a fine prova partono spuntati i moduli usati davvero.
 // La scelta (SceltaModuli) serve anche alla pagina Abbonamento per pagare durante la prova.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Check } from "lucide-react";
 import type { Abbonamento } from "@/lib/abbonamento";
@@ -132,6 +133,12 @@ export function RiquadroPagamento({
         ) : (
           <p className="px-5 py-6 text-[17px] md:px-7">Chiedi al titolare di attivarlo.</p>
         )}
+        <p className="border-t border-hair-soft px-5 py-3 text-[14px] text-ink-3 md:px-7">
+          Non vuoi continuare?{" "}
+          <Link href="/account" className="font-semibold text-band underline">
+            Elimina account
+          </Link>
+        </p>
       </div>
     </div>
   );

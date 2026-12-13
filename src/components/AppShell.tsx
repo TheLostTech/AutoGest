@@ -231,7 +231,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (attesaPagamento) void ricaricaAbbonamento(true);
   }, [attesaPagamento, ricaricaAbbonamento]);
+  // «Il mio account» resta aperta anche ad abbonamento bloccato: eliminare l'account si deve poter sempre (App Store 5.1.1(v))
   const pagamento =
+    path !== "/account" &&
     !!accesso?.azienda.registrata && !!abbonamento?.registrata && ((!!abbonamento.abbonamento && bloccato(abbonamento.abbonamento, ora)) || attesaPagamento);
   const registrata = !!accesso?.azienda.registrata;
   const titolare = !!accesso && (accesso.ruoli.includes("responsabile") || !!accesso.assistenza);

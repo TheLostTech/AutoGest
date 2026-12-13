@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useAppNativa } from "@/lib/use-app-nativa";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { authClient } from "@/lib/auth/client";
 import type { NomiDispositivo } from "@/lib/auth/pin-dispositivo-client";
@@ -54,10 +55,12 @@ export function AccessoView({ da }: { da: string }) {
   return <AccessoEmail da={da} onNomi={dispositivo ? () => setConEmail(false) : undefined} />;
 }
 
+const nienteDaAscoltare = () => () => {};
+
 function AccessoEmail({ da, onNomi }: { da: string; onNomi?: () => void }) {
   // Dopo «Elimina account» (pagina Il mio account) si arriva qui con ?eliminato=1
-  const [eliminato, setEliminato] = useState(false);
-  useEffect(() => setEliminato(new URLSearchParams(window.location.search).get("eliminato") === "1"), []);
+  const eliminato = useSyncExternalStore(nienteDaAscoltare, () => new URLSearchParams(window.location.search).get("eliminato") === "1", () => false);
+  const app = useAppNativa();
   const [passo, setPasso] = useState<Passo>("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -192,11 +195,14 @@ function AccessoEmail({ da, onNomi }: { da: string; onNomi?: () => void }) {
             {attesa ? "Controllo…" : passo === "password" ? "Entra" : "Conferma"}
           </Button>
         </form>
-        <div className="mt-4 text-center">
-          <Link href="/registrati" className="inline-flex min-h-11 items-center px-2 text-[14px] font-semibold text-band underline">
-            Non hai un account? Registrati gratis
-          </Link>
-        </div>
+        {/* Nelle app di App Store e Google Play solo l'accesso: ci si registra dal sito (lib/app-nativa.ts) */}
+        {!app && (
+          <div className="mt-4 text-center">
+            <Link href="/registrati" className="inline-flex min-h-11 items-center px-2 text-[14px] font-semibold text-band underline">
+              Non hai un account? Registrati gratis
+            </Link>
+          </div>
+        )}
         <p className="flex justify-center gap-4 text-[13px] text-ink-3">
           <Link href="/privacy" target="_blank" className="inline-flex min-h-11 items-center underline">
             Privacy
