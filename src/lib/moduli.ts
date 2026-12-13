@@ -24,27 +24,27 @@ export function moduliIniziali(registrata: boolean): StatoModulo[] {
 export const MODULI: Record<Modulo, { nome: string; frase: string; punti: string[] }> = {
   magazzino: {
     nome: "Magazzino",
-    frase: "Dal veicolo al ricambio venduto online: smontaggio, catalogo, scaffali e pubblicazione.",
+    frase: "Dal veicolo al ricambio venduto: smontaggio, etichette, scaffali e negozio online.",
     punti: [
-      "Scheda veicolo con lettura della targa e conferma del telaio",
+      "Scheda veicolo con targa, telaio e foto, senza doppioni",
       "Smontaggio dal telefono, etichette, ubicazioni e inventario",
-      "Pubblicazione su eBay e negozio online con un tocco",
-      "Ordini online con scontrino, fattura e resi",
+      "Annunci completi per il tuo negozio online",
+      "Ordini online, con il pezzo riservato su tutti i canali",
     ],
   },
   accettazione: {
     nome: "Accettazione",
-    frase: "La pratica di demolizione dall'ingresso alla radiazione dal PRA, con i collegamenti ufficiali.",
+    frase: "La pratica di demolizione dall'ingresso alla radiazione, con fascicolo e scadenze.",
     punti: [
       "Chi consegna e documenti ritirati",
-      "Visura PRA e controllo del fermo amministrativo",
-      "Presa in carico nel RVFU e certificato di rottamazione",
-      "Radiazione e fascicolo del veicolo",
+      "L'elenco dei documenti giusto per ogni caso",
+      "Certificato di rottamazione e conteggio dei 30 giorni",
+      "Radiazione cumulativa e fascicolo del veicolo",
     ],
   },
   ambiente: {
     nome: "Ambiente",
-    frase: "Il registro rifiuti si scrive da solo dalla bonifica e dalle uscite, e si trasmette al RENTRI.",
+    frase: "Il registro rifiuti si scrive da solo dalla bonifica e dalle uscite, pronto per il RENTRI.",
     punti: [
       "Bonifica con materiali tolti e pesi",
       "Registro di carico e scarico e periodo RENTRI",
@@ -54,9 +54,9 @@ export const MODULI: Record<Modulo, { nome: string; frase: string; punti: string
   },
   vendite: {
     nome: "Vendite",
-    frase: "Il banco in sede: vendita, preventivi, documenti fiscali e listini per tipo di cliente.",
+    frase: "Il banco in sede: vendita, preventivi, documenti e listini per tipo di cliente.",
     punti: [
-      "Vendita al banco con scontrino o fattura",
+      "Vendita al banco con il documento per il cliente",
       "Preventivi da richiamare e convertire",
       "Resi e note di credito",
       "Listini e clienti, con l'elenco completo dei documenti",

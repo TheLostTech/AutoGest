@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/.well-known/assetlinks.json", headers: [{ key: "Content-Type", value: "application/json" }] }];
   },
+  // La presentazione si è spostata su un indirizzo con la frase chiave: il vecchio resta valido per sempre
+  async redirects() {
+    return [{ source: "/scopri", destination: "/gestionale-autodemolizioni", permanent: true }];
+  },
   // Certificato di Supabase letto a runtime con fs (db/pool.ts): non è un import, quindi va incluso a mano
   // nei file di ogni funzione (su Vercel). '/*' con contains: tutte le route.
   // L'app Android la consegna /app/scarica, solo alle aziende registrate: il file va portato nella funzione

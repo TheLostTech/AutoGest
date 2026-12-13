@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ARTICOLI, articolo, dataLunga } from "@/lib/news";
-import { BRAND, PRODUTTORE } from "@/lib/config";
-import { Piede, REGISTRAZIONE, SITO, Testata } from "@/components/sito/Sito";
-import "../../scopri/scopri.css";
+import { BRAND } from "@/lib/config";
+import { DatiStrutturati, HOME, Piede, ROBOTS_PUBBLICO, SITO, Testata, grafo } from "@/components/sito/Sito";
+import { COPERTINA } from "@/lib/copertina";
+import "../../gestionale-autodemolizioni/scopri.css";
 
 // Gli articoli sono tutti prerenderizzati (generateStaticParams): il parametro serve solo a scegliere quale.
 export const instant = false;
@@ -23,6 +25,8 @@ export async function generateMetadata({ params }: PageProps<"/news/[slug]">): P
     description: a.descrizione,
     keywords: a.parole,
     alternates: { canonical: url },
+    robots: ROBOTS_PUBBLICO,
+    twitter: { card: "summary_large_image" },
     openGraph: {
       type: "article",
       locale: "it_IT",
@@ -33,6 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/news/[slug]">): P
       publishedTime: a.data,
       modifiedTime: a.aggiornato ?? a.data,
       tags: a.parole,
+      images: [{ url: `${url}/copertina.png`, ...COPERTINA, alt: a.titolo }],
     },
   };
 }
@@ -41,64 +46,75 @@ export default async function ArticoloPage({ params }: PageProps<"/news/[slug]">
   const a = articolo((await params).slug);
   if (!a) notFound();
   const altri = ARTICOLI.filter((x) => x.slug !== a.slug).slice(0, 3);
-  const ld = [
+  const url = `${SITO}/news/${a.slug}`;
+  const ld = grafo(
     {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      headline: a.titolo,
-      description: a.descrizione,
-      keywords: a.parole.join(", "),
-      datePublished: a.data,
-      dateModified: a.aggiornato ?? a.data,
-      inLanguage: "it-IT",
-      mainEntityOfPage: `${SITO}/news/${a.slug}`,
-      author: { "@type": "Organization", name: PRODUTTORE.nome, url: PRODUTTORE.sito },
-      publisher: { "@type": "Organization", name: PRODUTTORE.nome, url: PRODUTTORE.sito },
-      ...(a.inBreve ? { abstract: a.inBreve } : {}),
-      isAccessibleForFree: true,
-      citation: a.fonti.map((f) => ({ "@type": "CreativeWork", name: f.nome, url: f.url })),
-      about: [a.norma, ...a.riferimenti].map((r) => ({ "@type": "Legislation", name: r, legislationJurisdiction: "IT" })),
-      // Le parti da leggere ad alta voce o citare: la risposta diretta e le domande
-      speakable: { "@type": "SpeakableSpecification", cssSelector: ["#in-breve", "#domande"] },
-    },
-    ...(a.domande?.length
-      ? [
-          {
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: a.domande.map((q) => ({ "@type": "Question", name: q.d, acceptedAnswer: { "@type": "Answer", text: q.r } })),
-          },
-        ]
-      : []),
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: BRAND.azienda, item: `${SITO}/scopri` },
-        { "@type": "ListItem", position: 2, name: "Normative", item: `${SITO}/news` },
-        { "@type": "ListItem", position: 3, name: a.titolo, item: `${SITO}/news/${a.slug}` },
+      url: `/news/${a.slug}`,
+      nome: a.titoloSeo ?? a.titolo,
+      descrizione: a.descrizione,
+      percorso: [
+        { nome: BRAND.azienda, url: HOME },
+        { nome: "News e normative", url: "/news" },
+        { nome: a.titolo, url: `/news/${a.slug}` },
       ],
     },
-  ];
-
+    [
+      {
+        "@type": "Article",
+        "@id": `${url}#articolo`,
+        headline: a.titolo,
+        description: a.descrizione,
+        image: `${url}/copertina.png`,
+        keywords: [a.chiave, ...a.parole].join(", "),
+        datePublished: a.data,
+        dateModified: a.aggiornato ?? a.data,
+        inLanguage: "it-IT",
+        mainEntityOfPage: { "@id": url },
+        author: { "@id": `${SITO}/#organizzazione` },
+        publisher: { "@id": `${SITO}/#organizzazione` },
+        ...(a.inBreve ? { abstract: a.inBreve } : {}),
+        isAccessibleForFree: true,
+        citation: a.fonti.map((f) => ({ "@type": "CreativeWork", name: f.nome, url: f.url })),
+        about: [a.norma, ...a.riferimenti].map((r) => ({ "@type": "Legislation", name: r, legislationJurisdiction: "IT" })),
+        // Le parti da leggere ad alta voce (assistenti vocali) o da citare: la risposta diretta e le domande
+        speakable: { "@type": "SpeakableSpecification", cssSelector: ["#in-breve", "#domande"] },
+      },
+      ...(a.domande?.length
+        ? [
+            {
+              "@type": "FAQPage",
+              "@id": `${url}#faq`,
+              mainEntity: a.domande.map((q) => ({ "@type": "Question", name: q.d, acceptedAnswer: { "@type": "Answer", text: q.r } })),
+            },
+          ]
+        : []),
+    ],
+  );
   return (
     <div className="min-h-dvh bg-ground text-ink">
       <Testata attiva="news" />
       <main id="contenuto">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
+        <DatiStrutturati dati={ld} />
         <article>
           <header className="border-b border-hair">
             <div className="mx-auto max-w-[1240px] px-4 pb-12 pt-10 md:px-8 md:pb-16 md:pt-14">
               <nav aria-label="Percorso" className="text-[15px] text-ink-3">
                 <Link href="/news" className="font-semibold text-band hover:underline">
-                  Normative
+                  News e normative
                 </Link>
                 <span aria-hidden> / </span>
                 <span className="code text-[16px]">{a.norma}</span>
               </nav>
               <h1 className="mt-6 max-w-[22ch] text-balance text-[clamp(36px,5vw,64px)] font-bold leading-[1.03] tracking-[-0.03em]">{a.titolo}</h1>
               <p className="mt-6 max-w-[62ch] text-[19px] leading-[1.55] text-ink-2 md:text-[21px]">{a.descrizione}</p>
-              <p className="mt-6 text-[15px] text-ink-3">
+              <p className="mt-6 max-w-[62ch] text-[16px] leading-[1.55] text-ink-2">
+                Una scheda di {BRAND.azienda}, il{" "}
+                <Link href={HOME} className="font-semibold text-band underline decoration-band/40 underline-offset-4 hover:decoration-band">
+                  gestionale per autodemolizioni
+                </Link>{" "}
+                che trasforma le norme in scadenze e promemoria.
+              </p>
+              <p className="mt-3 text-[15px] text-ink-3">
                 Pubblicato il <time dateTime={a.data}>{dataLunga(a.data)}</time>
                 {a.aggiornato && a.aggiornato !== a.data && (
                   <>
@@ -111,6 +127,15 @@ export default async function ArticoloPage({ params }: PageProps<"/news/[slug]">
 
           <div className="mx-auto grid max-w-[1240px] gap-12 px-4 py-12 md:px-8 md:py-16 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-16">
             <div className="min-w-0 max-w-[68ch]">
+              <Image
+                src={`/news/${a.slug}/copertina.png`}
+                alt={a.titolo.toLowerCase().includes(a.chiave.toLowerCase()) ? a.titolo : `${a.titolo} (${a.chiave})`}
+                width={COPERTINA.width}
+                height={COPERTINA.height}
+                className="mb-10 h-auto w-full rounded-md border border-hair"
+                unoptimized
+                priority
+              />
               {a.inBreve && (
                 <section id="in-breve" aria-labelledby="in-breve-titolo" className="label-sheet mb-12 border-l-4 border-l-band p-6">
                   <h2 id="in-breve-titolo" className="text-[15px] font-semibold uppercase tracking-wide text-band">
@@ -120,7 +145,7 @@ export default async function ArticoloPage({ params }: PageProps<"/news/[slug]">
                 </section>
               )}
 
-              <h2 className="text-[26px] font-bold tracking-[-0.02em]">Cosa dice la norma</h2>
+              <h2 className="text-[26px] font-bold tracking-[-0.02em]">{a.titoli.norma}</h2>
               <ul className="mt-5 space-y-3">
                 {a.sintesi.map((s) => (
                   <li key={s} className="relative pl-6 text-[18px] leading-[1.6] text-ink-2">
@@ -163,7 +188,7 @@ export default async function ArticoloPage({ params }: PageProps<"/news/[slug]">
 
               {a.date.length > 0 && (
                 <>
-                  <h2 className="mt-12 text-[26px] font-bold tracking-[-0.02em]">Le date</h2>
+                  <h2 className="mt-12 text-[26px] font-bold tracking-[-0.02em]">{a.titoli.date}</h2>
                   <ol className="mt-5 border-l-4 border-hair-soft">
                     {a.date.map((d) => (
                       <li key={d.quando + d.cosa} className="relative py-2.5 pl-6">
@@ -178,7 +203,7 @@ export default async function ArticoloPage({ params }: PageProps<"/news/[slug]">
 
               <section className="mt-12 rounded-md bg-band p-6 text-white md:p-8" aria-labelledby="commento">
                 <h2 id="commento" className="text-[26px] font-bold tracking-[-0.02em]">
-                  Il nostro commento
+                  {a.titoli.commento}
                 </h2>
                 <div className="mt-4 space-y-4 text-[18px] leading-[1.65] text-white/90">
                   {a.commento.map((c) => (
@@ -189,18 +214,18 @@ export default async function ArticoloPage({ params }: PageProps<"/news/[slug]">
 
               {a.nelGestionale && (
                 <>
-                  <h2 className="mt-12 text-[26px] font-bold tracking-[-0.02em]">Nel gestionale</h2>
+                  <h2 className="mt-12 text-[26px] font-bold tracking-[-0.02em]">{a.titoli.gestionale}</h2>
                   <p className="mt-4 text-[18px] leading-[1.65] text-ink-2">{a.nelGestionale}</p>
-                  <a href={REGISTRAZIONE} className="mt-6 inline-flex h-12 items-center rounded-md bg-band px-5 text-[16px] font-semibold text-white hover:bg-band-deep">
-                    Registrati gratis
-                  </a>
+                  <Link href={HOME} className="mt-6 inline-flex h-12 items-center rounded-md bg-band px-5 text-[16px] font-semibold text-white hover:bg-band-deep">
+                    Scopri il gestionale per autodemolizioni
+                  </Link>
                 </>
               )}
 
               {a.domande && a.domande.length > 0 && (
                 <section id="domande" aria-labelledby="domande-titolo" className="mt-12">
                   <h2 id="domande-titolo" className="text-[26px] font-bold tracking-[-0.02em]">
-                    Domande frequenti
+                    {a.titoli.domande}
                   </h2>
                   <dl className="mt-5 divide-y divide-hair-soft rounded-md border border-hair bg-label">
                     {a.domande.map((q) => (
@@ -259,7 +284,7 @@ export default async function ArticoloPage({ params }: PageProps<"/news/[slug]">
         {altri.length > 0 && (
           <section className="border-t border-hair bg-carton">
             <div className="mx-auto max-w-[1240px] px-4 py-12 md:px-8 md:py-16">
-              <h2 className="text-[26px] font-bold tracking-[-0.02em]">Altre norme</h2>
+              <h2 className="text-[26px] font-bold tracking-[-0.02em]">Altre news e normative</h2>
               <ul className="mt-6 grid gap-px overflow-hidden rounded-md border border-hair bg-hair md:grid-cols-3">
                 {altri.map((x) => (
                   <li key={x.slug} className="bg-label">

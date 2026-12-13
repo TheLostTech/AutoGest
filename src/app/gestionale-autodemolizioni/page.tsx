@@ -7,17 +7,38 @@ import { BRAND, PRODUTTORE } from "@/lib/config";
 import { GIORNI_PROVA } from "@/lib/abbonamento";
 import { ORDINE_MODULI } from "@/lib/moduli";
 import { LISTINO, euro } from "@/lib/listino";
-import { Download } from "lucide-react";
-import { APK, Piede, REGISTRAZIONE, SITO, Testata } from "@/components/sito/Sito";
+import { dataLunga } from "@/lib/news";
+import { ChevronDown, Download } from "lucide-react";
+import { AGGIORNATO, CONTATTI, DatiStrutturati, HOME, Piede, REGISTRAZIONE, ROBOTS_PUBBLICO, SITO, Testata, grafo } from "@/components/sito/Sito";
 import { modalitaStripe } from "@/lib/stripe/server";
 import { EtichettaStampata, EtichettaPiccola, Percorso } from "./parti";
+import { DOMANDE } from "./domande";
 import { Offerta } from "./offerta";
 import "./scopri.css";
 
+// Metodo Yoast: frase chiave «gestionale per autodemolizioni» (sinonimi «software per autodemolitori», «gestionale
+// autodemolizione»), pagina cornerstone. Sta nell'indirizzo, nel titolo, nella descrizione, nell'H1, nell'introduzione
+// e in un terzo dei sottotitoli. Regola dei testi: si scrive solo quello che il gestionale fa davvero oggi.
+const TITOLO = "Gestionale per autodemolizioni e ricambi usati";
+const DESCRIZIONE = `Gestionale per autodemolizioni: registro rifiuti, pratiche di radiazione, magazzino ricambi usati e vendita al banco e online. Da ${euro(LISTINO.magazzino.mese)} al mese.`;
+
 export const metadata: Metadata = {
-  title: `${BRAND.azienda} · Il gestionale per autodemolizioni`,
-  description:
-    `Il gestionale per autodemolizioni che ti tiene a norma mentre lavori: bonifica entro i termini, registro rifiuti e RENTRI, formulari digitali, pratica RVFU e radiazione. Poi smontaggio, etichette, magazzino e vendita al banco e online. A moduli, da ${euro(LISTINO.magazzino.mese)} al mese.`,
+  metadataBase: new URL(SITO),
+  title: `${TITOLO} · ${BRAND.azienda}`,
+  description: DESCRIZIONE,
+  keywords: ["gestionale per autodemolizioni", "software per autodemolitori", "gestionale autodemolizione", "magazzino ricambi usati", "registro rifiuti RENTRI"],
+  alternates: { canonical: HOME },
+  robots: ROBOTS_PUBBLICO,
+  openGraph: {
+    type: "website",
+    locale: "it_IT",
+    title: `${TITOLO} · ${BRAND.azienda}`,
+    description: DESCRIZIONE,
+    url: HOME,
+    siteName: BRAND.azienda,
+    images: [{ url: "/renders/scatola-wide.png", width: 1600, height: 900, alt: `${BRAND.azienda}, gestionale per autodemolizioni` }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 // Solo con le chiavi di prova di Stripe. Si legge alla richiesta (connection): il resto della pagina resta preparato.
@@ -30,44 +51,44 @@ async function AvvisoProva() {
 const FERMATE = [
   {
     nome: "Accettazione",
-    titolo: "Fotografi la targa. Al resto pensa il gestionale.",
+    titolo: "Registri il veicolo una volta sola.",
     testo:
-      "Dalla foto il gestionale legge la targa e recupera marca, modello e telaio. Se un carattere non è sicuro lo evidenzia, così lo controlli prima di salvare. Se il veicolo è già entrato una volta, te lo dice. Il numero della pratica di demolizione resta separato dal numero interno del veicolo: non si confondono mai.",
+      "All'ingresso inserisci targa e telaio e scatti le foto del veicolo. Da quel momento ogni dato passa da solo alla pratica, alla bonifica e ai ricambi. Se poi la stessa targa è già entrata, il gestionale ti ferma. Inoltre il numero della pratica di demolizione resta separato dal numero interno del veicolo, così non si confondono mai.",
     oggetto: "targa",
   },
   {
     nome: "Cosa smontare",
-    titolo: "Smonti quello che ti manca in magazzino, il sistema te lo dice.",
+    titolo: "Smonti quello che ti manca in magazzino.",
     testo:
-      "Prima di toccare la macchina il gestionale confronta i pezzi recuperabili con lo scaffale e con le soglie che hai deciso tu. Chi smonta vede la lista sul telefono, in ordine di utilità.",
+      "Prima di toccare la macchina, il gestionale confronta i pezzi recuperabili con lo scaffale e con le scorte minime che hai deciso tu. Quindi chi smonta vede la lista sul telefono, in ordine di utilità.",
     oggetto: "recupero",
   },
   {
     nome: "Etichetta",
-    titolo: "Foto, salva, l'etichetta è già in stampa.",
+    titolo: "Foto, salva, e l'etichetta è già in stampa.",
     testo:
-      "Il pezzo eredita marca, modello, targa e pratica dal veicolo: nessuno li riscrive. L'etichetta 100×50 porta un codice solo, con QR e codice a barre. La ristampa tiene lo stesso codice e resta nel registro.",
+      "Il pezzo eredita marca, modello, targa e pratica dal veicolo, perciò nessuno li riscrive. Inoltre l'etichetta 100×50 porta un codice solo, con QR e codice a barre. Anche la ristampa tiene lo stesso codice e resta nel registro.",
     oggetto: "etichetta",
   },
   {
     nome: "Scaffale",
     titolo: "Scansioni il pezzo, poi il ripiano. Finito.",
     testo:
-      "Magazzino, corsia, scaffale, ripiano, contenitore. Con la fotocamera del telefono o con la pistola laser. Il gestionale ti dice anche il primo posto libero per quel tipo di pezzo.",
+      "Magazzino, corsia, scaffale, ripiano e contenitore: ogni posto ha il suo codice. Quindi basta la fotocamera del telefono oppure la pistola laser, e il ricambio è registrato dove l'hai appoggiato.",
     oggetto: "scaffale",
   },
   {
     nome: "Online",
     titolo: "Va online solo quando è completo.",
     testo:
-      "Prezzo, foto e provenienza verificata, se no non si pubblica. Il testo dell'annuncio si scrive da solo, i pezzi uguali finiscono nello stesso annuncio. Esce su eBay e sul tuo negozio online.",
+      "Prezzo, foto e provenienza verificata: se manca qualcosa, infatti, non si pubblica. Il testo dell'annuncio si compone dai dati del pezzo e i pezzi uguali finiscono nello stesso annuncio. Poi esce sul tuo negozio online.",
     oggetto: "annuncio",
   },
   {
     nome: "Venduto",
     titolo: "Lo stesso pezzo non si vende due volte.",
     testo:
-      "Al banco, sul negozio o su eBay: quando qualcuno lo prende, il pezzo è riservato ovunque nello stesso istante. Scontrino o fattura, reso con nota di credito, e la storia del pezzo resta tutta lì.",
+      "Al banco o sul negozio online, quando qualcuno lo prende il pezzo è riservato ovunque nello stesso istante. Così la storia del ricambio resta tutta lì, dal veicolo di provenienza alla vendita.",
     oggetto: "scontrino",
   },
 ] as const;
@@ -79,8 +100,8 @@ const OBBLIGHI = [
     unita: "giorni lavorativi",
     obbligo: "Messa in sicurezza del veicolo dall'ingresso",
     norma: "D.Lgs. 209/2003, art. 6",
-    tu: "Fotografi la targa quando il veicolo entra.",
-    lui: "Conta i giorni da subito e porta il veicolo in cima alla lista della bonifica prima che scada il termine.",
+    tu: "Registri il veicolo quando entra.",
+    lui: "Conta i giorni da subito e, prima che scada il termine, porta il veicolo in cima alla lista della bonifica.",
     modulo: "Magazzino",
   },
   {
@@ -88,8 +109,8 @@ const OBBLIGHI = [
     unita: "giorni lavorativi",
     obbligo: "Annotazione nel registro di carico e scarico",
     norma: "D.Lgs. 152/2006, art. 190",
-    tu: "Segni la bonifica dal telefono. Le quantità tipiche del modello sono già scritte.",
-    lui: "Scrive il carico numerato, con il codice EER e il peso. Le righe ancora da completare te le ricorda.",
+    tu: "Segni la bonifica dal telefono. Inoltre le quantità tipiche del modello sono già scritte.",
+    lui: "Scrive il carico numerato, con il codice EER e il peso. Poi ti ricorda le righe ancora da completare.",
     modulo: "Ambiente",
   },
   {
@@ -97,8 +118,8 @@ const OBBLIGHI = [
     unita: "entro la fine del mese dopo",
     obbligo: "Trasmissione del registro al RENTRI",
     norma: "DM 59/2023, art. 15",
-    tu: "Controlli il mese e confermi.",
-    lui: "Chiude il periodo, controlla che non manchi niente e prepara l'invio.",
+    tu: "Controlli il mese e lo trasmetti con le tue credenziali.",
+    lui: "Chiude il periodo, controlla che non manchi niente e ti dà il riepilogo da trasmettere.",
     modulo: "Ambiente",
   },
   {
@@ -106,8 +127,8 @@ const OBBLIGHI = [
     unita: "solo digitale dal 16/09/2026",
     obbligo: "Formulario di identificazione dei rifiuti",
     norma: "DM 59/2023, art. 7",
-    tu: "Firmi il formulario quando passa il trasportatore.",
-    lui: "Compila trasportatore e destinatario già salvati, scarica il registro e abbassa la giacenza.",
+    tu: "Prepari il formulario quando passa il trasportatore.",
+    lui: "Propone trasportatore e destinatario già salvati, quindi scarica il registro e abbassa la giacenza.",
     modulo: "Ambiente",
   },
   {
@@ -116,7 +137,7 @@ const OBBLIGHI = [
     obbligo: "Quantità massime dell'autorizzazione",
     norma: "D.Lgs. 152/2006, art. 208",
     tu: "Niente.",
-    lui: "Mostra quanto manca a ogni limite e ti dice quando programmare il ritiro, prima di sforare.",
+    lui: "Mostra quanto manca a ogni limite e così ti dice quando programmare il ritiro, prima di sforare.",
     modulo: "Ambiente",
   },
   {
@@ -124,26 +145,37 @@ const OBBLIGHI = [
     unita: "giorni dalla consegna",
     obbligo: "Certificato di rottamazione e radiazione dal PRA",
     norma: "RVFU, D.P.R. 177/2022",
-    tu: "Fotografi i documenti di chi consegna.",
-    lui: "Ti dà l'elenco dei documenti giusto per chi consegna, controlla il fermo amministrativo e conta i 30 giorni.",
+    tu: "Raccogli i documenti di chi consegna e presenti la pratica con il tuo accesso.",
+    lui: "Ti dà l'elenco dei documenti giusto per chi consegna, tiene il fascicolo e conta i 30 giorni.",
     modulo: "Pratiche",
   },
 ] as const;
 
-const ATTIVAZIONE = [
-  { titolo: "Ti registri", testo: "Crei l'account della tua azienda dal sito e confermi l'email." },
-  { titolo: `${GIORNI_PROVA} giorni con tutto`, testo: "Tutti i moduli sono accesi, senza carta, sul tuo piazzale." },
-  { titolo: "Scegli i moduli", testo: "Al mese o all'anno. Paghi con carta su Stripe e il gestionale resta aperto." },
+// Due gruppi di obblighi, ognuno con il suo sottotitolo
+const GRUPPI = [
+  { titolo: "Bonifica, registro e RENTRI con il gestionale per autodemolizioni", da: 0, a: 3 },
+  { titolo: "Formulari, limiti e radiazione: chi fa cosa", da: 3, a: 6 },
 ] as const;
 
-// Listino per i motori di ricerca: un'offerta mensile per modulo, IVA esclusa
-const OFFERTA_LD = {
-  "@context": "https://schema.org",
+const ATTIVAZIONE = [
+  { titolo: "Ti registri", testo: "Crei l'account della tua azienda dal sito e confermi l'email. Poi gli accessi dei dipendenti li crei tu, uno per ruolo." },
+  { titolo: `${GIORNI_PROVA} giorni con tutto`, testo: "Tutti i moduli sono accesi, senza carta. Intanto registri il primo veicolo e vedi come lavora il gestionale sul tuo piazzale." },
+  { titolo: "Scegli i moduli", testo: "Infine scegli i moduli che ti servono, al mese o all'anno, e paghi con carta. Così il gestionale resta aperto." },
+] as const;
+
+// Il prodotto per i motori di ricerca e gli assistenti AI: un'offerta mensile per modulo, IVA esclusa
+const PRODOTTO = {
   "@type": "SoftwareApplication",
+  "@id": `${SITO}${HOME}#software`,
   name: BRAND.azienda,
+  description: DESCRIZIONE,
   applicationCategory: "BusinessApplication",
-  operatingSystem: "Web",
-  url: `${SITO}/scopri`,
+  applicationSubCategory: "Gestionale per autodemolizioni",
+  operatingSystem: "Web, Android",
+  url: `${SITO}${HOME}`,
+  image: `${SITO}/renders/scatola-wide.png`,
+  inLanguage: "it-IT",
+  publisher: { "@id": `${SITO}/#organizzazione` },
   offers: ORDINE_MODULI.map((m) => ({
     "@type": "Offer",
     name: `${BRAND.azienda} ${LISTINO[m].nome}`,
@@ -153,35 +185,45 @@ const OFFERTA_LD = {
   })),
 };
 
+const DOMANDE_LD = {
+  "@type": "FAQPage",
+  "@id": `${SITO}${HOME}#faq`,
+  mainEntity: DOMANDE.map((q) => ({ "@type": "Question", name: q.d, acceptedAnswer: { "@type": "Answer", text: q.r } })),
+};
+
+const LD = grafo({ url: HOME, nome: `${TITOLO} · ${BRAND.azienda}`, descrizione: DESCRIZIONE }, [PRODOTTO, DOMANDE_LD]);
+
+const linkTesto = "font-semibold text-band underline decoration-band/40 underline-offset-4 hover:decoration-band";
+
 export default function ScopriPage() {
   return (
     <div className="scopri min-h-dvh bg-ground text-ink">
       <Testata />
 
       <main id="contenuto">
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(OFFERTA_LD).replace(/</g, "\\u003c") }} />
+        <DatiStrutturati dati={LD} />
         {/* Apertura */}
         <section className="relative overflow-hidden">
           <div className="mx-auto grid max-w-[1240px] gap-2 px-4 pb-20 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-12 md:px-8 md:pb-28">
             <div className="order-2 pt-2 md:order-1 md:pt-24">
-              <h1 className="scopri-titolo max-w-[13ch] text-balance">Lavori in piazzale. Le carte si fanno da sole.</h1>
+              <h1 className="scopri-titolo scopri-titolo-lungo max-w-[16ch]">Il gestionale per autodemolizioni che fa le carte da solo.</h1>
               <p className="mt-6 max-w-[54ch] text-[18px] leading-[1.55] text-ink-2 md:text-[20px]">
-                Il gestionale per autodemolizioni che ti tiene a norma con il lavoro di tutti i giorni. Fotografi la targa, segni la bonifica, firmi il formulario: pratica,
-                registro rifiuti e scadenze si compilano mentre lavori. Nessuna ora persa davanti a un vecchio gestionale a ricopiare dati.
+                {BRAND.azienda} è il gestionale per autodemolizioni che unisce accettazione dei veicoli, bonifica, registro rifiuti e RENTRI, pratiche di radiazione e magazzino
+                dei ricambi usati. Così tu lavori in piazzale e intanto registro e scadenze si compilano, senza ricopiare dati la sera.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
                 <a href={REGISTRAZIONE} className="inline-flex h-14 items-center rounded-md bg-band px-6 text-[17px] font-semibold text-white hover:bg-band-deep">
                   Registrati gratis
                 </a>
-                <a href={APK} className="inline-flex h-14 items-center gap-2.5 rounded-md border border-hair bg-label px-6 text-[17px] font-semibold text-ink hover:border-ink-3">
-                  <Download className="size-5" aria-hidden /> Scarica l&apos;app per Android
+                <a href="#percorso" className="inline-flex h-14 items-center rounded-md border border-hair bg-label px-6 text-[17px] font-semibold text-ink hover:border-ink-3">
+                  Guarda come funziona
                 </a>
               </div>
               <p className="mt-3 text-[15px] font-semibold text-ink-2">{GIORNI_PROVA} giorni con tutto incluso, senza carta</p>
               <p className="mt-6 max-w-[52ch] text-[15px] text-ink-3">
-                Gira nel browser: telefono in piazzale, computer al banco, pistola laser in magazzino. Sui telefoni Android c&apos;è anche l&apos;app:{" "}
+                Funziona nel browser: telefono in piazzale, computer al banco, pistola laser in magazzino. Inoltre sui telefoni Android c&apos;è{" "}
                 <Link href="/app" className="underline hover:text-ink">
-                  come si installa
+                  l&apos;app per autodemolizioni
                 </Link>
                 .
               </p>
@@ -204,26 +246,30 @@ export default function ScopriPage() {
           <div className="mx-auto max-w-[1240px] px-4 py-20 md:px-8 md:py-28">
             <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
               <div>
-                <h2 className="scopri-h2 max-w-[15ch]">A norma con il lavoro di tutti i giorni.</h2>
+                <h2 className="scopri-h2 max-w-[18ch]">Registro rifiuti, RENTRI e radiazioni: a norma lavorando.</h2>
                 <p className="mt-5 max-w-[52ch] text-[18px] leading-[1.6] text-ink-2">
-                  Ogni gesto in piazzale diventa la riga di registro, il passo della pratica o il promemoria che la legge ti chiede. Nessuno ricopia niente la sera in ufficio.
+                  Con il gestionale per autodemolizioni ogni gesto in piazzale diventa la riga di registro, il passo della pratica o il promemoria che la legge ti chiede.
+                  Perciò nessuno ricopia niente la sera in ufficio.
                 </p>
                 <p className="mt-4 max-w-[52ch] text-[18px] leading-[1.6] text-ink-2">
-                  Le scadenze le conta il gestionale e ti avvisa prima, non dopo. Tu lavori, e quando arriva un controllo è già tutto in ordine.
+                  Inoltre le scadenze le conta il gestionale e ti avvisa prima, non dopo. Così tu lavori e, quando arriva un controllo, è già tutto in ordine.
                 </p>
               </div>
               <Registro />
             </div>
 
-            <ul className="mt-16 border-b border-hair">
-              {OBBLIGHI.map((o) => (
+            {GRUPPI.map((g) => (
+              <div key={g.titolo} className="mt-16">
+                <h3 className="text-[24px] font-bold tracking-[-0.02em] md:text-[28px]">{g.titolo}</h3>
+                <ul className="mt-6 border-b border-hair">
+                  {OBBLIGHI.slice(g.da, g.a).map((o) => (
                 <li key={o.obbligo} className="grid gap-x-10 gap-y-4 border-t border-hair py-8 md:grid-cols-[150px_minmax(0,1fr)] lg:grid-cols-[170px_minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)]">
                   <div>
                     <div className="code text-[56px] font-bold leading-[0.9] text-band md:text-[64px]">{o.cifra}</div>
                     <div className="mt-1.5 text-[14px] font-semibold leading-snug text-ink-3">{o.unita}</div>
                   </div>
                   <div>
-                    <h3 className="text-[21px] font-bold leading-snug tracking-[-0.01em]">{o.obbligo}</h3>
+                    <p className="text-[21px] font-bold leading-snug tracking-[-0.01em]">{o.obbligo}</p>
                     <p className="mt-1.5 text-[15px] text-ink-3">{o.norma}</p>
                     <p className="mt-3 inline-flex h-7 items-center rounded-[4px] bg-band-tint px-2.5 text-[14px] font-semibold text-band">Modulo {o.modulo}</p>
                   </div>
@@ -237,14 +283,16 @@ export default function ScopriPage() {
                   </div>
                 </li>
               ))}
-            </ul>
+                </ul>
+              </div>
+            ))}
 
             <div className="mt-8 flex flex-wrap items-baseline justify-between gap-x-10 gap-y-4">
               <p className="max-w-[62ch] text-[16px] leading-[1.6] text-ink-2">
-                Firme e invii restano a nome tuo, con le tue credenziali RENTRI e RVFU: il gestionale prepara tutto, tu confermi.
+                Firme e invii, però, restano a nome tuo, con le tue credenziali RENTRI e RVFU: il gestionale prepara i dati, tu confermi e trasmetti.
               </p>
-              <Link href="/news" className="text-[16px] font-semibold text-band underline decoration-band/40 underline-offset-4 hover:decoration-band">
-                Le norme spiegate, con le fonti
+              <Link href="/news" className={`text-[16px] ${linkTesto}`}>
+                Le normative per autodemolizioni, con le fonti
               </Link>
             </div>
           </div>
@@ -253,9 +301,10 @@ export default function ScopriPage() {
         {/* Il percorso di un pezzo */}
         <section id="percorso" className="scroll-mt-4 border-t border-hair bg-carton">
           <div className="mx-auto max-w-[1240px] px-4 py-20 md:px-8 md:py-28">
-            <h2 className="scopri-h2 max-w-[18ch]">Un faro, dalla targa allo scontrino.</h2>
+            <h2 className="scopri-h2 max-w-[22ch]">Magazzino ricambi usati: un faro, dalla targa alla vendita.</h2>
             <p className="mt-5 max-w-[60ch] text-[18px] leading-[1.55] text-ink-2">
-              Ogni ricambio sa da che macchina viene. Segui il faro anteriore sinistro di una Grande Punto: sei fermate, un solo codice, nessun dato ricopiato a mano.
+              Nel gestionale per autodemolizioni ogni ricambio sa da che macchina viene. Segui, per esempio, il faro anteriore sinistro di una Grande Punto: sei fermate, un solo
+              codice e nessun dato ricopiato a mano.
             </p>
 
             <Percorso>
@@ -285,36 +334,80 @@ export default function ScopriPage() {
         {/* Quanto costa: la base, i moduli che si aggiungono e come si attivano */}
         <section id="costo" className="scroll-mt-4 border-t border-hair bg-carton">
           <div className="mx-auto max-w-[1240px] px-4 py-20 md:px-8 md:py-28">
-            <h2 className="scopri-h2 max-w-[17ch]">Paghi il magazzino. Il resto quando ti serve.</h2>
+            <h2 className="scopri-h2 max-w-[22ch]">Quanto costa il gestionale per autodemolizioni.</h2>
             <p className="mt-5 max-w-[62ch] text-[18px] leading-[1.6] text-ink-2">
-              Il Magazzino è la base e c&apos;è sempre: veicoli, smontaggio, etichette, scaffali e vendita online. Pratiche, Ambiente e Banco si aggiungono uno per uno, quando ti
-              servono. Quelli che non hai li vedi nel gestionale, bloccati, e li attivi da lì.
+              Il Magazzino è la base e c&apos;è sempre: veicoli, smontaggio, etichette, scaffali e negozio online. Invece Pratiche, Ambiente e Banco si aggiungono uno per uno,
+              quando ti servono. Inoltre quelli che non hai li vedi nel gestionale, bloccati, e li attivi da lì.
             </p>
             <Offerta />
 
             <div className="mt-20 grid gap-12 border-t border-hair pt-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
               <div>
-                <h3 className="text-[28px] font-bold tracking-[-0.02em]">Come si attiva</h3>
+                <h3 className="text-[28px] font-bold tracking-[-0.02em]">Come si attiva il gestionale per autodemolizioni</h3>
                 <ol className="mt-6 grid gap-6 md:grid-cols-3">
                   {ATTIVAZIONE.map((p, i) => (
                     <li key={p.titolo}>
                       <span className="code grid size-10 place-items-center rounded-full bg-band text-[20px] font-bold text-white" aria-hidden>
                         {i + 1}
                       </span>
-                      <h4 className="mt-3 text-[20px] font-bold leading-snug">{p.titolo}</h4>
+                      <p className="mt-3 text-[20px] font-bold leading-snug">{p.titolo}</p>
                       <p className="mt-1.5 text-[16px] leading-[1.55] text-ink-2">{p.testo}</p>
                     </li>
                   ))}
                 </ol>
               </div>
               <div>
-                <h3 className="text-[28px] font-bold tracking-[-0.02em]">E sui pezzi venduti</h3>
+                <h3 className="text-[28px] font-bold tracking-[-0.02em]">E sui pezzi venduti online</h3>
                 <p className="mt-4 text-[17px] leading-[1.6] text-ink-2">
-                  Il prezzo del pezzo lo decidi tu. Quando esce online, su eBay o sul tuo negozio, il gestionale ci aggiunge l&apos;8%: lo fatturiamo solo sui pezzi venduti, e se
-                  il pezzo torna indietro si storna. Su un faro da 120,00 € il prezzo online è 129,60 €.
+                  Il prezzo del pezzo lo decidi tu. Quando però esce sul tuo negozio online, il gestionale ci aggiunge l&apos;8%: lo fatturiamo solo sui pezzi venduti e, se il
+                  pezzo torna indietro, si storna. Per esempio, su un faro da 120,00 € il prezzo online è 129,60 €.
                 </p>
-                <p className="mt-3 text-[17px] leading-[1.6] text-ink-2">Al banco non aggiungiamo niente.</p>
+                <p className="mt-3 text-[17px] leading-[1.6] text-ink-2">Al banco, invece, non aggiungiamo niente.</p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Domande frequenti: aperte con details, così il testo è nella pagina anche senza JavaScript */}
+        <section id="domande" aria-labelledby="domande-titolo" className="scroll-mt-4 border-t border-hair">
+          <div className="mx-auto grid max-w-[1240px] gap-10 px-4 py-20 md:px-8 md:py-28 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-16">
+            <div className="lg:sticky lg:top-8 lg:self-start">
+              <h2 id="domande-titolo" className="scopri-h2 max-w-[14ch]">
+                Domande frequenti sul gestionale per autodemolizioni
+              </h2>
+              <p className="mt-5 max-w-[40ch] text-[18px] leading-[1.6] text-ink-2">
+                Quello che ci chiede chi ha un&apos;autodemolizione. Per le norme, invece, ci sono le{" "}
+                <Link href="/news" className={linkTesto}>
+                  schede con le fonti
+                </Link>
+                .
+              </p>
+              <p className="mt-4 text-[15px] text-ink-3">
+                Pagina aggiornata il <time dateTime={AGGIORNATO}>{dataLunga(AGGIORNATO)}</time>
+              </p>
+            </div>
+            <div className="border-b border-hair">
+              {DOMANDE.map((q, i) => (
+                <details key={q.d} open={i === 0} className="group border-t border-hair">
+                  <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-6 py-5 text-ink hover:text-band [&::-webkit-details-marker]:hidden">
+                    <h3 className="text-[20px] font-bold leading-snug tracking-[-0.01em] md:text-[22px]">{q.d}</h3>
+                    <ChevronDown className="size-6 shrink-0 text-band transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+                  </summary>
+                  <div className="max-w-[62ch] pb-7 text-[17px] leading-[1.6] text-ink-2">
+                    <p>{q.r}</p>
+                    {q.link &&
+                      (q.link.href.startsWith("http") ? (
+                        <a href={q.link.href} target="_blank" rel="noopener" className={`mt-2 inline-block ${linkTesto}`}>
+                          {q.link.testo}
+                        </a>
+                      ) : (
+                        <Link href={q.link.href} className={`mt-2 inline-block ${linkTesto}`}>
+                          {q.link.testo}
+                        </Link>
+                      ))}
+                  </div>
+                </details>
+              ))}
             </div>
           </div>
         </section>
@@ -323,34 +416,35 @@ export default function ScopriPage() {
         <section className="relative overflow-hidden bg-band text-white">
           <div className="mx-auto grid max-w-[1240px] items-center gap-6 px-4 pt-20 md:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:py-24">
             <div className="relative z-10">
-              <h2 className="scopri-h2 max-w-[15ch] text-white">Vieni a vederlo su una macchina vera.</h2>
+              <h2 className="scopri-h2 max-w-[17ch] text-white">Guarda il software per autodemolitori su una macchina vera.</h2>
               <p className="mt-5 max-w-[50ch] text-[18px] leading-[1.6] text-white/85">
-                Portiamo il gestionale nel tuo piazzale: un veicolo in accettazione, i pezzi etichettati e messi a scaffale, uno venduto. Poi decidi.
+                Portiamo il gestionale per autodemolizioni nel tuo piazzale: prima un veicolo in accettazione, poi i pezzi etichettati e messi a scaffale, infine uno venduto. Dopo
+                decidi tu.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
                 <a href={REGISTRAZIONE} className="inline-flex h-14 items-center rounded-md bg-label px-6 text-[17px] font-semibold text-band hover:bg-band-tint">
                   Registrati gratis
                 </a>
                 <a
-                  href={APK}
-                  className="inline-flex h-14 items-center gap-2.5 rounded-md border border-white/40 px-6 text-[17px] font-semibold text-white hover:bg-white/10"
-                >
-                  <Download className="size-5" aria-hidden /> Scarica l&apos;app per Android
-                </a>
-                <a
-                  href={PRODUTTORE.sito}
+                  href={CONTATTI}
                   target="_blank"
                   rel="noopener"
                   className="inline-flex h-14 items-center rounded-md border border-white/40 px-6 text-[17px] font-semibold text-white hover:bg-white/10"
                 >
                   Contatta {PRODUTTORE.nome}
                 </a>
+                <Link
+                  href="/app"
+                  className="inline-flex h-14 items-center gap-2.5 rounded-md border border-white/40 px-6 text-[17px] font-semibold text-white hover:bg-white/10"
+                >
+                  <Download className="size-5" aria-hidden /> L&apos;app per Android
+                </Link>
               </div>
             </div>
             <div className="relative -mx-4 md:mx-0">
               <Image
                 src="/renders/scatola-wide.png"
-                alt="Scatola ricambio bianca con la fascia blu e l'etichetta"
+                alt="Scatola di un ricambio usato con l'etichetta del gestionale per autodemolizioni Piazzale"
                 width={1600}
                 height={900}
                 className="w-full max-w-none translate-x-[6%] lg:w-[125%] lg:translate-x-[4%]"
@@ -394,7 +488,7 @@ function Targa() {
             I
           </span>
           <span className="code px-4 text-[44px] font-bold leading-none tracking-[0.04em] md:text-[52px]">
-            GH 482 K<span className="scopri-incerto">L</span>
+            GH 482 KL
           </span>
           <span className="scopri-targa-lato" aria-hidden />
         </div>
@@ -406,10 +500,8 @@ function Targa() {
       <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 border-t border-hair-soft pt-4 text-[15px]">
         <dt className="font-semibold text-ink-3">Telaio</dt>
         <dd className="code text-[17px] font-semibold">ZFA19900001234567</dd>
-        <dt className="font-semibold text-ink-3">Da controllare</dt>
-        <dd className="text-ink-2">
-          Ultimo carattere: <b className="code text-[17px] text-warn">L</b> o <b className="code text-[17px] text-warn">I</b>?
-        </dd>
+        <dt className="font-semibold text-ink-3">Bonifica</dt>
+        <dd className="text-ink-2">Entro 10 giorni lavorativi dall&apos;ingresso</dd>
         <dt className="font-semibold text-ink-3">Già entrato</dt>
         <dd className="text-ink-2">No, targa e telaio nuovi</dd>
       </dl>
@@ -497,10 +589,6 @@ function Annuncio() {
         <div className="mt-auto flex flex-wrap gap-2 pt-4">
           <span className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-band-tint px-2.5 text-[14px] font-semibold text-band">
             <span className="size-2 rounded-full bg-band" aria-hidden />
-            eBay
-          </span>
-          <span className="inline-flex h-7 items-center gap-1.5 rounded-[4px] bg-band-tint px-2.5 text-[14px] font-semibold text-band">
-            <span className="size-2 rounded-full bg-band" aria-hidden />
             {BRAND.negozio}
           </span>
         </div>
@@ -519,11 +607,11 @@ function Venduto() {
         </div>
         <ol className="mt-4 space-y-2 text-[15px]">
           <li className="flex justify-between gap-3">
-            <span className="text-ink-2">Ordine eBay pagato</span>
+            <span className="text-ink-2">Ordine online pagato</span>
             <span className="code text-ink-3">10:42:07</span>
           </li>
           <li className="flex justify-between gap-3">
-            <span className="text-ink-2">Riservato su banco e negozio</span>
+            <span className="text-ink-2">Riservato anche al banco</span>
             <span className="code text-ink-3">10:42:07</span>
           </li>
           <li className="flex justify-between gap-3 text-danger">
@@ -550,7 +638,7 @@ function Registro() {
     <div className="label-sheet self-start overflow-hidden">
       <div className="flex items-baseline justify-between gap-3 border-b border-hair-soft px-5 py-3.5">
         <span className="text-[16px] font-bold">Giacenze rispetto all&apos;autorizzazione</span>
-        <span className="text-[13px] text-ink-3">Dati di esempio</span>
+        <span className="text-[13px] text-ink-3">Modulo Ambiente</span>
       </div>
       <ul>
         {righe.map((r) => {
