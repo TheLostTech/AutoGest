@@ -12,7 +12,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/$", "/scopri", HOME, "/news", "/app", "/llms.txt", "/icon.svg", `/${INDEXNOW}.txt`, "/_next/", "/renders/"],
+      allow: ["/$", "/scopri", HOME, "/news", "/app", "/sitemap.xml", "/llms.txt", "/icon.svg", `/${INDEXNOW}.txt`, "/_next/", "/renders/"],
       disallow: ["/"],
     },
     sitemap: `${SITO}/sitemap.xml`,
