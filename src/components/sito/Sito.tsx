@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BRAND, PRODUTTORE } from "@/lib/config";
 import { Logo } from "@/components/Logo";
 import { LostarCredit } from "@/components/Lostar";
+import { BarraScorrevole } from "./BarraScorrevole";
 
 // Testata, piede e dati comuni delle pagine pubbliche (presentazione, news, app): la fascia blu della scatola.
 
@@ -94,7 +95,7 @@ export function Testata({ attiva }: { attiva?: "news" | "app" }) {
       <a href="#contenuto" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-label focus:px-4 focus:py-3 focus:text-ink">
         Vai al contenuto
       </a>
-      <header className="relative z-20 bg-band text-white">
+      <BarraScorrevole className="sticky top-0 z-20 bg-band text-white">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-4 md:h-[72px] md:px-8">
           <Link href={HOME} aria-label={`${BRAND.azienda}, gestionale per autodemolizioni`}>
             <Logo className="text-[30px] md:text-[34px]" />
@@ -120,7 +121,7 @@ export function Testata({ attiva }: { attiva?: "news" | "app" }) {
             </a>
           </nav>
         </div>
-      </header>
+      </BarraScorrevole>
     </>
   );
 }
