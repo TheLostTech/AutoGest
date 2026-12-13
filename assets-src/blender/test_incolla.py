@@ -2,29 +2,37 @@
 import os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from incolla import avanzamento, mescola
+import math
+from incolla import sezione_rotolo, rotolo_piano
 
 
-class Avanzamento(unittest.TestCase):
-    def test_all_inizio_niente_e_incollato(self):
-        for u in (0, 0.5, 1):
-            self.assertEqual(avanzamento(u, 0), 0)
+class SezioneRotolo(unittest.TestCase):
+    """Sezione di un cilindro di raggio R: x verso la camera (angolo 0), y attorno. c = ascissa sull'etichetta."""
 
-    def test_alla_fine_tutto_e_incollato(self):
-        for u in (0, 0.5, 1):
-            self.assertEqual(avanzamento(u, 1), 1)
+    def test_parte_incollata_sta_sul_cilindro_senza_stirarsi(self):
+        x, y = sezione_rotolo(c=0.2, fronte=0.3, R=0.25, phi=0.5)
+        self.assertAlmostEqual(math.hypot(x, y), 0.25)
+        self.assertAlmostEqual(math.atan2(y, x), 0.2 / 0.25)
 
-    def test_non_si_stacca_mai_andando_avanti(self):
-        vals = [avanzamento(0.3, i / 10) for i in range(11)]
-        self.assertEqual(vals, sorted(vals))
+    def test_parte_staccata_resta_lunga_quanto_l_etichetta(self):
+        fx, fy = sezione_rotolo(c=0.3, fronte=0.3, R=0.25, phi=0.5)
+        x, y = sezione_rotolo(c=0.5, fronte=0.3, R=0.25, phi=0.5)
+        self.assertAlmostEqual(math.hypot(x - fx, y - fy), 0.2)
 
-    def test_si_incolla_da_un_bordo_all_altro(self):
-        self.assertGreater(avanzamento(0, 0.5), avanzamento(1, 0.5))
+    def test_parte_staccata_non_entra_nel_pezzo(self):
+        for c in (0.31, 0.4, 0.6):
+            x, y = sezione_rotolo(c=c, fronte=0.3, R=0.25, phi=0.0)
+            self.assertGreater(math.hypot(x, y), 0.25)
 
 
-class Mescola(unittest.TestCase):
-    def test_a_meta_strada(self):
-        self.assertEqual(mescola((0, 0, 0), (2, 4, 6), 0.5), (1, 2, 3))
+class RotoloPiano(unittest.TestCase):
+    def test_incollata_resta_sul_piano(self):
+        self.assertEqual(rotolo_piano(c=0.1, fronte=0.2, phi=0.5), (0.1, 0.0))
+
+    def test_staccata_si_alza_dal_fronte(self):
+        a, n = rotolo_piano(c=0.3, fronte=0.2, phi=math.pi / 2)
+        self.assertAlmostEqual(a, 0.2)
+        self.assertAlmostEqual(n, 0.1)
 
 
 if __name__ == "__main__":

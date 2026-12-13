@@ -1,20 +1,28 @@
 """Calcolo dell'incollaggio dell'etichetta, senza Blender (testato da test_incolla.py).
 
-u: posizione lungo l'etichetta, 0 = bordo che tocca per primo, 1 = bordo opposto.
-t: tempo della fase di incollaggio, 0..1.
+L'etichetta si stende come un nastro: fino al fronte è incollata e segue il pezzo senza stirarsi, oltre il fronte
+prosegue dritta, sollevata. Così non entra mai nel pezzo e, vista di fronte, si vede che si sta incollando.
 """
+import math
 
 
-def _smoothstep(x):
-    x = min(1.0, max(0.0, x))
-    return x * x * (3 - 2 * x)
+def sezione_rotolo(c, fronte, R, phi):
+    """Sezione del cilindro di raggio R (x verso la camera ad angolo 0, y attorno): dove sta il punto c
+    dell'etichetta quando è incollata fino a `fronte`. Fino al fronte segue il cilindro senza stirarsi; oltre,
+    prosegue dritta dal fronte come un nastro, sollevata di phi (radianti) dalla tangente."""
+    if c <= fronte:
+        a = c / R
+        return (R * math.cos(a), R * math.sin(a))
+    a = fronte / R
+    d = c - fronte
+    dx = -math.sin(a) * math.cos(phi) + math.cos(a) * math.sin(phi)
+    dy = math.cos(a) * math.cos(phi) + math.sin(a) * math.sin(phi)
+    return (R * math.cos(a) + dx * d, R * math.sin(a) + dy * d)
 
 
-def avanzamento(u, t, fronte=0.25):
-    """Quanto è incollato (0..1) il punto u al tempo t: un fronte morbido largo `fronte` che attraversa l'etichetta."""
-    return _smoothstep((t * (1 + fronte) - u) / fronte)
-
-
-def mescola(piatta, incollata, a):
-    """Punto 3D tra la posa piatta (a=0) e quella incollata (a=1)."""
-    return tuple(p + (q - p) * a for p, q in zip(piatta, incollata))
+def rotolo_piano(c, fronte, phi):
+    """Lo stesso su una superficie piana: (lungo il piano, altezza dal piano)."""
+    if c <= fronte:
+        return (c, 0.0)
+    d = c - fronte
+    return (fronte + math.cos(phi) * d, math.sin(phi) * d)

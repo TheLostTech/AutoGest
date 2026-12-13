@@ -55,3 +55,6 @@ __pycache__/
 
 # ambiente di prova dell'app Android (scripts/piazzale-test.sh)
 .dati-test/
+
+# fotogrammi del video dell'apertura (assets-src/blender/video-etichetta.py)
+assets-src/blender/video-out/
