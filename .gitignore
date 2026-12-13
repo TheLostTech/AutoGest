@@ -58,3 +58,5 @@ __pycache__/
 
 # Stato locale della CLI di Supabase
 supabase/.temp/
+# fotogrammi del video dell'apertura (assets-src/blender/video-etichetta.py)
+assets-src/blender/video-out/

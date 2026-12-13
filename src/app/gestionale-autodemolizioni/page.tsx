@@ -7,7 +7,7 @@ import { LISTINO, euro } from "@/lib/listino";
 import { dataLunga } from "@/lib/news";
 import { ChevronDown, Download } from "lucide-react";
 import { AGGIORNATO, CONTATTI, DatiStrutturati, HOME, Piede, ROBOTS_PUBBLICO, SITO, Testata, grafo } from "@/components/sito/Sito";
-import { EtichettaStampata, EtichettaPiccola, Percorso } from "./parti";
+import { EtichettaStampata, EtichettaPiccola, Percorso, VideoEtichetta } from "./parti";
 import { DOMANDE } from "./domande";
 import { Offerta } from "./offerta";
 import "./scopri.css";
@@ -193,8 +193,8 @@ export default function ScopriPage() {
         <DatiStrutturati dati={LD} />
         {/* Apertura */}
         <section className="relative overflow-hidden">
-          <div className="mx-auto grid max-w-[1240px] gap-2 px-4 pb-20 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-12 md:px-8 md:pb-28">
-            <div className="order-2 pt-2 md:order-1 md:pt-24">
+          <div className="scopri-apertura mx-auto grid max-w-[1240px] gap-2 px-4 pb-20 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] md:gap-x-12 md:gap-y-0 md:px-8 md:pb-28">
+            <div className="pt-2 [grid-area:testo] md:pt-24">
               <h1 className="scopri-titolo scopri-titolo-lungo max-w-[16ch]">Il gestionale per autodemolizioni che fa le carte da solo.</h1>
               <p className="mt-6 max-w-[54ch] text-[18px] leading-[1.55] text-ink-2 md:text-[20px]">
                 {BRAND.azienda} è il gestionale per autodemolizioni che unisce accettazione dei veicoli, bonifica, registro rifiuti e RENTRI, pratiche di radiazione e magazzino
@@ -217,11 +217,15 @@ export default function ScopriPage() {
               </p>
             </div>
 
-            <div className="order-1 md:order-2">
+            <div className="[grid-area:etichetta]">
               <div className="scopri-bocca" aria-hidden />
               <div className="scopri-uscita">
                 <EtichettaStampata />
               </div>
+            </div>
+
+            <div className="mt-10 [grid-area:video] md:mt-0">
+              <VideoEtichetta />
             </div>
           </div>
         </section>
