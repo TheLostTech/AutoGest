@@ -143,7 +143,7 @@ const OBBLIGHI = [
 // Due gruppi di obblighi, ognuno con il suo sottotitolo
 const GRUPPI = [
   { titolo: "Bonifica, registro e RENTRI con il gestionale per autodemolizioni", da: 0, a: 3 },
-  { titolo: "Formulari, limiti e radiazione: chi fa cosa", da: 3, a: 6 },
+  { titolo: "Formulari, limiti e radiazione: tutto in ordine", da: 3, a: 6 },
 ] as const;
 
 const ATTIVAZIONE = [
