@@ -23,6 +23,6 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Esclusi i file statici e le immagini di Next
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|wasm|txt|xml|json|js|css|woff2?)$).*)"],
+  // Esclusi i file statici, le immagini e i video (public/renders) e le immagini di Next
+  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|wasm|txt|xml|json|js|css|woff2?|mp4)$).*)"],
 };

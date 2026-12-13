@@ -67,6 +67,43 @@
   }
 }
 
+/* Apertura: sul telefono etichetta, testo, video; da 768 px il testo a sinistra e a destra etichetta sopra il video */
+.scopri-apertura {
+  grid-template-areas: "etichetta" "testo" "video";
+}
+@media (min-width: 48rem) {
+  .scopri-apertura {
+    grid-template-areas: "testo etichetta" "testo video";
+    grid-template-rows: auto 1fr;
+  }
+}
+
+/* Il video dell'etichetta che si incolla sui pezzi: una finestra sul magazzino, angoli come le etichette */
+.scopri-video {
+  position: relative;
+  max-width: 460px;
+  margin: 0 auto;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  border-radius: 6px;
+  background: var(--carton);
+}
+.scopri-video video,
+.scopri-video img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scopri-video .scopri-video-ferma,
+.scopri-video[data-ferma] video {
+  display: none;
+}
+.scopri-video[data-ferma] .scopri-video-ferma {
+  display: block;
+}
+
 /* Targa disegnata come l'oggetto vero */
 .scopri-targa {
   display: inline-flex;
@@ -188,5 +225,11 @@
   }
   .scopri-stazione {
     transition: none;
+  }
+  .scopri-video video {
+    display: none;
+  }
+  .scopri-video .scopri-video-ferma {
+    display: block;
   }
 }

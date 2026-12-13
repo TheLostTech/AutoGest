@@ -38,6 +38,54 @@ export function EtichettaStampata({ dati = ETICHETTA_FARO }: { dati?: DatiEtiche
   );
 }
 
+// Sotto l'etichetta stampata, la stessa etichetta che si incolla su ammortizzatore, porta e cerchio su uno scaffale
+// del magazzino, poi gli altri ricambi riempiono lo scaffale: video Blender (assets-src/blender/video-etichetta.py),
+// decorativo. Parte quando la stampa è finita e solo se si vede; fuori schermo si ferma. Va una volta sola e resta
+// sull'ultimo fotogramma, lo scaffale pieno. Con le animazioni ridotte, o se il browser non lo fa partire da solo (iPhone in Risparmio
+// energetico), resta l'immagine ferma.
+const FINE_STAMPA = 2300;
+
+export function VideoEtichetta() {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [ferma, setFerma] = useState(false);
+  useEffect(() => {
+    const v = ref.current;
+    // Animazioni ridotte: il CSS mostra già l'immagine ferma, il video non si carica né parte
+    if (!v || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let visibile = false;
+    let stampata = false;
+    const parti = () => {
+      // Solo il rifiuto del browser (autoplay bloccato) porta all'immagine ferma; una pausa che interrompe
+      // l'avvio (AbortError, scorrendo via) no
+      if (visibile && stampata && !v.ended) v.play().catch((e: DOMException) => e.name === "NotAllowedError" && setFerma(true));
+    };
+    const attesa = window.setTimeout(() => {
+      stampata = true;
+      parti();
+    }, Math.max(0, FINE_STAMPA - performance.now()));
+    const io = new IntersectionObserver(([e]) => {
+      visibile = e.isIntersecting;
+      if (!visibile) return v.pause();
+      v.preload = "auto";
+      parti();
+    });
+    io.observe(v);
+    return () => {
+      window.clearTimeout(attesa);
+      io.disconnect();
+    };
+  }, []);
+  return (
+    <div className="scopri-video" data-ferma={ferma || undefined} aria-hidden>
+      <video ref={ref} muted playsInline preload="none" poster="/renders/video-etichetta.webp" width={960} height={720} tabIndex={-1}>
+        <source src="/renders/video-etichetta.mp4" type="video/mp4" />
+      </video>
+      {/* eslint-disable-next-line @next/next/no-img-element -- immagine ferma al posto del video, stesse misure */}
+      <img className="scopri-video-ferma" src="/renders/video-etichetta-ferma.webp" alt="" width={960} height={720} loading="lazy" decoding="async" />
+    </div>
+  );
+}
+
 // La stessa etichetta, già stampata, nella fermata «Etichetta»
 export function EtichettaPiccola() {
   return (

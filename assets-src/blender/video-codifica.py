@@ -67,7 +67,7 @@ def main():
             json.dump({"origin": "rendered with Blender 5.3 from assets-src/blender/video-etichetta.py, "
                        "composited by scripts/video-etichetta-componi.py, encoded by video-codifica.py (H.264 %s)" % q,
                        "generator": "procedural",
-                       "object": "Piazzale label sticking onto a rear shock absorber, a front door and an alloy wheel"},
+                       "object": "Piazzale label sticking onto a rear shock absorber, a front door and an alloy wheel on a warehouse shelf that then fills with labelled spare parts"},
                       f, indent=2)
     print("SCRITTO", OUT)
 
