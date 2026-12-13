@@ -81,7 +81,7 @@ export function VideoEtichetta() {
         <source src="/renders/video-etichetta.mp4" type="video/mp4" />
       </video>
       {/* eslint-disable-next-line @next/next/no-img-element -- immagine ferma al posto del video, stesse misure */}
-      <img className="scopri-video-ferma" src="/renders/video-etichetta-ferma.webp" alt="" width={960} height={720} loading="lazy" decoding="async" />
+      <img className="scopri-video-ferma" src="/renders/video-etichetta-ferma.webp" alt="Scaffale di un'autodemolizione pieno di ricambi usati, ognuno con l'etichetta del gestionale Piazzale" width={960} height={720} loading="lazy" decoding="async" />
     </div>
   );
 }
