@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
                 // così nessuna pagina estranea riceve la fotocamera o il ponte di stampa
                 Uri u = r.getUrl();
                 // Senza accesso il server porta alla presentazione del sito: nell'app si va direttamente alla pagina di accesso
-                if (stessoServer(u) && r.isForMainFrame() && r.isRedirect() && "/scopri".equals(u.getPath())) {
+                if (stessoServer(u) && r.isForMainFrame() && r.isRedirect() && presentazione(u.getPath())) {
                     v.loadUrl(indirizzo() + "/accesso");
                     return true;
                 }
@@ -286,6 +286,11 @@ public class MainActivity extends Activity {
     }
 
     // Stessa origine del server impostato (schema, host e porta)
+    // Presentazione del sito (vecchio e nuovo indirizzo): nell'app non serve, si va all'accesso
+    private static boolean presentazione(String path) {
+        return "/scopri".equals(path) || "/gestionale-autodemolizioni".equals(path);
+    }
+
     private boolean stessoServer(Uri u) {
         if (u == null || u.getScheme() == null || u.getEncodedAuthority() == null) return false;
         String origine = u.getScheme().toLowerCase(java.util.Locale.ROOT) + "://" + u.getEncodedAuthority().toLowerCase(java.util.Locale.ROOT);

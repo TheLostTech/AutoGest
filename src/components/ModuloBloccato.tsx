@@ -8,6 +8,8 @@ import { linkAttivazione, MODULI, type Modulo } from "@/lib/moduli";
 import { useModuli } from "@/lib/use-moduli";
 import { useStore } from "@/lib/store";
 import { useSessione } from "@/lib/accesso/client";
+import { ABBONAMENTO_NELL_APP } from "@/lib/app-nativa";
+import { useAppNativa } from "@/lib/use-app-nativa";
 
 // Al posto di una pagina di un modulo non acquistato: cosa fa il modulo e come chiederne l'attivazione
 export function ModuloBloccato({ modulo }: { modulo: Modulo }) {
@@ -18,6 +20,7 @@ export function ModuloBloccato({ modulo }: { modulo: Modulo }) {
   const { accesso } = useSessione();
   const registrata = !!accesso?.azienda.registrata;
   const titolare = !!accesso && (accesso.ruoli.includes("responsabile") || !!accesso.assistenza);
+  const app = useAppNativa();
   // Torna alla pagina di prima; se la pagina è stata aperta direttamente (nessuna storia), va a "Oggi"
   const indietro = () => (window.history.length > 1 ? router.back() : router.push("/"));
   return (
@@ -50,7 +53,9 @@ export function ModuloBloccato({ modulo }: { modulo: Modulo }) {
               </li>
             ))}
           </ul>
-          {registrata ? (
+          {app ? (
+            <p className="mt-6 text-[16px] font-semibold text-ink-2">{ABBONAMENTO_NELL_APP}</p>
+          ) : registrata ? (
             <div className="mt-6 flex flex-wrap items-center gap-3">
               {titolare ? (
                 <>

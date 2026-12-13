@@ -3,6 +3,8 @@
 // Pagina Abbonamento (spec registrazione-pagamento, sezione 6): stato e conto alla rovescia, prossimo addebito,
 // moduli da aggiungere (con l'anteprima di Stripe) o togliere (con il lavoro aperto), portale clienti di Stripe.
 // Solo il titolare (o l'assistenza) di un'azienda registrata; per le altre i moduli restano in Impostazioni → Moduli.
+import { ABBONAMENTO_NELL_APP } from "@/lib/app-nativa";
+import { useAppNativa } from "@/lib/use-app-nativa";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -52,7 +54,21 @@ async function chiama<T>(url: string, corpo: unknown): Promise<Risposta<T>> {
   }
 }
 
-export default function AbbonamentoView() {
+// Dentro le app di App Store e Google Play niente prezzi né pagamenti (lib/app-nativa.ts)
+export default function AbbonamentoViewNellApp() {
+  const app = useAppNativa();
+  if (app) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageTitle title="Abbonamento" />
+        <Notice>{ABBONAMENTO_NELL_APP}</Notice>
+      </div>
+    );
+  }
+  return <AbbonamentoView />;
+}
+
+function AbbonamentoView() {
   const { accesso } = useSessione();
   const { dati, ricarica } = useAbbonamento();
   // All'apertura si rilegge da Stripe (al massimo una volta ogni 15 secondi): anche al ritorno dal portale

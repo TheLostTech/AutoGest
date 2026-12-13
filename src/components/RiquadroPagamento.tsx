@@ -18,6 +18,8 @@ import { moduliUsati } from "@/lib/moduli-usati";
 import { useStore } from "@/lib/store";
 import type { ModalitaStripe } from "@/lib/stripe/chiavi";
 import { ricaricaAbbonamento } from "@/lib/use-abbonamento";
+import { ABBONAMENTO_NELL_APP } from "@/lib/app-nativa";
+import { useAppNativa } from "@/lib/use-app-nativa";
 import { Button } from "./ui";
 
 const TITOLO_SCADUTO = "Il tuo abbonamento è finito. I tuoi dati sono al sicuro: riattivalo per continuare";
@@ -67,6 +69,7 @@ export function RiquadroPagamento({
   // (per esempio quando il riquadro si apre per un rifiuto 402 della sincronizzazione)
   const [fresco, setFresco] = useState(false);
   const scaduto = abbonamento?.stato === "scaduto";
+  const app = useAppNativa();
 
   useEffect(() => {
     if (!titolare) return;
@@ -101,7 +104,7 @@ export function RiquadroPagamento({
       <div className="mx-auto w-full max-w-[34rem] rounded-xl bg-label text-ink shadow-[0_24px_60px_-20px_rgb(0_0_0/0.5)]">
         <div className="flex items-start justify-between gap-4 border-b border-hair-soft px-5 pb-4 pt-5 md:px-7 md:pt-6">
           <h2 ref={titoloRef} id={titoloId} tabIndex={-1} className="text-[22px] font-bold leading-tight outline-none md:text-[24px]">
-            {!titolare || !fresco ? (
+            {app || !titolare || !fresco ? (
               "L'abbonamento non è attivo."
             ) : scaduto ? (
               TITOLO_SCADUTO
@@ -121,7 +124,9 @@ export function RiquadroPagamento({
             Esci
           </button>
         </div>
-        {titolare ? (
+        {app ? (
+          <p className="px-5 py-6 text-[17px] md:px-7">{ABBONAMENTO_NELL_APP}</p>
+        ) : titolare ? (
           // Con lo stato nuovo (per esempio diventato scaduto) la scelta riparte da quello che il cliente aveva
           <SceltaModuli key={abbonamento?.stato ?? "nessuno"} abbonamento={abbonamento} modalita={modalita} negata={negata} />
         ) : (

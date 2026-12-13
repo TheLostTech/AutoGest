@@ -96,6 +96,7 @@ const SEZIONI: Sezione[] = [
         "Con la disdetta non rimborsiamo la parte del periodo in corso. Un rimborso c'è solo se l'azienda recede per una modifica in peggio delle condizioni o dei prezzi, o per un nuovo sub-responsabile, come dicono la sezione sulle modifiche e l'accordo.",
         "Dopo la fine il gestionale si blocca. I dati restano per 12 mesi, o meno se l'azienda ci chiede prima la cancellazione scrivendo alla PEC, così può riattivare l'abbonamento e ritrovarli; poi li cancelliamo, tranne quello che la legge ci chiede di tenere, come le fatture. Lo stesso vale per una prova finita senza abbonamento.",
         `Prima della cancellazione l'azienda può chiedere una copia dei suoi dati alla PEC ${PEC}.`,
+        "Ogni persona può eliminare il proprio account dalla pagina Il mio account, nel gestionale o nell'app. Se a eliminarlo è l'ultimo titolare, l'azienda si chiude subito: l'abbonamento si annulla senza rimborso del periodo in corso, nessuno può più entrare e il negozio online si chiude. L'archivio resta 12 mesi per la copia, poi lo cancelliamo, come sopra.",
         "Possiamo sospendere o chiudere l'account se l'azienda non paga la commissione, o se usa il servizio in modo illecito o contro queste condizioni. Prima la avvisiamo per email, salvo i casi urgenti, come un attacco alla piattaforma. Il blocco dopo un pagamento dell'abbonamento non riuscito invece è automatico, come detto sopra.",
       ],
     },

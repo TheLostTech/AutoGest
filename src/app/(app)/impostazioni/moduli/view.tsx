@@ -1,5 +1,7 @@
 "use client";
 
+import { ABBONAMENTO_NELL_APP } from "@/lib/app-nativa";
+import { useAppNativa } from "@/lib/use-app-nativa";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
 import { useSessione } from "@/lib/accesso/client";
@@ -9,7 +11,21 @@ import { lavoroAperto } from "@/lib/moduli-lavoro";
 import { dateIt } from "@/lib/logic";
 import { Notice, PageTitle, Panel } from "@/components/ui";
 
-export default function Moduli() {
+// Dentro le app di App Store e Google Play niente prezzi né pagamenti (lib/app-nativa.ts)
+export default function ModuliNellApp() {
+  const app = useAppNativa();
+  if (app) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageTitle title="Moduli" />
+        <Notice>{ABBONAMENTO_NELL_APP}</Notice>
+      </div>
+    );
+  }
+  return <Moduli />;
+}
+
+function Moduli() {
   const { accesso } = useSessione();
   // Aziende registrate: i moduli si pagano da Abbonamento, qui niente interruttori
   if (accesso?.azienda.registrata) {

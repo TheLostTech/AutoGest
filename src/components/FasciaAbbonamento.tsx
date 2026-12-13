@@ -8,12 +8,15 @@ import Link from "next/link";
 import { AlertTriangle, Clock } from "lucide-react";
 import { contoAllaRovescia, fasciaDaMostrare, inProva, type Abbonamento } from "@/lib/abbonamento";
 import { useOra } from "@/lib/use-ora";
+import { useAppNativa } from "@/lib/use-app-nativa";
 import { ButtonLink } from "./ui";
 
 const ABBONAMENTO = "/impostazioni/abbonamento";
 
 export function FasciaAbbonamento({ abbonamento, qui }: { abbonamento: Abbonamento; qui: boolean }) {
   const ora = useOra();
+  // Dentro le app niente inviti a pagare: resta solo il conto alla rovescia
+  const app = useAppNativa();
   if (!ora || !fasciaDaMostrare(abbonamento, ora)) return null;
   const conto = contoAllaRovescia(abbonamento, ora);
   if (!conto) return null;
@@ -33,7 +36,7 @@ export function FasciaAbbonamento({ abbonamento, qui }: { abbonamento: Abbonamen
           <Icona className={`shrink-0 ${avviso ? "size-5 text-warn" : "size-4 text-band"}`} aria-hidden />
           <b>{conto.testo}</b>
         </span>
-        {!qui && (
+        {!qui && !app && (
           <ButtonLink href={ABBONAMENTO} size="sm" variant={avviso ? "primary" : "secondary"}>
             Scegli i moduli
           </ButtonLink>
@@ -51,7 +54,7 @@ export function FasciaAbbonamento({ abbonamento, qui }: { abbonamento: Abbonamen
         <AlertTriangle className={`size-4 shrink-0 ${errore ? "text-danger" : "text-warn"}`} aria-hidden />
         <b>{conto.testo}</b>
       </span>
-      {!qui && (
+      {!qui && !app && (
         <Link href={ABBONAMENTO} className="font-semibold text-band underline">
           Vai ad Abbonamento
         </Link>

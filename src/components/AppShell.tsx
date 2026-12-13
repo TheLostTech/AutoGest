@@ -108,6 +108,8 @@ const AREAS: Area[] = [
       { href: "/impostazioni/dispositivi", label: "Dispositivi", roles: ["responsabile"] },
       { href: "/impostazioni/persone", label: "Persone", roles: ["responsabile"] },
       { href: "/impostazioni/moduli", label: "Moduli", roles: ["responsabile"] },
+      // Per tutti: chi sei ed «Elimina account» (richiesto da App Store e Google Play)
+      { href: "/account", label: "Il mio account", roles: ["accettazione", "smontatore", "magazziniere", "responsabile", "vendite", "consulente"] },
       // Portale del Trasporto (Ministero): certificato di rottamazione, radiazioni e comunicazioni col PRA.
       // Attenzione: senza «il» (portaledeltrasporto.it) è un sito di pubblicità, non quello ufficiale.
       { href: "https://www.ilportaledeltrasporto.it/web/ptr/", label: "Portale del Trasporto", roles: ["responsabile"], esterno: true },

@@ -70,6 +70,7 @@ export const INFORMATIVA_PRIVACY: Documento = {
       paragrafi: ["Teniamo i dati solo per il tempo che serve:"],
       elenco: [
         "Dati di chi registra l'azienda: per tutta la durata del contratto.",
+        "Account eliminato con «Elimina account» (pagina Il mio account): nome, email, password e PIN li cancelliamo subito. Le operazioni fatte restano nei registri dell'azienda, che la legge le chiede di tenere.",
         "Registrazioni mai confermate e prove finite senza abbonamento: fino a 12 mesi, poi li cancelliamo.",
         "Dati delle fatture e prova dei consensi: 10 anni, il tempo che la legge chiede per le scritture contabili e per far valere i propri diritti.",
         "Contatti per le proposte commerciali: fino alla revoca del consenso, e comunque non oltre 24 mesi dall'ultimo contatto.",
@@ -122,7 +123,7 @@ export const INFORMATIVA_PRIVACY: Documento = {
       dopo: [
         {
           paragrafi: [
-            `Per usarli scrivi alla PEC ${PEC}. Ti rispondiamo entro un mese.`,
+            `Per usarli scrivi alla PEC ${PEC}. Ti rispondiamo entro un mese. Il tuo account lo puoi anche eliminare da solo, nel gestionale o nell'app, dalla pagina Il mio account: tocca «Elimina account».`,
             "Non prendiamo decisioni solo automatiche con effetti giuridici su di te. BotID può fermare una registrazione che sembra fatta da un programma: se è successo a te, scrivi alla PEC e la controlla una persona (art. 22).",
             "Per i dati di cui è titolare l'azienda (account dei dipendenti, registro delle attività, dati dei clienti) la richiesta va fatta all'azienda. Noi la aiutiamo a rispondere.",
             "Se pensi che trattiamo i tuoi dati in modo non corretto puoi fare reclamo al Garante per la protezione dei dati personali ([garanteprivacy.it](https://www.garanteprivacy.it)).",

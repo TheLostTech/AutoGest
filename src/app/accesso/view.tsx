@@ -55,6 +55,9 @@ export function AccessoView({ da }: { da: string }) {
 }
 
 function AccessoEmail({ da, onNomi }: { da: string; onNomi?: () => void }) {
+  // Dopo «Elimina account» (pagina Il mio account) si arriva qui con ?eliminato=1
+  const [eliminato, setEliminato] = useState(false);
+  useEffect(() => setEliminato(new URLSearchParams(window.location.search).get("eliminato") === "1"), []);
   const [passo, setPasso] = useState<Passo>("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -133,6 +136,11 @@ function AccessoEmail({ da, onNomi }: { da: string; onNomi?: () => void }) {
         </div>
         <form onSubmit={invia} className="label-sheet space-y-4 p-5" noValidate>
           <h1 className="code text-[18px] font-bold uppercase tracking-wide text-ink">{passo === "password" ? "Accedi" : "Codice dal telefono"}</h1>
+          {eliminato && (
+            <div role="status">
+              <Notice tone="ok">Il tuo account è stato eliminato.</Notice>
+            </div>
+          )}
           {daConfermare && (
             <div role="alert" className="space-y-3">
               <Notice tone="warn">{MESSAGGIO_DA_CONFERMARE}</Notice>
