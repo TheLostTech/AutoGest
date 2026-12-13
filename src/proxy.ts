@@ -12,7 +12,7 @@ export function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   // Chi apre miopiazzale.it senza accesso vede la presentazione (anche Google), non la pagina di accesso
   if (pathname === "/" && !demoPubblica()) {
-    url.pathname = "/scopri";
+    url.pathname = "/gestionale-autodemolizioni";
     return NextResponse.redirect(url);
   }
   // Vetrina online: senza sessione si entra (o si rientra) nella demo, senza passare dalla pagina di accesso

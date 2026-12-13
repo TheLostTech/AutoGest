@@ -1,0 +1,108 @@
+{
+  "url": "https://miopiazzale.it",
+  "root": ".",
+  "pages": [
+    {
+      "file": "gestionale-autodemolizioni",
+      "lang": "it",
+      "keyphrase": "gestionale per autodemolizioni",
+      "synonyms": [
+        "software per autodemolitori",
+        "gestionale autodemolizione"
+      ],
+      "related": [
+        "magazzino ricambi usati",
+        "registro rifiuti"
+      ],
+      "cornerstone": true
+    },
+    {
+      "file": "news",
+      "lang": "it",
+      "keyphrase": "normative autodemolizioni",
+      "synonyms": [
+        "normativa veicoli fuori uso"
+      ]
+    },
+    {
+      "file": "app",
+      "lang": "it",
+      "keyphrase": "app per autodemolizioni",
+      "synonyms": [
+        "app gestionale autodemolizione"
+      ]
+    },
+    {
+      "file": "news/codici-registro-rentri-veicoli-fuori-uso",
+      "lang": "it",
+      "keyphrase": "RENTRI veicoli fuori uso",
+      "synonyms": [
+        "registro carico e scarico RENTRI"
+      ]
+    },
+    {
+      "file": "news/mud-veicoli-fuori-uso-scheda-aut-2026",
+      "lang": "it",
+      "keyphrase": "MUD veicoli fuori uso",
+      "synonyms": [
+        "MUD 2026"
+      ]
+    },
+    {
+      "file": "news/nuovi-codici-eer-batterie-auto-elettriche-2026",
+      "lang": "it",
+      "keyphrase": "nuovi codici EER batterie",
+      "synonyms": [
+        "codici EER batterie"
+      ]
+    },
+    {
+      "file": "news/fir-digitale-rentri-16-settembre-2026",
+      "lang": "it",
+      "keyphrase": "FIR digitale",
+      "synonyms": [
+        "formulario digitale RENTRI"
+      ]
+    },
+    {
+      "file": "news/bonifica-veicoli-fuori-uso-10-giorni-dlgs-209-2003",
+      "lang": "it",
+      "keyphrase": "bonifica veicoli fuori uso",
+      "synonyms": [
+        "messa in sicurezza veicoli"
+      ]
+    },
+    {
+      "file": "news/regolamento-ue-2026-1738-veicoli-fuori-uso",
+      "lang": "it",
+      "keyphrase": "regolamento UE veicoli fuori uso",
+      "synonyms": [
+        "regolamento 2026/1738"
+      ]
+    },
+    {
+      "file": "news/gpsr-ricambi-usati-online",
+      "lang": "it",
+      "keyphrase": "GPSR ricambi usati",
+      "synonyms": [
+        "sicurezza prodotti ricambi"
+      ]
+    },
+    {
+      "file": "news/rvfu-registro-telematico-veicoli-fuori-uso-radiazione",
+      "lang": "it",
+      "keyphrase": "RVFU",
+      "synonyms": [
+        "registro telematico veicoli fuori uso"
+      ]
+    },
+    {
+      "file": "news/garanzia-legale-ricambi-usati-12-mesi",
+      "lang": "it",
+      "keyphrase": "garanzia ricambi usati",
+      "synonyms": [
+        "garanzia ricambi auto usati"
+      ]
+    }
+  ]
+}

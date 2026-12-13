@@ -26,7 +26,7 @@ const eDemo = (metadata: unknown): boolean => {
 // Niente redirect in caso di errore: /accesso in demo pubblica rimanda qui, e si girerebbe in tondo.
 const nonPronta = () =>
   new Response(
-    "<!doctype html><meta charset=utf-8><title>Demo non pronta</title><body style=\"font:18px system-ui;padding:40px\"><p>La demo si sta preparando. Riprova tra qualche secondo.</p><p><a href=\"/demo\">Riprova</a> · <a href=\"/scopri\">Torna alla presentazione</a></p>",
+    "<!doctype html><meta charset=utf-8><title>Demo non pronta</title><body style=\"font:18px system-ui;padding:40px\"><p>La demo si sta preparando. Riprova tra qualche secondo.</p><p><a href=\"/demo\">Riprova</a> · <a href=\"/\">Torna alla presentazione</a></p>",
     { status: 503, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "5" } },
   );
 

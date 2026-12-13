@@ -1,9 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND, PRODUTTORE } from "@/lib/config";
 import { Logo } from "@/components/Logo";
 import { LostarCredit } from "@/components/Lostar";
 
-// Testata e piede delle pagine pubbliche (presentazione e normative): la fascia blu della scatola.
+// Testata, piede e dati comuni delle pagine pubbliche (presentazione, news, app): la fascia blu della scatola.
 
 // Demo pubblica: entra senza credenziali dove DEMO_PUBBLICA=1, altrimenti porta all'accesso normale.
 export const DEMO = "/demo";
@@ -13,10 +14,80 @@ export const REGISTRAZIONE = DEMO;
 // Indirizzo pubblico del sito, per canonical, sitemap e condivisioni. SITO_PUBBLICO lo cambia (per esempio in prova).
 export const SITO = (process.env.SITO_PUBBLICO ?? "https://miopiazzale.it").replace(/\/$/, "");
 
+// La presentazione: l'indirizzo contiene la frase chiave (metodo Yoast). /scopri e la radice ci portano qui.
+export const HOME = "/gestionale-autodemolizioni";
+
+// Per attivare Piazzale si passa da Lostar Technology, finché la registrazione online non è aperta.
+export const CONTATTI = PRODUTTORE.sito;
+
 // L'app Android: la scarica chi ha registrato l'azienda (gli altri passano da accesso o registrazione). Vedi src/app/app/scarica.
 export const APK = "/app/scarica";
 
-export function Testata({ attiva }: { attiva?: "news" }) {
+// Data dell'ultima revisione dei testi pubblici: visibile in pagina e in dateModified dei dati strutturati.
+export const AGGIORNATO = "2026-12-13";
+
+// Come Yoast: indicizza, segui i link, anteprime grandi e snippet senza limiti
+export const ROBOTS_PUBBLICO: Metadata["robots"] = {
+  index: true,
+  follow: true,
+  "max-snippet": -1,
+  "max-image-preview": "large",
+  "max-video-preview": -1,
+};
+
+// Profili ufficiali del marchio
+export const SOCIAL = ["https://www.instagram.com/miopiazzale/"];
+
+const ORGANIZZAZIONE = `${SITO}/#organizzazione`;
+const SITO_WEB = `${SITO}/#sito`;
+
+// Dati strutturati comuni (un solo @graph per pagina): chi pubblica, il sito, la pagina e il percorso.
+export function grafo(pagina: { url: string; nome: string; descrizione: string; tipo?: string; percorso?: { nome: string; url: string }[] }, altri: object[] = []) {
+  const url = `${SITO}${pagina.url}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": ORGANIZZAZIONE,
+        name: PRODUTTORE.nome,
+        url: PRODUTTORE.sito,
+        logo: { "@type": "ImageObject", url: `${SITO}/icon.svg` },
+        // Profili ufficiali: aiutano motori e assistenti AI a riconoscere chi pubblica
+        sameAs: SOCIAL,
+      },
+      { "@type": "WebSite", "@id": SITO_WEB, name: BRAND.azienda, url: SITO, inLanguage: "it-IT", publisher: { "@id": ORGANIZZAZIONE } },
+      {
+        "@type": pagina.tipo ?? "WebPage",
+        "@id": url,
+        url,
+        name: pagina.nome,
+        description: pagina.descrizione,
+        inLanguage: "it-IT",
+        isPartOf: { "@id": SITO_WEB },
+        publisher: { "@id": ORGANIZZAZIONE },
+        dateModified: AGGIORNATO,
+        ...(pagina.percorso ? { breadcrumb: { "@id": `${url}#percorso` } } : {}),
+      },
+      ...(pagina.percorso
+        ? [
+            {
+              "@type": "BreadcrumbList",
+              "@id": `${url}#percorso`,
+              itemListElement: pagina.percorso.map((p, i) => ({ "@type": "ListItem", position: i + 1, name: p.nome, item: `${SITO}${p.url}` })),
+            },
+          ]
+        : []),
+      ...altri,
+    ],
+  };
+}
+
+export function DatiStrutturati({ dati }: { dati: object }) {
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(dati).replace(/</g, "\\u003c") }} />;
+}
+
+export function Testata({ attiva }: { attiva?: "news" | "app" }) {
   const voce = "hidden rounded-md px-3 py-2 text-[15px] font-semibold text-white/90 hover:bg-white/12 md:block";
   return (
     <>
@@ -25,27 +96,27 @@ export function Testata({ attiva }: { attiva?: "news" }) {
       </a>
       <header className="relative z-20 bg-band text-white">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-4 px-4 md:h-[72px] md:px-8">
-          <Link href="/scopri" aria-label={`${BRAND.azienda}, presentazione`}>
+          <Link href={HOME} aria-label={`${BRAND.azienda}, gestionale per autodemolizioni`}>
             <Logo className="text-[30px] md:text-[34px]" />
           </Link>
           <nav className="flex items-center gap-1 md:gap-2" aria-label="Sito">
-            <Link href="/scopri#in-regola" className={voce}>
+            <Link href={`${HOME}#in-regola`} className={voce}>
               In regola
             </Link>
-            <Link href="/scopri#percorso" className={voce}>
+            <Link href={`${HOME}#percorso`} className={voce}>
               Come funziona
             </Link>
             <Link href="/news" className={`${voce} ${attiva === "news" ? "bg-white/12" : ""}`} aria-current={attiva === "news" ? "page" : undefined}>
-              Normative
+              News e normative
             </Link>
-            <Link href="/scopri#costo" className={voce}>
+            <Link href={`${HOME}#costo`} className={voce}>
               Quanto costa
             </Link>
-            <a href={APK} className={voce}>
-              App Android
-            </a>
-            <a href={DEMO} className="ml-1 inline-flex h-11 items-center rounded-md bg-label px-4 text-[15px] font-semibold text-band hover:bg-band-tint">
-              Apri la demo
+            <Link href="/app" className={`${voce} ${attiva === "app" ? "bg-white/12" : ""}`} aria-current={attiva === "app" ? "page" : undefined}>
+              App
+            </Link>
+            <a href={CONTATTI} target="_blank" rel="noopener" className="ml-1 inline-flex h-11 items-center rounded-md bg-label px-4 text-[15px] font-semibold text-band hover:bg-band-tint">
+              Contattaci
             </a>
           </nav>
         </div>
@@ -59,21 +130,24 @@ export function Piede() {
     <footer className="bg-band-deep text-white/80">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-x-8 gap-y-4 px-4 py-8 md:px-8">
         <p className="text-[15px]">
-          {BRAND.azienda} è un prodotto {PRODUTTORE.nome}.
+          {BRAND.azienda} è il gestionale per autodemolizioni di {PRODUTTORE.nome}.
         </p>
         <nav className="flex flex-wrap gap-x-5 gap-y-2 text-[15px]" aria-label="Piede">
-          <Link href="/scopri" className="hover:text-white">
+          <Link href={HOME} className="hover:text-white">
             Il gestionale
           </Link>
-          <Link href="/scopri#domande" className="hover:text-white">
+          <Link href={`${HOME}#domande`} className="hover:text-white">
             Domande frequenti
           </Link>
           <Link href="/news" className="hover:text-white">
-            Normative commentate
+            News e normative
           </Link>
           <Link href="/app" className="hover:text-white">
             App per Android
           </Link>
+          <a href={CONTATTI} target="_blank" rel="noopener" className="hover:text-white">
+            Contatti
+          </a>
         </nav>
         <LostarCredit className="text-white/80 hover:text-white" />
       </div>

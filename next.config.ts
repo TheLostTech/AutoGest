@@ -10,6 +10,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/.well-known/assetlinks.json", headers: [{ key: "Content-Type", value: "application/json" }] }];
   },
+  // La presentazione si è spostata su un indirizzo con la frase chiave: il vecchio resta valido per sempre
+  async redirects() {
+    return [{ source: "/scopri", destination: "/gestionale-autodemolizioni", permanent: true }];
+  },
   // L'app Android la consegna /app/scarica, solo alle aziende registrate: il file va portato nella funzione
   outputFileTracingIncludes: { "/app/scarica": ["./scaricabili/piazzale.apk"] },
   partialPrefetching: true,
