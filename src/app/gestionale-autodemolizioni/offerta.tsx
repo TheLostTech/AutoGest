@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Check, Plus } from "lucide-react";
-import { BRAND } from "@/lib/config";
+import { BRAND, PRODUTTORE } from "@/lib/config";
 import { MODULI, ORDINE_MODULI, type Modulo } from "@/lib/moduli";
 import { COMMISSIONE_ONLINE, LISTINO, euro, prezzo, risparmioAnnuale, totale, type Periodo } from "@/lib/listino";
-import { REGISTRAZIONE } from "@/components/sito/Sito";
+import { CONTATTI } from "@/components/sito/Sito";
 
 const PER: Record<Periodo, string> = { mese: "al mese", anno: "all'anno" };
 
@@ -151,15 +151,17 @@ export function Offerta() {
               <dd className="font-bold">0</dd>
             </div>
           </dl>
-          <div className="code mt-5 border-t border-dashed border-hair px-6 pb-9 pt-4 text-center text-[14px] text-ink-3">Pagamento con carta su Stripe</div>
+          <div className="code mt-5 border-t border-dashed border-hair px-6 pb-9 pt-4 text-center text-[14px] text-ink-3">Paghi solo i moduli che usi</div>
         </figure>
         <a
-          href={REGISTRAZIONE}
+          href={CONTATTI}
+          target="_blank"
+          rel="noopener"
           className="mx-auto mt-6 flex h-14 w-full max-w-[360px] items-center justify-center rounded-md bg-band px-6 text-[17px] font-semibold text-white hover:bg-band-deep"
         >
-          Inizia dal primo veicolo
+          Chiedi l&apos;attivazione
         </a>
-        <p className="mx-auto mt-3 max-w-[360px] text-center text-[15px] leading-[1.5] text-ink-3">Si paga dopo il primo veicolo, quando hai visto come lavora.</p>
+        <p className="mx-auto mt-3 max-w-[360px] text-center text-[15px] leading-[1.5] text-ink-3">Ti risponde {PRODUTTORE.nome} e attiva la tua azienda.</p>
       </div>
     </div>
   );

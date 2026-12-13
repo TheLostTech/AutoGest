@@ -13,7 +13,7 @@ export function proxy(req: NextRequest) {
   // Chi apre miopiazzale.it senza accesso vede la presentazione (anche Google), non la pagina di accesso.
   // Dall'app installata sulla schermata Home (start_url /?app=1, vedi app/manifest.ts) si va invece all'accesso.
   if (pathname === "/" && !demoPubblica() && !req.nextUrl.searchParams.has("app")) {
-    url.pathname = "/scopri";
+    url.pathname = "/gestionale-autodemolizioni";
     return NextResponse.redirect(url);
   }
   // Vetrina online: senza sessione si entra (o si rientra) nella demo, senza passare dalla pagina di accesso
