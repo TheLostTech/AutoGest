@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import { Barcode, Qr } from "@/components/codes";
 import { BRAND } from "@/lib/config";
 import { ETICHETTA_FARO, type DatiEtichetta } from "./etichette";
@@ -40,44 +41,51 @@ export function EtichettaStampata({ dati = ETICHETTA_FARO }: { dati?: DatiEtiche
 
 // Sotto l'etichetta stampata, la stessa etichetta che si incolla su ammortizzatore, porta e cerchio su uno scaffale
 // del magazzino, poi gli altri ricambi riempiono lo scaffale: video Blender (assets-src/blender/video-etichetta.py),
-// decorativo. Parte quando la stampa è finita e solo se si vede; fuori schermo si ferma. Va una volta sola e resta
-// sull'ultimo fotogramma, lo scaffale pieno. Con le animazioni ridotte, o se il browser non lo fa partire da solo (iPhone in Risparmio
-// energetico), resta l'immagine ferma.
-const FINE_STAMPA = 2300;
+// decorativo. Parte quando l'animazione della stampa è finita e quando se ne vede almeno metà; fuori schermo, o con la
+// pagina nascosta da una navigazione interna, si ferma. Va una volta sola e resta sull'ultimo fotogramma, lo scaffale
+// pieno. Con le animazioni ridotte, o se il browser non lo fa partire da solo (iPhone in Risparmio energetico), resta
+// l'immagine ferma. Il poster è il LCP della pagina: si carica subito con priorità alta.
+const POSTER = "/renders/video-etichetta.webp";
 
 export function VideoEtichetta() {
+  preload(POSTER, { as: "image", fetchPriority: "high" });
   const ref = useRef<HTMLVideoElement>(null);
   const [ferma, setFerma] = useState(false);
   useEffect(() => {
     const v = ref.current;
     // Animazioni ridotte: il CSS mostra già l'immagine ferma, il video non si carica né parte
     if (!v || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let attivo = true;
     let visibile = false;
     let stampata = false;
     const parti = () => {
       // Solo il rifiuto del browser (autoplay bloccato) porta all'immagine ferma; una pausa che interrompe
       // l'avvio (AbortError, scorrendo via) no
-      if (visibile && stampata && !v.ended) v.play().catch((e: DOMException) => e.name === "NotAllowedError" && setFerma(true));
+      if (attivo && visibile && stampata && !v.ended) v.play().catch((e: DOMException) => e.name === "NotAllowedError" && setFerma(true));
     };
-    const attesa = window.setTimeout(() => {
+    // La fine vera dell'animazione di stampa: anche arrivando da un'altra pagina del sito, o con il primo disegno lento
+    const stampa = document.querySelector(".scopri-uscita .scopri-etichetta")?.getAnimations()[0]?.finished;
+    Promise.resolve(stampa).catch(() => {}).then(() => {
       stampata = true;
       parti();
-    }, Math.max(0, FINE_STAMPA - performance.now()));
+    });
     const io = new IntersectionObserver(([e]) => {
       visibile = e.isIntersecting;
       if (!visibile) return v.pause();
       v.preload = "auto";
       parti();
-    });
+    }, { threshold: 0.5 });
     io.observe(v);
     return () => {
-      window.clearTimeout(attesa);
+      // Con le pagine tenute nascoste (Activity) il video non viene smontato: va fermato a mano
+      attivo = false;
       io.disconnect();
+      v.pause();
     };
   }, []);
   return (
     <div className="scopri-video" data-ferma={ferma || undefined} aria-hidden>
-      <video ref={ref} muted playsInline preload="none" poster="/renders/video-etichetta.webp" width={960} height={720} tabIndex={-1}>
+      <video ref={ref} muted playsInline preload="none" poster={POSTER} width={960} height={720} tabIndex={-1}>
         <source src="/renders/video-etichetta.mp4" type="video/mp4" />
       </video>
       {/* eslint-disable-next-line @next/next/no-img-element -- immagine ferma al posto del video, stesse misure */}
