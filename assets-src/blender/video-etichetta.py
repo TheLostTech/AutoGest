@@ -204,7 +204,8 @@ def fuori_schermo(objs, cam, verso):
     while d < 50 * R:
         d += 0.05 * R
         xs = [world_to_camera_view(sc, cam, p + verso * d).x for p in pts]
-        if (min(xs) > 1.02) if a_destra else (max(xs) < -0.02):
+        # margine di un'inquadratura intera: anche l'ombra a terra, larga e morbida, deve uscire
+        if (min(xs) > 2.0) if a_destra else (max(xs) < -1.0):
             return d
     raise RuntimeError("pezzo mai fuori schermo")
 
