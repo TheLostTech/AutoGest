@@ -18,6 +18,7 @@ export default function IlMioAccount() {
   const [errore, setErrore] = useState("");
   const [aperto, setAperto] = useState(false);
   const [scritto, setScritto] = useState("");
+  const [password, setPassword] = useState("");
   const [attesa, setAttesa] = useState(false);
 
   useEffect(() => {
@@ -35,7 +36,7 @@ export default function IlMioAccount() {
     setAttesa(true);
     setErrore("");
     try {
-      const r = await fetchAzienda("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conferma: scritto }) });
+      const r = await fetchAzienda("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conferma: scritto, password }) });
       const j = await r.json().catch(() => null);
       if (!r.ok) throw new Error(j?.error ?? "Non sono riuscito a eliminare l'account.");
       window.location.assign("/accesso?eliminato=1");
@@ -113,12 +114,21 @@ export default function IlMioAccount() {
                           className="h-12 w-full rounded-md border border-hair bg-white px-3 text-[17px]"
                         />
                       </Field>
+                      <Field label="La tua password">
+                        <input
+                          type="password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          autoComplete="current-password"
+                          className="h-12 w-full rounded-md border border-hair bg-white px-3 text-[17px]"
+                        />
+                      </Field>
                       <div className="flex flex-wrap gap-2">
-                        <Button type="submit" variant="danger" disabled={attesa || scritto.trim().toUpperCase() !== CONFERMA_ELIMINA}>
+                        <Button type="submit" variant="danger" disabled={attesa || !password || scritto.trim().toUpperCase() !== CONFERMA_ELIMINA}>
                           {attesa && <Loader2 className="size-4 animate-spin" aria-hidden />}
                           {chiudi.length > 0 ? "Elimina account e chiudi l'azienda" : "Elimina definitivamente"}
                         </Button>
-                        <Button type="button" variant="quiet" onClick={() => { setAperto(false); setScritto(""); }} disabled={attesa}>
+                        <Button type="button" variant="quiet" onClick={() => { setAperto(false); setScritto(""); setPassword(""); }} disabled={attesa}>
                           Annulla
                         </Button>
                       </div>
