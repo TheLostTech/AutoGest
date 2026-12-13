@@ -235,7 +235,7 @@ export default function ScopriPage() {
           <div className="mx-auto max-w-[1240px] px-4 py-20 md:px-8 md:py-28">
             <div className="grid gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
               <div>
-                <h2 className="scopri-h2 max-w-[18ch]">Registro rifiuti, RENTRI e radiazioni: a norma lavorando.</h2>
+                <h2 className="scopri-h2 max-w-[18ch]">Registro rifiuti, RENTRI e radiazioni: tutto a norma.</h2>
                 <p className="mt-5 max-w-[52ch] text-[18px] leading-[1.6] text-ink-2">
                   Con il gestionale per autodemolizioni ogni gesto in piazzale diventa la riga di registro, il passo della pratica o il promemoria che la legge ti chiede.
                   Perciò nessuno ricopia niente la sera in ufficio.
