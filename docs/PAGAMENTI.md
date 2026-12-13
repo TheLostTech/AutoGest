@@ -52,6 +52,16 @@ Passi da fare una volta, nella dashboard:
 - [ ] Portale clienti: attivi metodo di pagamento, fatture, dati di fatturazione e disdetta a fine periodo. Il cambio di prodotto resta spento.
 - [ ] Copia la chiave `sk_test_…` in `STRIPE_SECRET_KEY` (mai nel codice).
 
+## Conto live (dal 13/12/2026)
+
+Conto **Lostar srls** (`acct_1TT0kgAq3HCB9mJS`), pagamenti e payout attivi. Preparato così:
+
+- Prodotti «Piazzale Magazzino/Pratiche/Ambiente/Banco» e i loro 8 prezzi, creati con `scripts/stripe-listino.ts --crea` (senza argomenti controlla e basta: va rilanciato a ogni cambio del listino).
+- Chiave «Piazzale produzione» (accesso completo tranne operazioni sensibili) in `STRIPE_SECRET_KEY`, `STRIPE_LIVE=1`: solo nell'ambiente Production di Vercel. Le anteprime restano sulla sandbox.
+- Webhook `we_1UmLJxAq3HCB9mJSaZaNYfkX` su `https://miopiazzale.it/api/stripe/webhook` con i sei eventi qui sotto (senza l'orologio di prova), segreto in `STRIPE_WEBHOOK_SECRET`.
+- Portale clienti predefinito `bpc_1UmLKeAq3HCB9mJSXpSWatkT`: nome, email, indirizzo e partita IVA; carta; fatture; disdetta a fine periodo senza rimborso proporzionale; niente cambio di piano né sospensione; link a /privacy e /condizioni.
+- Recupero dei ricavi: Smart Retries fino a 8 volte in 2 settimane, poi abbonamento annullato; email di Stripe per carta rifiutata e carta in scadenza (pagina di Stripe).
+
 ## Avvisi (webhook) in locale
 
 Il tunnel rapido (`scripts/presentazione.sh`, trycloudflare.com) cambia indirizzo a ogni avvio: non esiste un endpoint fisso da registrare in dashboard. In locale si usa Stripe CLI:
@@ -104,7 +114,7 @@ Con le chiavi di prova ogni cliente Stripe nasce dentro un orologio di prova (te
 - **Cliente cancellato su Stripe.** Se il cliente, l'abbonamento o l'orologio di prova non esistono più (cancellati dalla dashboard), la sincronizzazione non sbaglia a ogni giro: l'azienda resta senza abbonamenti (scaduta se aveva pagato, altrimenti nuova) e il prossimo Checkout crea un cliente nuovo.
 - **Aziende di prova e chiavi vere.** Le aziende create con le chiavi di prova non si sincronizzano con le chiavi live (i loro id non esistono lì): se mai pagate si riparte da zero, se già pagate l'app rifiuta e serve l'assistenza. Le aziende di prova e i loro clienti Stripe non si eliminano (rimandato).
 - **Abbonamenti pagati con le carte di prova.** Con la registrazione libera, in un ambiente con le chiavi di prova chiunque può «pagare» con la carta 4242: l'abbonamento resta `attivo` con `prova: true`. Con le chiavi live non vale: `valeNellAmbiente` (`src/lib/stripe/chiavi.ts`, applicata in `leggiAbbonamento`) lo legge come `scaduto`, e lo spostamento degli strumenti di prova non conta più. Le aziende ancora in prova gratuita restano in prova. In produzione non vanno comunque messe le chiavi di prova.
-- **Portale e riscossione come dicono le condizioni (da fare, prima delle chiavi vere).** `/condizioni` promette: disdetta che vale alla fine del periodo pagato, nessun rimborso della parte non usata, e dopo un pagamento non riuscito tentativi di Stripe con le sue email e poi fine dell'abbonamento (stato `scaduto`, gestionale bloccato). La route del portale (`api/abbonamento/portale`) non passa una `configuration`: vale quella predefinita della dashboard, che va impostata così (disdetta «at period end», niente rimborso proporzionale) o creata nel codice e passata alla sessione. In Billing → Riscossione vanno impostati i nuovi tentativi, le email di Stripe per i pagamenti non riusciti e, alla fine, l'annullamento dell'abbonamento (non «lascia scaduto»). Il rimborso in proporzione per chi recede per una modifica in peggio o un nuovo sub-responsabile si fa a mano dalla dashboard.
+- **Portale e riscossione come dicono le condizioni (fatto sul conto live il 13/12, vedi sopra).** `/condizioni` promette: disdetta che vale alla fine del periodo pagato, nessun rimborso della parte non usata, e dopo un pagamento non riuscito tentativi di Stripe con le sue email e poi fine dell'abbonamento (stato `scaduto`, gestionale bloccato). La route del portale (`api/abbonamento/portale`) non passa una `configuration`: vale quella predefinita della dashboard, che va impostata così (disdetta «at period end», niente rimborso proporzionale) o creata nel codice e passata alla sessione. In Billing → Riscossione vanno impostati i nuovi tentativi, le email di Stripe per i pagamenti non riusciti e, alla fine, l'annullamento dell'abbonamento (non «lascia scaduto»). Il rimborso in proporzione per chi recede per una modifica in peggio o un nuovo sub-responsabile si fa a mano dalla dashboard.
 - **Rimandato:** recupero password, inviti ai dipendenti per email, ricevute nostre; codici sconto, prezzo "Completo"; chiavi live e endpoint definitivo.
 
 ## Prova completa
