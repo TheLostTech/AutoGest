@@ -60,6 +60,7 @@ Conto **Lostar srls** (`acct_1TT0kgAq3HCB9mJS`), pagamenti e payout attivi. Prep
 - Chiave «Piazzale produzione» (accesso completo tranne operazioni sensibili) in `STRIPE_SECRET_KEY`, `STRIPE_LIVE=1`: solo nell'ambiente Production di Vercel. Le anteprime restano sulla sandbox.
 - Webhook `we_1UmLJxAq3HCB9mJSaZaNYfkX` su `https://miopiazzale.it/api/stripe/webhook` con i sei eventi qui sotto (senza l'orologio di prova), segreto in `STRIPE_WEBHOOK_SECRET`.
 - Portale clienti predefinito `bpc_1UmLKeAq3HCB9mJSXpSWatkT`: nome, email, indirizzo e partita IVA; carta; fatture; disdetta a fine periodo senza rimborso proporzionale; niente cambio di piano né sospensione; link a /privacy e /condizioni.
+- Profilo del conto (era nato per Futuwork): voce sull'estratto conto `MIOPIAZZALE` (abbreviata `PIAZZALE`), sito `https://miopiazzale.it`, descrizione del prodotto su Piazzale (14/12).
 - Recupero dei ricavi: Smart Retries fino a 8 volte in 2 settimane, poi abbonamento annullato; email di Stripe per carta rifiutata e carta in scadenza (pagina di Stripe).
 
 ## Avvisi (webhook) in locale
