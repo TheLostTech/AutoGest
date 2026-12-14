@@ -256,7 +256,7 @@ export default function ScopriPage() {
                   Perciò nessuno ricopia niente la sera in ufficio.
                 </p>
                 <p className="mt-4 max-w-[52ch] text-[18px] leading-[1.6] text-ink-2">
-                  Inoltre le scadenze le conta il gestionale e ti avvisa prima, non dopo. Così tu lavori e, quando arriva un controllo, è già tutto in ordine.
+                  Inoltre le scadenze le conta il gestionale e ti avvisa prima, non dopo. Così tu lavori e, quando arriva un controllo, hai già le carte pronte.
                 </p>
               </div>
               <Registro />
