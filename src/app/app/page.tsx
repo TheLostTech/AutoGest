@@ -3,10 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Download, Smartphone } from "lucide-react";
-import { BRAND, PRODUTTORE } from "@/lib/config";
+import { BRAND } from "@/lib/config";
 import { COPERTINA } from "@/lib/copertina";
+import { GIORNI_PROVA } from "@/lib/abbonamento";
 import { dataLunga } from "@/lib/news";
-import { AGGIORNATO, APK, CONTATTI, DatiStrutturati, HOME, Piede, ROBOTS_PUBBLICO, SITO, Testata, grafo } from "@/components/sito/Sito";
+import { AGGIORNATO, APK, REGISTRAZIONE, DatiStrutturati, HOME, Piede, ROBOTS_PUBBLICO, SITO, Testata, grafo } from "@/components/sito/Sito";
 import "../gestionale-autodemolizioni/scopri.css";
 
 // L'app Android: stessa Piazzale del computer, con fotocamera, foto e stampa dal piazzale.
@@ -138,10 +139,10 @@ export default async function AppPage() {
               <p id="solo-aziende" className="mt-6 max-w-[56ch] scroll-mt-6 rounded-md border border-hair bg-label p-4 text-[16px] leading-[1.6] text-ink-2">
                 <b className="text-ink">L&apos;app si scarica con l&apos;account della tua azienda.</b> Se ce l&apos;hai già, tocca il pulsante: ti chiediamo di accedere e
                 poi lo scarico parte da solo. Se invece non ce l&apos;hai,{" "}
-                <a href={CONTATTI} target="_blank" rel="noopener" className="font-semibold text-band underline">
-                  contatta {PRODUTTORE.nome}
-                </a>{" "}
-                e attiviamo la tua azienda.
+                <a href={REGISTRAZIONE} className="font-semibold text-band underline">
+                  registra la tua azienda
+                </a>
+                : hai {GIORNI_PROVA} giorni gratis con tutti i moduli.
               </p>
             </div>
             <div className="hidden justify-self-center rounded-md border border-hair bg-label p-6 text-center md:block">

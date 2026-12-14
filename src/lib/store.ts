@@ -11,6 +11,8 @@ import { datiCompleti, datiRifiuto, movesForBonifica, movesForIntake, stockByEer
 import { differenzaPesata } from "./stime";
 import { DEFAULT_LISTINI, onlinePrice, type Listino } from "./pricing";
 import { typeById } from "./catalog";
+import { colorePezzo } from "./colore";
+import { piantinaDi, problemi, pezziSenzaPosto, spiegaSenzaPosto, type Piantina } from "./piantina";
 import { GPSR_ERRORE, categoriaEbayDa, gpsrAfterVehicleChange, gpsrBlocksEbay, groupKey, listingFieldsChanged, listingOf, missingNote, partsOf, pickForSale, placementFor, quantityOf } from "./annunci";
 import { buildAnnuncio, fieldsFromPart, gpsrOf, type BozzaAnnuncio } from "./annuncio-build";
 import { isShippable } from "./spedizione";
@@ -41,7 +43,7 @@ import type {
 import { euro, publishChecks } from "./logic";
 import { assestaPezzi, collocaPezzoInAnnuncio, ordineNegozio, pagaOrdine, ricalcolaAnnuncio } from "./negozio-ordine";
 import { canTransmit, currentKg, firNumberTaken, isDraft, missingFields, monthLabel, nextRegisterNumber, normalizzaMovimenti, periodsOf } from "./periodo";
-import { MODULI, ORDINE_MODULI, type Modulo, type StatoModulo } from "./moduli";
+import { MODULI, moduliIniziali, ORDINE_MODULI, type Modulo, type StatoModulo } from "./moduli";
 import { bonificaRegistrabile, datiRegistroErrori, normCf, statoDatiRegistro, type DatiRegistro } from "./dati-registro";
 
 // Chi sta usando questo dispositivo: arriva dalla sessione (mai dai dati salvati nel browser).
@@ -92,7 +94,8 @@ interface Actions {
   setRole: (r: Role) => void;
   /** Dalla sessione: chi è, quali ruoli può usare. Il ruolo attivo resta uno di quelli permessi. */
   /** Azienda vera: parte da un archivio vuoto, mai dai dati demo. */
-  avviaVuoto: () => void;
+  /** Archivio vuoto di un'azienda vera, prima della prima lettura: `registrata` parte con il solo Magazzino */
+  avviaVuoto: (registrata?: boolean) => void;
   setSessione: (operatore: Operatore | null, ruoliPermessi: Role[]) => void;
   setActiveVehicle: (id?: string) => void;
   addVehicle: (v: Omit<Vehicle, "id" | "createdBy" | "intakeAt">) => string;
@@ -156,6 +159,8 @@ interface Actions {
   cancelQuote: (docId: string) => void;
   saveListini: (l: Listino[]) => void;
   addWarehouse: (w: Warehouse) => void;
+  /** Salva la piantina disegnata: rifiutata se ha problemi o se toglie un posto con pezzi sopra */
+  savePiantina: (mag: string, piantina: Piantina) => Result;
   closeCount: (c: Omit<InventoryCount, "id" | "at" | "by">) => string;
   log: (e: Omit<AuditEvent, "id" | "at" | "user" | "role" | "device"> & Partial<Pick<AuditEvent, "user" | "role" | "device">>) => void;
   setModulo: (id: Modulo, attivo: boolean) => void;
@@ -308,7 +313,7 @@ export const useStore = create<State & Actions>()(
 
       // ——— Annunci ———
       const shipOf = (p: Part) => isShippable(p, typeById(p.typeId).shippable);
-      const keyOf = (p: Part) => groupKey(p, shipOf(p));
+      const keyOf = (p: Part) => groupKey(p, shipOf(p), colorePezzo(p, get().vehicles.find((v) => v.id === p.vehicleId)));
       // Dati del pezzo che decidono l'annuncio: se cambiano, il pezzo può dover cambiare annuncio
       const sigOf = (p: Part) => JSON.stringify([p.typeId, p.oem ?? "", p.oemVerified, p.side ?? "", p.condition, shipOf(p)]);
       const annuncioEvent = (aid: string, action: string, detail?: string, actor?: Actor) => event({ entity: "annuncio", entityId: aid, action, detail, ...actor });
@@ -355,7 +360,8 @@ export const useStore = create<State & Actions>()(
       return {
         ...initial(),
         setRole: (role) => set((s) => (s.ruoliPermessi.includes(role) ? { role } : s)),
-        avviaVuoto: () => set({ ...(statoVuoto({ listini: DEFAULT_LISTINI, warehouses: WAREHOUSES }) as unknown as Partial<State>), activeVehicleId: undefined }),
+        avviaVuoto: (registrata = false) =>
+          set({ ...(statoVuoto({ listini: DEFAULT_LISTINI, warehouses: WAREHOUSES }) as unknown as Partial<State>), moduli: moduliIniziali(registrata), activeVehicleId: undefined }),
         setSessione: (operatore, ruoliPermessi) =>
           set((s) => ({ operatore, ruoliPermessi, role: ruoliPermessi.includes(s.role) || ruoliPermessi.length === 0 ? s.role : ruoliPermessi[0] })),
         setActiveVehicle: (id) => set({ activeVehicleId: id }),
@@ -388,7 +394,7 @@ export const useStore = create<State & Actions>()(
           set((s) => ({
             vehicles: s.vehicles.map((x) =>
               x.id === vehicleId
-                ? { ...x, conferente: { tipo: x.conferente?.tipo ?? "privato", nome, cf, documento: x.conferente?.documento }, dossier: { ...x.dossier, number: numero }, presaInCarico: { at: data, by: nomeOperatore(get().operatore) } }
+                ? { ...x, conferente: { ...x.conferente, tipo: x.conferente?.tipo ?? "privato", nome, cf }, dossier: { ...x.dossier, number: numero }, presaInCarico: { at: data, by: nomeOperatore(get().operatore) } }
                 : x,
             ),
           }));
@@ -424,6 +430,17 @@ export const useStore = create<State & Actions>()(
           const changed = listingFieldsChanged(prev, next);
           if (!changed.text) return;
           const aids = [...new Set(get().parts.filter((p) => p.vehicleId === id && p.annuncioId).map((p) => p.annuncioId!))];
+          // Colore cambiato: la caratteristica «Colore» degli annunci dei pezzi verniciati segue il veicolo
+          if ((prev.color ?? "") !== (next.color ?? ""))
+            set((st) => ({
+              annunci: st.annunci.map((a) => {
+                if (!aids.includes(a.id)) return a;
+                const { Colore: _vecchio, ...resto } = a.caratteristiche;
+                void _vecchio;
+                const colore = colorePezzo(a, next);
+                return { ...a, caratteristiche: colore ? { ...resto, Colore: colore } : resto };
+              }),
+            }));
           if (changed.gpsr)
             set((st) => ({
               annunci: st.annunci.map((a) => {
@@ -475,7 +492,7 @@ export const useStore = create<State & Actions>()(
               push(annuncioEvent(a.id, "Pezzo uscito dall'annuncio", `${id} · dati cambiati: torna in coda`));
             } else if (keyChanged) {
               const f = fieldsFromPart(next, get().vehicles);
-              const generated = ["Tipo", "Marca", "Numero ricambio produttore", "Posizionamento sul veicolo"];
+              const generated = ["Tipo", "Marca", "Codice motore", "Colore", "Numero ricambio produttore", "Posizionamento sul veicolo"];
               const kept = Object.fromEntries(Object.entries(a.caratteristiche).filter(([k]) => !generated.includes(k)));
               set((s) => ({ annunci: s.annunci.map((x) => (x.id === a.id ? { ...x, ...f, caratteristiche: { ...kept, ...f.caratteristiche } } : x)) }));
               push(annuncioEvent(a.id, "Dati dell'annuncio aggiornati", `da ${id}`));
@@ -499,7 +516,7 @@ export const useStore = create<State & Actions>()(
 
         setLocation: (id, loc) => {
           const p = get().parts.find((x) => x.id === id);
-          set((s) => ({ parts: s.parts.map((x) => (x.id === id ? { ...x, location: loc, missingSince: undefined } : x)) }));
+          set((s) => ({ parts: s.parts.map((x) => (x.id === id ? { ...x, location: loc, posatoAt: now(), missingSince: undefined } : x)) }));
           push(event({ entity: "ricambio", entityId: id, action: p?.location ? "Ricambio spostato" : "Posizione assegnata", detail: p?.location ? `${locToString(p.location)} → ${locToString(loc)}` : locToString(loc) }));
           placePart(id);
         },
@@ -1164,6 +1181,20 @@ export const useStore = create<State & Actions>()(
         addWarehouse: (w) => {
           set((s) => ({ warehouses: [...s.warehouses, w] }));
           push(event({ entity: "regola", entityId: `MAG-${w.id}`, action: "Magazzino creato", detail: w.corsie ? `${w.name} · ${w.corsie} corsie × ${w.scaffali} scaffali × ${w.ripiani.length} ripiani` : `${w.name} · ubicazioni libere` }));
+        },
+
+        savePiantina: (mag, piantina) => {
+          const w = get().warehouses.find((x) => x.id === mag);
+          if (!w) return { ok: false, error: "Magazzino non trovato" };
+          const errori = problemi(piantina);
+          if (errori.length) return { ok: false, error: errori[0] };
+          const senza = pezziSenzaPosto(mag, piantinaDi(w, get().parts), piantina, get().parts);
+          if (senza.length) return { ok: false, error: spiegaSenzaPosto(senza) };
+          set((s) => ({ warehouses: s.warehouses.map((x) => (x.id === mag ? { ...x, piantina } : x)) }));
+          const sc = piantina.elementi.filter((e) => e.tipo === "scaffale").length;
+          const fi = piantina.elementi.length - sc;
+          push(event({ entity: "regola", entityId: `MAG-${mag}`, action: "Piantina del magazzino salvata", detail: `${w.name} · ${sc === 1 ? "1 scaffale" : `${sc} scaffali`} · ${fi === 1 ? "1 fila" : `${fi} file`}` }));
+          return { ok: true, value: undefined };
         },
 
         closeCount: (c) => {

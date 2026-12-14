@@ -1,5 +1,22 @@
 // Pagine che si aprono senza accesso. Puro: lo usano il proxy, il caricamento del client e la sincronizzazione.
-const PUBBLICI = ["/accesso", "/demo", "/negozio", "/ebay-simulato", "/scopri", "/gestionale-autodemolizioni", "/news", "/app"];
+// L'ultimo è il percorso di BotID di Vercel (botid/next/config lo gira a Vercel): il controllo dei robot sulla
+// registrazione lo usa prima dell'accesso, quindi non va mandato alla pagina di accesso.
+const PUBBLICI = [
+  "/accesso",
+  "/demo",
+  "/registrati",
+  // Conferma dell'email del titolare: si apre dal link dell'email, prima di poter entrare
+  "/conferma",
+  "/condizioni",
+  "/privacy",
+  "/negozio",
+  "/ebay-simulato",
+  "/scopri",
+  "/gestionale-autodemolizioni",
+  "/news",
+  "/app",
+  "/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3",
+];
 // /app/scarica è sotto /app ma controlla da sé l'accesso: l'app Android la scarica solo chi ha un'azienda registrata
 // manifest.webmanifest: il telefono lo legge prima dell'accesso, per installare l'app dalla schermata Home
 const FILE_PUBBLICI = ["/robots.txt", "/sitemap.xml", "/llms.txt", "/favicon.ico", "/manifest.webmanifest", "/icon.svg"];

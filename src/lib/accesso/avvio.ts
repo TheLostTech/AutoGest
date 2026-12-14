@@ -1,5 +1,7 @@
 // Avvio della piattaforma (chiamato una volta da instrumentation.ts): tabelle, azienda demo con i suoi utenti,
 // passaggio dei dati di prima, primo super admin. Ogni passo si può ripetere senza duplicare nulla.
+// Con il deposito Supabase (cloud) solo tabelle (Better Auth e dati) e super admin: niente azienda demo, niente dati
+// di prima, nessun file scritto (il disco non c'è o non è condiviso tra le istanze).
 // Solo server.
 import { randomBytes, randomInt } from "node:crypto";
 import { copyFile, cp, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
@@ -10,12 +12,15 @@ import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { SEGRETO_DI_PROVA } from "@/lib/auth/segreto";
 import { auth } from "@/lib/auth/server";
 import { creaStatoAzienda } from "@/lib/archivio-azienda";
+import { pool } from "@/lib/db/pool";
+import { preparaSchema, proteggiTabelle } from "@/lib/db/schema";
+import { sceltaDeposito } from "@/lib/deposito";
 import { DEFAULT_LISTINI } from "@/lib/pricing";
 import { buildSeed } from "@/lib/seed";
 import { DATA_DIR, cartellaAzienda } from "@/lib/server-data";
 import { WAREHOUSES } from "@/lib/warehouse";
 import { creaAzienda, creaMembro } from "@/lib/piattaforma/crea";
-import { segnaPiattaformaNonPronta } from "./pronta";
+import { eUltimoAvvio, nuovoAvvio, segnaPiattaformaNonPronta } from "./pronta";
 import { UTENTI_DEMO } from "./demo-utenti";
 
 const eDemo = (metadata: unknown): boolean => {
@@ -195,20 +200,31 @@ async function ricifraDueFattori(c: AuthContext) {
   }
 }
 
-export async function avviaPiattaforma(): Promise<void> {
+/** true se l'avvio è riuscito. Non lancia mai: su errore la piattaforma resta "non pronta" (pronta.ts la riprova). */
+export async function avviaPiattaforma(): Promise<boolean> {
+  const mio = nuovoAvvio();
   try {
     const { runMigrations } = await getMigrations(auth.options);
     await runMigrations();
     const c = (await auth.$context) as unknown as AuthContext;
     await ricifraDueFattori(c);
 
-    const demo = await aziendaDemo(c);
-    if (demo && !demo.preparata) await preparaDemo(c, demo.id);
+    if (sceltaDeposito(process.env) === "supabase") {
+      await preparaSchema(pool());
+      // Dopo le migrazioni e lo schema: RLS e niente permessi per le chiavi pubbliche su ogni tabella di public
+      await proteggiTabelle(pool());
+    } else {
+      const demo = await aziendaDemo(c);
+      if (demo && !demo.preparata) await preparaDemo(c, demo.id);
+    }
     await superadmin(c);
     segnaPiattaformaNonPronta(false);
+    return true;
   } catch (e) {
-    segnaPiattaformaNonPronta(true);
-    console.error("[avvio] avvio della piattaforma non riuscito: le API rispondono 503 finché non si risolve.", e);
+    // Un avvio appeso che fallisce quando ne è già partito un altro non decide più lo stato: lo decide l'ultimo
+    if (eUltimoAvvio(mio)) segnaPiattaformaNonPronta(true);
+    console.error("[avvio] avvio della piattaforma non riuscito: le API rispondono 503 e l'avvio si riprova (al massimo ogni 30 secondi).", e);
+    return false;
   }
 }
 

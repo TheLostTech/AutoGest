@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   EBAY_CATEGORY_QUERY,
+  aspectsFor,
   buildDescription,
   buildTitle,
   compatVehicles,
@@ -118,4 +119,9 @@ test("generateText unisce titolo e descrizione", () => {
   const r = generateText({ ...desc, tipo: "Faro anteriore", marca: "Fiat", oem: "123", anno: 2014 });
   assert.ok(r.titolo.endsWith("usato"));
   assert.ok(r.descrizione.includes("Pezzo controllato e catalogato con codice univoco"));
+});
+
+test("il codice motore del veicolo (P.5) va tra le caratteristiche dell'annuncio, solo se c'è", () => {
+  assert.equal(aspectsFor({ tipo: "Alternatore", marca: "Fiat", motore: "188A7000" })["Codice motore"], "188A7000");
+  assert.ok(!("Codice motore" in aspectsFor({ tipo: "Alternatore", marca: "Fiat" })));
 });

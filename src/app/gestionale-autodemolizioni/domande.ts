@@ -2,7 +2,8 @@
 // Domande come le farebbe un demolitore su Google o a un assistente vocale; la prima frase di ogni risposta risponde
 // da sola (la leggono motori e assistenti AI). Prezzi e moduli dal listino.
 // Regola: qui si scrive solo quello che il gestionale fa davvero. Gli invii a RENTRI e RVFU restano a nome del demolitore.
-import { BRAND, PRODUTTORE } from "@/lib/config";
+import { BRAND } from "@/lib/config";
+import { GIORNI_PROVA } from "@/lib/abbonamento";
 import { COMMISSIONE_ONLINE, LISTINO, euro } from "@/lib/listino";
 
 const alMese = (m: keyof typeof LISTINO) => `${LISTINO[m].nome} ${euro(LISTINO[m].mese)}`;
@@ -48,7 +49,7 @@ export const DOMANDE: Domanda[] = [
   },
   {
     d: "Come attivo il gestionale per autodemolizioni?",
-    r: `Contatti ${PRODUTTORE.nome}, che attiva l'account della tua azienda. Poi crei gli accessi dei dipendenti e parti dal primo veicolo.`,
-    link: { href: PRODUTTORE.sito, testo: `Contatta ${PRODUTTORE.nome}` },
+    r: `Ti registri dal sito e confermi l'email. Poi hai ${GIORNI_PROVA} giorni con tutti i moduli accesi, senza carta; alla fine scegli i moduli e paghi solo quelli.`,
+    link: { href: "/registrati", testo: "Registrati gratis" },
   },
 ];

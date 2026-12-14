@@ -49,3 +49,19 @@ test("azienda non demo: nessun ordine e nessun pagamento (403 prima di ogni rise
   assert.deepEqual(decidiPagamento(true), { ok: true });
   assert.deepEqual(decidiPagamento(false), { ok: false, stato: 403, error: "Pagamento online non ancora attivo" });
 });
+
+test("negozio di prova: l'ultima azienda registrata, solo con NEGOZIO_PROVA=1 e mai in produzione", async () => {
+  const { aziendaNegozioProva } = await import("./negozio-regole.ts");
+  const righe = [
+    { id: "demo", createdAt: new Date("2026-12-01T10:00:00Z"), metadata: '{"demo":true}' },
+    { id: "vecchia", createdAt: new Date("2026-11-26T18:40:00Z"), metadata: '{"demo":false,"registrata":true}' },
+    { id: "nuova", createdAt: "2026-12-02T15:00:00.000Z", metadata: { demo: false, registrata: true } },
+    { id: "rotta", createdAt: new Date("2026-12-03T10:00:00Z"), metadata: "{non json" },
+  ];
+  assert.equal(aziendaNegozioProva(righe, { NEGOZIO_PROVA: "1", VERCEL_ENV: "preview" }), "nuova");
+  assert.equal(aziendaNegozioProva(righe, { NEGOZIO_PROVA: "1" }), "nuova");
+  assert.equal(aziendaNegozioProva(righe, { NEGOZIO_PROVA: "1", VERCEL_ENV: "production" }), null);
+  assert.equal(aziendaNegozioProva(righe, { VERCEL_ENV: "preview" }), null);
+  assert.equal(aziendaNegozioProva(righe, { NEGOZIO_PROVA: "si" }), null);
+  assert.equal(aziendaNegozioProva(righe.slice(0, 1), { NEGOZIO_PROVA: "1" }), null);
+});

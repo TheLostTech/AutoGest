@@ -228,7 +228,7 @@ export function togliDallaRichiesta(v: Vehicle): Modifica | undefined {
 export function registraRadiazione(
   vehicles: Vehicle[],
   lotto: string,
-  esito: { data: string; estremi: string; ricevuta?: string; ricevute?: Record<string, string>; nonRadiati?: string[]; nota?: string },
+  esito: { data: string; estremi: string; ricevuta?: string; pagamento?: string; ricevute?: Record<string, string>; nonRadiati?: string[]; nota?: string },
   ora = new Date(),
 ): Esito<Modifica[]> {
   const veicoli = vehicles.filter((v) => v.radiazione?.lotto === lotto && v.radiazione.stato === "richiesta");
@@ -263,6 +263,7 @@ export function registraRadiazione(
                 estremi: esito.ricevute?.[v.id]?.trim() || estremi,
                 estremiIstanza: estremi,
                 ricevuta: esito.ricevuta ?? v.radiazione!.ricevuta,
+                pagamento: esito.pagamento ?? v.radiazione!.pagamento,
               },
               dossier: { ...v.dossier, status: "completata" },
             },

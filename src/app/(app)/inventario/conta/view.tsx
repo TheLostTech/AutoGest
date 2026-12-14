@@ -7,7 +7,7 @@ import { ArrowLeft, Camera, Check, Loader2, Printer, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CONDITIONS, PART_TYPES, sidesFor, typeById } from "@/lib/catalog";
 import { savePhoto, identifyFromPhoto } from "@/lib/services";
-import { locLong, locToString, sameRipiano } from "@/lib/warehouse";
+import { isPila, locLong, locToString, sameRipiano } from "@/lib/warehouse";
 import { Button, Empty, Field, Notice, PartImage } from "@/components/ui";
 import type { Condition, Location, Part } from "@/lib/types";
 import { ShippingChoice } from "@/components/ShippingChoice";
@@ -35,12 +35,12 @@ function Conta() {
   const [added, setAdded] = useState<string[]>([]);
   const [closed, setClosed] = useState<string | null>(null);
 
-  if (!w || !loc.corsia || !loc.scaffale || !loc.ripiano) return <Empty title="Ripiano non trovato">Torna all&apos;inventario e scegli uno scaffale.</Empty>;
+  if (!w || !loc.corsia || !loc.scaffale || (!loc.ripiano && !isPila(loc))) return <Empty title="Ripiano non trovato">Torna all&apos;inventario e scegli uno scaffale.</Empty>;
   const existing = parts.filter((p) => sameRipiano(p.location, loc.mag, loc.corsia, loc.scaffale, loc.ripiano) && p.status !== "venduto" && p.status !== "scartato" && !added.includes(p.id));
   const unchecked = existing.filter((p) => mark[p.id] === undefined).length;
   const found = existing.filter((p) => mark[p.id] === true).map((p) => p.id);
   const missing = existing.filter((p) => mark[p.id] === false).map((p) => p.id);
-  const code = `${loc.mag}/${loc.corsia}-${loc.scaffale}-${loc.ripiano}`;
+  const code = locToString(loc);
   const back = `/inventario/${encodeURIComponent(w.id)}`;
 
   if (closed)

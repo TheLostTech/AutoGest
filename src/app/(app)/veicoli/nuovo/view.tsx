@@ -11,6 +11,8 @@ import { PLATFORMS } from "@/lib/catalog";
 import { pesoDiverso } from "@/lib/stime";
 import { savePhoto, lookupPlate, OCR_SAMPLES, PLATE_RE, simulateOcr, VIN_RE, type OcrResult } from "@/lib/services";
 import { useModuli } from "@/lib/use-moduli";
+import { normColore } from "@/lib/colore";
+import { SceltaColore } from "@/components/SceltaColore";
 
 // Ogni «Nuovo ingresso» parte da un modulo vuoto: senza, ricompariva il veicolo appena registrato
 export default function Page() {
@@ -38,10 +40,13 @@ function NuovoVeicolo() {
   const [simulateFail, setSimulateFail] = useState(false);
   const [f, setF] = useState({ make: "", model: "", version: "", platform: "", year: "", fuel: "Benzina", vin: "", color: "", km: "", weight: "", massa: "", motore: "", tipo: "", notes: "" });
   const [touched, setTouched] = useState(false);
+  // Dopo "Registra ingresso" il veicolo è già nell'elenco mentre si apre la sua scheda: senza questo, per un attimo
+  // la pagina lo trovava come doppione di sé stesso e diceva "Veicolo già presente".
+  const [registrato, setRegistrato] = useState(false);
 
   const normPlate = plate.replace(/\s+/g, "").toUpperCase();
-  const dup = normPlate ? vehicles.find((v) => v.plate === normPlate) : undefined;
-  const dupVin = f.vin ? vehicles.find((v) => v.vin === f.vin.toUpperCase()) : undefined;
+  const dup = !registrato && normPlate ? vehicles.find((v) => v.plate === normPlate) : undefined;
+  const dupVin = !registrato && f.vin ? vehicles.find((v) => v.vin === f.vin.toUpperCase()) : undefined;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
   async function onPhoto(file?: File) {
@@ -81,7 +86,8 @@ function NuovoVeicolo() {
 
   function save() {
     setTouched(true);
-    if (!canSave) return;
+    if (!canSave || registrato) return;
+    setRegistrato(true);
     const id = addVehicle({
       plate: normPlate,
       vin: f.vin.toUpperCase(),
@@ -96,7 +102,7 @@ function NuovoVeicolo() {
       massaLibretto: f.massa ? Number(f.massa) : undefined,
       codiceMotore: f.motore.trim().toUpperCase() || undefined,
       tipoVariante: f.tipo.trim() || undefined,
-      color: f.color,
+      color: normColore(f.color),
       dossier: { number: "", kind: "Certificato di Rottamazione Digitale", status: "da registrare" },
       verification: verified ? "verificato" : "da verificare",
       work: "accettato",
@@ -173,6 +179,7 @@ function NuovoVeicolo() {
           {lookupState === "notfound" && <Notice tone="warn">Nessun risultato per <span className="code font-bold">{normPlate}</span>. Compila a mano qui sotto: il veicolo resterà «da verificare».</Notice>}
           {lookupState === "error" && <Notice tone="danger">{lookupError}</Notice>}
 
+          {registrato && <Notice tone="ok">Ingresso registrato: apro la scheda del veicolo…</Notice>}
           {dup && (
             <Notice tone="danger">
               Veicolo già presente: <Link className="code font-bold underline" href={`/veicoli/${dup.id}`}>{dup.id}</Link> · {dup.make} {dup.model}, ingresso del {new Date(dup.intakeAt).toLocaleDateString("it-IT")}. Non è possibile registrarlo due volte.
@@ -218,6 +225,11 @@ function NuovoVeicolo() {
             <Field label="Tipo, variante, versione" hint="Campo D.2 del libretto: serve per la compatibilità dei pezzi">
               <input className="field code uppercase tracking-wide" value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value.toUpperCase().replace(/[^A-Z0-9 /.-]/g, "").replace(/\s+/g, " ") })} maxLength={32} placeholder="Es. 169 AXA1A 04B" autoComplete="off" />
             </Field>
+            <div className="sm:col-span-2">
+              <span className="mb-1.5 block text-sm font-semibold text-ink">Colore</span>
+              <SceltaColore key={lookupState} value={f.color} onChange={(color) => setF((x) => ({ ...x, color }))} />
+              <span className="mt-1 block text-sm text-ink-3">Lo ereditano porte, cofani, paraurti e gli altri pezzi verniciati: scheda, etichetta, ricerca e annunci.</span>
+            </div>
             <Field label="Chilometri">
               <input className="field code" inputMode="numeric" value={f.km} onChange={set("km")} />
             </Field>
@@ -257,7 +269,7 @@ function NuovoVeicolo() {
           {plateOk && <Plate plate={normPlate} size="sm" />}
           <span className={verified ? "font-semibold text-ok" : "font-semibold text-warn"}>{verified ? "Verificato" : "Sarà «da verificare»"}</span>
         </div>
-        <Button onClick={save} disabled={touched && !canSave} className="shrink-0">Registra ingresso</Button>
+        <Button onClick={save} disabled={registrato || (touched && !canSave)} className="shrink-0">{registrato ? "Registrato…" : "Registra ingresso"}</Button>
       </div>
     </div>
   );

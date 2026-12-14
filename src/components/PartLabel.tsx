@@ -6,6 +6,7 @@ import { Barcode, partPath, Qr, usePublicBase } from "./codes";
 import { typeById, CONDITIONS } from "@/lib/catalog";
 import { locToString } from "@/lib/warehouse";
 import type { Part, Vehicle } from "@/lib/types";
+import { colorePezzo } from "@/lib/colore";
 import { Logo } from "./Logo";
 
 // Firma del sistema: la scheda ricambio È l'etichetta che verrà stampata e applicata al pezzo.
@@ -13,6 +14,7 @@ export function PartLabel({ part, vehicle, size = "md", className = "" }: { part
   const t = typeById(part.typeId);
   const print = size === "print";
   const { base } = usePublicBase();
+  const colore = colorePezzo(part, vehicle);
   // Codici per la compatibilità e per vendere: P.5 e D.2 del libretto (dal veicolo) su una riga, OE del pezzo sotto
   type Codice = { sigla: string; valore: string };
   const libretto: Codice[] = [];
@@ -48,6 +50,8 @@ export function PartLabel({ part, vehicle, size = "md", className = "" }: { part
             <dd className="truncate">
               {part.condition} · {CONDITIONS[part.condition].label}
               {part.side ? ` · ${part.side}` : ""}
+              {/* Colore dei pezzi verniciati (porte, cofani, paraurti): in fondo allo stato, per non togliere spazio ai codici */}
+              {colore && <b className="font-bold text-ink"> · {colore}</b>}
             </dd>
             {righe.map(({ primo, accanto }) => (
               <Fragment key={primo.sigla}>

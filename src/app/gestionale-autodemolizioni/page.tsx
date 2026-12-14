@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { BRAND, PRODUTTORE } from "@/lib/config";
+import { GIORNI_PROVA } from "@/lib/abbonamento";
 import { ORDINE_MODULI } from "@/lib/moduli";
 import { LISTINO, euro } from "@/lib/listino";
 import { dataLunga } from "@/lib/news";
 import { ChevronDown, Download } from "lucide-react";
-import { AGGIORNATO, CONTATTI, DatiStrutturati, HOME, Piede, ROBOTS_PUBBLICO, SITO, Testata, grafo } from "@/components/sito/Sito";
+import { AGGIORNATO, CONTATTI, DatiStrutturati, HOME, Piede, REGISTRAZIONE, ROBOTS_PUBBLICO, SITO, Testata, grafo } from "@/components/sito/Sito";
+import { modalitaStripe } from "@/lib/stripe/server";
 import { EtichettaStampata, EtichettaPiccola, Percorso, VideoEtichetta } from "./parti";
 import { DOMANDE } from "./domande";
 import { Offerta } from "./offerta";
@@ -36,6 +40,13 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary_large_image" },
 };
+
+// Solo con le chiavi di prova di Stripe. Si legge alla richiesta (connection): il resto della pagina resta preparato.
+async function AvvisoProva() {
+  await connection();
+  if (modalitaStripe() !== "prova") return null;
+  return <p className="mt-2 text-[14px] text-ink-3">Ambiente di prova: nessun addebito vero</p>;
+}
 
 const FERMATE = [
   {
@@ -147,9 +158,9 @@ const GRUPPI = [
 ] as const;
 
 const ATTIVAZIONE = [
-  { titolo: "Ci contatti", testo: `Scrivi a ${PRODUTTORE.nome}: ti chiediamo quanti siete in azienda e quali moduli ti servono.` },
-  { titolo: "Attiviamo la tua azienda", testo: "Creiamo l'account dell'azienda. Poi gli accessi dei dipendenti li crei tu, uno per ruolo." },
-  { titolo: "Parti dal primo veicolo", testo: "Registri il primo veicolo e intanto vedi come lavora il gestionale sul tuo piazzale." },
+  { titolo: "Ti registri", testo: "Crei l'account della tua azienda dal sito e confermi l'email. Poi gli accessi dei dipendenti li crei tu, uno per ruolo." },
+  { titolo: `${GIORNI_PROVA} giorni con tutto`, testo: "Tutti i moduli sono accesi, senza carta. Intanto registri il primo veicolo e vedi come lavora il gestionale sul tuo piazzale." },
+  { titolo: "Scegli i moduli", testo: "Infine scegli i moduli che ti servono, al mese o all'anno, e paghi con carta. Così il gestionale resta aperto." },
 ] as const;
 
 // Il prodotto per i motori di ricerca e gli assistenti AI: un'offerta mensile per modulo, IVA esclusa
@@ -201,13 +212,14 @@ export default function ScopriPage() {
                 dei ricambi usati. Così tu lavori in piazzale e intanto registro e scadenze si compilano, senza ricopiare dati la sera.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
-                <a href={CONTATTI} target="_blank" rel="noopener" className="inline-flex h-14 items-center rounded-md bg-band px-6 text-[17px] font-semibold text-white hover:bg-band-deep">
-                  Contatta {PRODUTTORE.nome}
+                <a href={REGISTRAZIONE} className="inline-flex h-14 items-center rounded-md bg-band px-6 text-[17px] font-semibold text-white hover:bg-band-deep">
+                  Registrati gratis
                 </a>
                 <a href="#percorso" className="inline-flex h-14 items-center rounded-md border border-hair bg-label px-6 text-[17px] font-semibold text-ink hover:border-ink-3">
                   Guarda come funziona
                 </a>
               </div>
+              <p className="mt-3 text-[15px] font-semibold text-ink-2">{GIORNI_PROVA} giorni con tutto incluso, senza carta</p>
               <p className="mt-6 max-w-[52ch] text-[15px] text-ink-3">
                 Funziona nel browser: telefono in piazzale, computer al banco, pistola laser in magazzino. Inoltre sui telefoni Android c&apos;è{" "}
                 <Link href="/app" className="underline hover:text-ink">
@@ -215,6 +227,9 @@ export default function ScopriPage() {
                 </Link>
                 .
               </p>
+              <Suspense fallback={null}>
+                <AvvisoProva />
+              </Suspense>
             </div>
 
             <div className="[grid-area:etichetta]">
@@ -411,7 +426,15 @@ export default function ScopriPage() {
                 decidi tu.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
-                <a href={CONTATTI} target="_blank" rel="noopener" className="inline-flex h-14 items-center rounded-md bg-label px-6 text-[17px] font-semibold text-band hover:bg-band-tint">
+                <a href={REGISTRAZIONE} className="inline-flex h-14 items-center rounded-md bg-label px-6 text-[17px] font-semibold text-band hover:bg-band-tint">
+                  Registrati gratis
+                </a>
+                <a
+                  href={CONTATTI}
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex h-14 items-center rounded-md border border-white/40 px-6 text-[17px] font-semibold text-white hover:bg-white/10"
+                >
                   Contatta {PRODUTTORE.nome}
                 </a>
                 <Link

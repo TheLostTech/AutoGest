@@ -4,6 +4,7 @@ import { corsiaId, locToString, scaffaleId, warehouseFor } from "./warehouse";
 import { datiRifiuto, itemKg, movesForBonifica, movesForIntake, typicalBonifica } from "./ambiente";
 import { missingFields, monthKey } from "./periodo";
 import { groupKey } from "./annunci";
+import { colorePezzo } from "./colore";
 import { buildAnnuncio } from "./annuncio-build";
 import { isShippable } from "./spedizione";
 import { twinSource, withTwins } from "./seed-twins";
@@ -240,7 +241,7 @@ export function buildSeed() {
   const groups = new Map<string, Part[]>();
   const order: Part[][] = []; // ogni gruppo, e ogni pezzo senza chiave, diventa un annuncio
   for (const p of published) {
-    const key = groupKey(p, isShippable(p, typeById(p.typeId).shippable));
+    const key = groupKey(p, isShippable(p, typeById(p.typeId).shippable), colorePezzo(p, SEED_VEHICLES.find((v) => v.id === p.vehicleId)));
     const g = key ? groups.get(key) : undefined;
     if (g) g.push(p);
     else {

@@ -7,11 +7,12 @@ export function normalizeOem(oem: string): string {
 }
 
 /** Chiave di raggruppamento; senza codice verificato non c'è chiave. */
-export function groupKey(p: Part, shippable: boolean): string | undefined {
+// colore: quello che il pezzo verniciato eredita dal veicolo (colorePezzo): una porta rossa e una grigia non sono «uguali»
+export function groupKey(p: Part, shippable: boolean, colore?: string): string | undefined {
   if (!p.oemVerified || !p.oem) return undefined;
   const oem = normalizeOem(p.oem);
   if (!oem) return undefined;
-  return `${p.typeId}|${oem}|${p.side ?? "-"}|${p.condition}|${shippable ? "S" : "R"}`;
+  return `${p.typeId}|${oem}|${p.side ?? "-"}|${p.condition}|${shippable ? "S" : "R"}${colore ? `|${colore.toLowerCase()}` : ""}`;
 }
 
 export function partsOf(a: Annuncio, parts: Part[]): Part[] {
@@ -98,11 +99,11 @@ export function alignedPrice(p: Part, a: Annuncio | undefined): number | undefin
 
 /** Quali dati degli annunci cambiano con il veicolo d'origine: il testo (marca, modello, versione, anno, km) e il GPSR (marca, anno). */
 export function listingFieldsChanged(
-  prev: Pick<Vehicle, "make" | "model" | "version" | "year" | "km">,
-  next: Pick<Vehicle, "make" | "model" | "version" | "year" | "km">,
+  prev: Pick<Vehicle, "make" | "model" | "version" | "year" | "km" | "color">,
+  next: Pick<Vehicle, "make" | "model" | "version" | "year" | "km" | "color">,
 ): { text: boolean; gpsr: boolean } {
   const gpsr = prev.make !== next.make || prev.year !== next.year;
-  const text = gpsr || prev.model !== next.model || prev.version !== next.version || prev.km !== next.km;
+  const text = gpsr || prev.model !== next.model || prev.version !== next.version || prev.km !== next.km || (prev.color ?? "") !== (next.color ?? "");
   return { text, gpsr };
 }
 
