@@ -9,6 +9,7 @@ import { useModuli } from "@/lib/use-moduli";
 import { ModuloBloccato } from "./ModuloBloccato";
 import { useDeviceStorageFull, useStore } from "@/lib/store";
 import { RUOLO_LABEL } from "@/lib/accesso/ruoli";
+import { scritturaPersoneNegata } from "@/lib/accesso/persone-regole";
 import { esci, esciDallAssistenza, useSessione } from "@/lib/accesso/client";
 import { useSyncAvviso } from "@/lib/sync";
 import type { Role } from "@/lib/types";
@@ -16,7 +17,12 @@ import { BRAND, DEMO_NOTICE } from "@/lib/config";
 import { Logo } from "@/components/Logo";
 import { GlobalSearch } from "./GlobalSearch";
 import { LostarCredit } from "./Lostar";
-import { inviaInSospeso, resetShared } from "@/lib/sync";
+import { inAttesaDiPagamento, inviaInSospeso, resetShared } from "@/lib/sync";
+import { bloccato } from "@/lib/abbonamento";
+import { useAbbonamento } from "@/lib/use-abbonamento";
+import { useOra } from "@/lib/use-ora";
+import { RiquadroPagamento } from "./RiquadroPagamento";
+import { FasciaAbbonamento } from "./FasciaAbbonamento";
 import { useEbaySync } from "@/lib/ebay-sync";
 
 // Navigazione per aree di lavoro: poche voci, le sottosezioni compaiono solo dentro l'area aperta.
@@ -100,7 +106,10 @@ const AREAS: Area[] = [
     subs: [
       { href: "/impostazioni/collegamenti", label: "Collegamenti", roles: ["responsabile"] },
       { href: "/impostazioni/dispositivi", label: "Dispositivi", roles: ["responsabile"] },
+      { href: "/impostazioni/persone", label: "Persone", roles: ["responsabile"] },
       { href: "/impostazioni/moduli", label: "Moduli", roles: ["responsabile"] },
+      // Per tutti: chi sei ed «Elimina account» (richiesto da App Store e Google Play)
+      { href: "/account", label: "Il mio account", roles: ["accettazione", "smontatore", "magazziniere", "responsabile", "vendite", "consulente"] },
       // Portale del Trasporto (Ministero): certificato di rottamazione, radiazioni e comunicazioni col PRA.
       // Attenzione: senza «il» (portaledeltrasporto.it) è un sito di pubblicità, non quello ufficiale.
       { href: "https://www.ilportaledeltrasporto.it/web/ptr/", label: "Portale del Trasporto", roles: ["responsabile"], esterno: true },
@@ -151,6 +160,18 @@ const MOBILE_TABS: Record<Role, Tab[]> = {
   ],
 };
 
+// Le modifiche aspettano il pagamento (rifiuto 402 del server): lo dice la sincronizzazione, che non manda eventi.
+// Si rilegge ogni 2 secondi.
+function useAttesaPagamento(): boolean {
+  const [attesa, setAttesa] = useState(false);
+  useEffect(() => {
+    const leggi = () => setAttesa(inAttesaDiPagamento());
+    const t = setInterval(leggi, 2000);
+    leggi();
+    return () => clearInterval(t);
+  }, []);
+  return attesa;
+}
 // Chi tocca pezzi e scaffali ha Scansiona come tasto principale, al centro della barra inferiore.
 // Il consulente ambientale non maneggia pezzi: per lui resta l'icona nella testata
 const SCAN_CENTRALE: Record<Role, boolean> = {
@@ -165,14 +186,19 @@ const GRID_COLS: Record<number, string> = { 3: "grid-cols-3", 4: "grid-cols-4", 
 
 const matches = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
 
-function visibleAreas(role: Role) {
-  return AREAS.map((a) => ({ ...a, subs: a.subs.filter((s) => s.roles.includes(role)) })).filter((a) => a.subs.length > 0);
+// Aziende registrate: al posto di "Moduli" (gli interruttori) c'è "Abbonamento" (i moduli si pagano con Stripe)
+const ABBONAMENTO: Sub = { href: "/impostazioni/abbonamento", label: "Abbonamento", roles: ["responsabile"] };
+const AREE_REGISTRATA: Area[] = AREAS.map((a) => ({ ...a, subs: a.subs.map((s) => (s.href === "/impostazioni/moduli" ? ABBONAMENTO : s)) }));
+const aree = (registrata: boolean) => (registrata ? AREE_REGISTRATA : AREAS);
+
+function visibleAreas(role: Role, registrata: boolean) {
+  return aree(registrata).map((a) => ({ ...a, subs: a.subs.filter((s) => s.roles.includes(role)) })).filter((a) => a.subs.length > 0);
 }
 
 // La sottosezione più specifica che corrisponde al percorso (es. /veicoli/nuovo batte /veicoli)
-function currentSub(path: string, areas: Area[]) {
+function currentSub(path: string, areas: Area[], registrata: boolean) {
   let best: { area: Area; sub: Sub } | undefined;
-  for (const area of AREAS) {
+  for (const area of aree(registrata)) {
     for (const sub of area.subs) {
       if (matches(path, sub.href) && (!best || sub.href.length > best.sub.href.length)) best = { area, sub };
     }
@@ -195,12 +221,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const storageFull = useDeviceStorageFull();
   useEbaySync();
   const moduli = useModuli();
+  // Riquadro di pagamento, solo per le aziende registrate: finita la prova di 15 giorni (o a scadenza) finché non si paga.
+  // L'ora è quella del browser, riletta una volta al minuto: il server decide comunque da sé (402).
+  const { dati: abbonamento, ricarica: ricaricaAbbonamento } = useAbbonamento();
+  const ora = useOra();
+  const attesaPagamento = useAttesaPagamento();
+  // Il server ha rifiutato una scrittura con 402: lo stato in memoria è vecchio, si rilegge da Stripe
+  // (al massimo una volta ogni 15 secondi per azienda) per il titolo e la scelta del riquadro
+  useEffect(() => {
+    if (attesaPagamento) void ricaricaAbbonamento(true);
+  }, [attesaPagamento, ricaricaAbbonamento]);
+  // «Il mio account» resta aperta anche ad abbonamento bloccato: eliminare l'account si deve poter sempre (App Store 5.1.1(v))
+  const pagamento =
+    path !== "/account" &&
+    !!accesso?.azienda.registrata && !!abbonamento?.registrata && ((!!abbonamento.abbonamento && bloccato(abbonamento.abbonamento, ora)) || attesaPagamento);
+  const registrata = !!accesso?.azienda.registrata;
+  const titolare = !!accesso && (accesso.ruoli.includes("responsabile") || !!accesso.assistenza);
   const subAperta = (s: { href: string }) => attivo(moduli, moduloDi(s.href));
   // Aree con almeno una sottosezione aperta prima, poi quelle dei moduli non attivi
-  const tutte = visibleAreas(role);
+  const tutte = visibleAreas(role, registrata);
   const areaAperta = (a: Area) => a.subs.some(subAperta);
   const areas = [...tutte.filter(areaAperta), ...tutte.filter((a) => !areaAperta(a))];
-  const cur = currentSub(path, areas);
+  const cur = currentSub(path, areas, registrata);
   const tabAperta = (t: Tab) => ("href" in t ? subAperta(t) : areas.some((a) => a.id === t.area && areaAperta(a)));
   const tabs = tabsAttive<Tab>(
     MOBILE_TABS[role],
@@ -243,8 +285,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
         </div>
       )}
+      {pagamento && abbonamento && (
+        <RiquadroPagamento
+          abbonamento={abbonamento.abbonamento}
+          modalita={abbonamento.modalita}
+          titolare={titolare}
+          negata={accesso ? scritturaPersoneNegata(accesso.tipo) : null}
+          assistenza={!!accesso?.assistenza}
+        />
+      )}
       {/* Fascia blu: come la stampa sulla scatola */}
-      <aside className="no-print hidden bg-band text-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col">
+      <aside inert={pagamento} className="no-print hidden bg-band text-white md:sticky md:top-0 md:flex md:h-dvh md:flex-col">
         <div className="px-5 pb-4 pt-6">
           <Logo className="text-[32px]" />
           <div className="mt-1 text-[13px] font-medium text-white/75">Gestionale autodemolizione</div>
@@ -318,10 +369,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         <div className="border-t border-white/20 px-4 py-3">
           <LostarCredit className="text-white/75 hover:text-white" />
+          <p className="mt-1 flex gap-3 text-[13px] text-white/75">
+            <Link href="/privacy" target="_blank" className="inline-flex min-h-8 items-center py-1 hover:text-white hover:underline">
+              Privacy
+            </Link>
+            <Link href="/condizioni" target="_blank" className="inline-flex min-h-8 items-center py-1 hover:text-white hover:underline">
+              Condizioni
+            </Link>
+          </p>
         </div>
       </aside>
 
-      <div className="flex min-h-dvh min-w-0 flex-col">
+      <div inert={pagamento} className="flex min-h-dvh min-w-0 flex-col">
         {/* Testata mobile */}
         <header className="no-print sticky top-0 z-30 bg-band text-white md:hidden">
           <div className="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -392,6 +451,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {accesso && !accesso.azienda.demo ? accesso.azienda.nome : DEMO_NOTICE}
           {operatore ? ` · ${operatore.nome}${operatore.assistenza ? " (assistenza)" : ""} · ${operatore.dispositivo}` : ""}
         </div>
+        {/* Pagamento non riuscito o disdetta agli ultimi giorni: solo per il titolare */}
+        {registrata && titolare && !pagamento && abbonamento?.abbonamento && (
+          <FasciaAbbonamento abbonamento={abbonamento.abbonamento} qui={matches(path, ABBONAMENTO.href)} />
+        )}
         {avviso && (
           <p role="alert" className="no-print border-b border-warn/40 bg-warn-bg px-4 py-2 text-center text-[14px] text-ink">
             <b>{avviso.titolo}</b> {avviso.testo}
@@ -409,8 +472,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         {/* Pagina di un modulo non attivo, anche aperta a mano dall'indirizzo: si vede cosa fa, non il contenuto */}
         <main className="flex-1 px-4 pb-6 pt-5 md:px-8 md:pb-12 md:pt-7">{attivo(moduli, moduloDi(path)) ? children : <ModuloBloccato modulo={moduloDi(path)} />}</main>
-        <footer className="no-print flex justify-center px-4 pb-28 md:hidden">
+        <footer className="no-print flex flex-col items-center gap-1 px-4 pb-28 md:hidden">
           <LostarCredit className="text-ink-3" />
+          <p className="flex gap-4 text-[13px] text-ink-3">
+            <Link href="/privacy" target="_blank" className="inline-flex min-h-11 items-center underline">
+              Privacy
+            </Link>
+            <Link href="/condizioni" target="_blank" className="inline-flex min-h-11 items-center underline">
+              Condizioni
+            </Link>
+          </p>
         </footer>
 
         {/* Barra inferiore mobile: bersagli grandi, usabili coi guanti */}

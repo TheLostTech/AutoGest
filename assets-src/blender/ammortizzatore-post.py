@@ -90,7 +90,8 @@ def curved_label(mat):
     return C.mesh_obj("Label", bm, [mat])
 
 
-def build():
+def build(label=True):
+    """label=False: senza l'etichetta bianca (il video video-etichetta.py ci incolla la sua)."""
     paint = C.mat_paint("DamperBlack", (0.02, 0.02, 0.022, 1), rough=0.38, coat=0.25)
     C.add_noise_bump(paint, scale=700, strength=0.05, distance=0.0005)
     chrome = C.mat_chrome()
@@ -103,7 +104,8 @@ def build():
     objs = body(paint, chrome, plastic, steel)
     objs += eye("BottomEye", 0.0, paint, rubber, steel)
     objs += eye("TopEye", ZTOP, paint, rubber, steel, width=0.38, ro=0.19)
-    objs.append(curved_label(lab))
+    if label:
+        objs.append(curved_label(lab))
     # lay it down: axis along X, label facing up/camera, then diagonal
     C.transform_all(objs, Matrix.Rotation(math.radians(40), 4, "Z") @ Matrix.Rotation(math.radians(90), 4, "Y")
                     @ Matrix.Rotation(math.radians(-70), 4, "Z"))

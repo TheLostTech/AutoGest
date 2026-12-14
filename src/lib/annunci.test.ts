@@ -22,6 +22,7 @@ import {
   refreshAnnuncio,
   shopPicks,
 } from "./annunci.ts";
+import { buildAnnuncio } from "./annuncio-build.ts";
 import type { Annuncio, Part, Vehicle } from "./types.ts";
 
 let n = 0;
@@ -313,4 +314,12 @@ test("eBay non si attiva con il GPSR da confermare", () => {
   assert.equal(gpsrBlocksEbay({ tipo: "da confermare" }), true);
   assert.equal(gpsrBlocksEbay({ tipo: "esente" }), false);
   assert.equal(gpsrBlocksEbay({ tipo: "produttore", produttore: { ragioneSociale: "X", indirizzo: "Via 1", citta: "Roma", cap: "00100", paese: "IT" } }), false);
+});
+
+test("l'annuncio prende il codice motore dal veicolo d'origine (P.5): il pezzo lo eredita", () => {
+  const v = { id: "V-1", make: "Fiat", model: "Punto", version: "", year: 2003, codiceMotore: "188A7000", vin: "", plate: "AB123CD" } as unknown as Vehicle;
+  const a = buildAnnuncio([part({ typeId: "alternatore", description: "Alternatore" })], [v], "A-000009", "2026-12-02T10:00:00.000Z");
+  assert.equal(a.caratteristiche["Codice motore"], "188A7000");
+  const senza = buildAnnuncio([part({ typeId: "alternatore" })], [{ ...v, codiceMotore: undefined }], "A-000010", "2026-12-02T10:00:00.000Z");
+  assert.ok(!("Codice motore" in senza.caratteristiche));
 });

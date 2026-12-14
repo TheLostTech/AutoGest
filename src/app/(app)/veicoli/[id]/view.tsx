@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { normColore } from "@/lib/colore";
+import { PallinoColore, SceltaColore } from "@/components/SceltaColore";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { VIN_RE } from "@/lib/services";
@@ -10,6 +12,7 @@ import { BonificaBadge, Button, ButtonLink, Empty, Notice, Panel, Plate } from "
 import { bonificaClock } from "@/lib/agenda";
 import { RecoveryList } from "@/components/RecoveryList";
 import { PraticaPanel } from "@/components/PraticaPanel";
+import { DocumentiPratica } from "@/components/DocumentiPratica";
 import { PartRow } from "@/components/PartRow";
 import { dateIt } from "@/lib/logic";
 import { platformById } from "@/lib/catalog";
@@ -119,7 +122,9 @@ export default function SchedaVeicolo() {
               <dt className="text-ink-3">Peso ingresso</dt>
               <dd className="code text-[18px]">{v.weightKg ? fmtKg(v.weightKg) : "—"}</dd>
               <dt className="text-ink-3">Colore</dt>
-              <dd>{v.color || "—"}</dd>
+              <dd>
+                <ColoreVeicolo v={v} />
+              </dd>
               <dt className="text-ink-3">Piattaforma</dt>
               <dd>{platform ? `${platform.label} · ${platform.years}` : <span className="text-warn">non determinata</span>}</dd>
               <dt className="text-ink-3">Ingresso</dt>
@@ -134,6 +139,12 @@ export default function SchedaVeicolo() {
           <div id="pratica">
             <Bloccato modulo="accettazione" funzione="Pratica, visura e radiazione PRA">
               <PraticaPanel v={v} />
+            </Bloccato>
+          </div>
+
+          <div id="documenti">
+            <Bloccato modulo="accettazione" funzione="Documenti della pratica">
+              <DocumentiPratica v={v} />
             </Bloccato>
           </div>
 
@@ -229,6 +240,51 @@ export default function SchedaVeicolo() {
         </div>
       </div>
     </div>
+  );
+}
+
+// Colore della carrozzeria: non è sul libretto né sul Documento Unico, si guarda il veicolo. Lo ereditano i pezzi verniciati
+// (porte, cofani, paraurti…): scheda, etichetta, ricerca e annunci. Correggerlo qui aggiorna anche gli annunci.
+function ColoreVeicolo({ v }: { v: Vehicle }) {
+  const { updateVehicle } = useStore();
+  const [modifica, setModifica] = useState(false);
+  const [valore, setValore] = useState(v.color ?? "");
+  const nuovo = normColore(valore);
+  if (!modifica)
+    return (
+      <span className="flex flex-wrap items-center gap-x-3">
+        {v.color ? <PallinoColore nome={v.color} /> : <span className="text-ink-3">non indicato</span>}
+        <button
+          type="button"
+          className="min-h-10 text-sm font-semibold text-band"
+          onClick={() => {
+            setValore(v.color ?? "");
+            setModifica(true);
+          }}
+        >
+          {v.color ? "Correggi" : "Indica"}
+        </button>
+      </span>
+    );
+  return (
+    <span className="block space-y-2">
+      <SceltaColore value={valore} onChange={setValore} />
+      <span className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          disabled={!nuovo || nuovo === normColore(v.color)}
+          onClick={() => {
+            updateVehicle(v.id, { color: nuovo }, "Colore registrato", v.color ? `${v.color} → ${nuovo}` : nuovo);
+            setModifica(false);
+          }}
+        >
+          Salva
+        </Button>
+        <button type="button" className="min-h-10 px-1 text-sm font-semibold text-ink-3" onClick={() => setModifica(false)}>
+          Annulla
+        </button>
+      </span>
+    </span>
   );
 }
 

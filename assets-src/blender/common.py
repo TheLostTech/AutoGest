@@ -490,33 +490,39 @@ def setup_world(strength=0.35):
     nt.links.new(bg.outputs[0], out.inputs["Surface"])
 
 
-def shoot(name, objs, script, obj_desc, az=35.0, el=20.0, lens=60.0, fill=0.80,
-          res=(1024, 1024), center=(0.5, 0.5), samples=128, ground=True,
-          key=1.0, extra_name=None, save_blend=False, fill_w=None, fill_h=None):
-    """Light, frame and render objs to public/renders/<name>.png (+ .json sidecar)."""
-    t0 = time.time()
-    sc = bpy.context.scene
-    setup_render(res[0], res[1], samples)
-    setup_world(0.35)
+def _bounds(objs):
     pts = _points(objs)
     mn = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
     mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
-    Cn = (mn + mx) / 2
-    R = (mx - mn).length / 2
+    return pts, mn, mx, (mn + mx) / 2, (mx - mn).length / 2
+
+
+def studio_lights(objs, key=1.0, ground=True):
+    """Shadow catcher under objs and the five studio area lights, scaled to their size. Returns the new objects."""
+    pts, mn, mx, Cn, R = _bounds(objs)
+    out = []
     # ground / contact shadow
     if ground:
         bpy.ops.mesh.primitive_plane_add(size=R * 40, location=(Cn.x, Cn.y, mn.z))
         pl = bpy.context.active_object
         pl.name = "ShadowCatcher"
         pl.is_shadow_catcher = True
+        out.append(pl)
     # studio lights (scaled to object size)
     E = 290.0 * R * R * key
-    _area("Key", Cn + R * Vector((-2.4, -2.6, 3.4)), Cn, 3.6 * R, E)
-    _area("Fill", Cn + R * Vector((3.4, -2.2, 1.2)), Cn, 4.2 * R, E * 0.38)
-    _area("Top", Cn + R * Vector((0.4, 0.8, 4.6)), Cn, 5.0 * R, E * 0.55)
-    _area("Rim", Cn + R * Vector((1.8, 3.6, 2.0)), Cn, 3.0 * R, E * 0.55)
-    _area("Front", Cn + R * Vector((0.2, -4.6, 0.6)), Cn, 3.0 * R, E * 0.18, size_y=1.2 * R)
-    # camera
+    out.append(_area("Key", Cn + R * Vector((-2.4, -2.6, 3.4)), Cn, 3.6 * R, E))
+    out.append(_area("Fill", Cn + R * Vector((3.4, -2.2, 1.2)), Cn, 4.2 * R, E * 0.38))
+    out.append(_area("Top", Cn + R * Vector((0.4, 0.8, 4.6)), Cn, 5.0 * R, E * 0.55))
+    out.append(_area("Rim", Cn + R * Vector((1.8, 3.6, 2.0)), Cn, 3.0 * R, E * 0.55))
+    out.append(_area("Front", Cn + R * Vector((0.2, -4.6, 0.6)), Cn, 3.0 * R, E * 0.18, size_y=1.2 * R))
+    return out
+
+
+def frame_camera(objs, az=35.0, el=20.0, lens=60.0, fill=0.80, res=(1024, 1024), center=(0.5, 0.5),
+                 fill_w=None, fill_h=None):
+    """New camera that frames objs (render resolution must already be res). Becomes the scene camera."""
+    sc = bpy.context.scene
+    pts, mn, mx, Cn, R = _bounds(objs)
     cd = bpy.data.cameras.new("Cam")
     cd.lens = lens
     cd.sensor_fit = "AUTO"
@@ -547,6 +553,19 @@ def shoot(name, objs, script, obj_desc, az=35.0, el=20.0, lens=60.0, fill=0.80,
         dist *= s
     cam.location = Cn + d * dist
     _look(cam, Cn)
+    return cam
+
+
+def shoot(name, objs, script, obj_desc, az=35.0, el=20.0, lens=60.0, fill=0.80,
+          res=(1024, 1024), center=(0.5, 0.5), samples=128, ground=True,
+          key=1.0, extra_name=None, save_blend=False, fill_w=None, fill_h=None):
+    """Light, frame and render objs to public/renders/<name>.png (+ .json sidecar)."""
+    t0 = time.time()
+    sc = bpy.context.scene
+    setup_render(res[0], res[1], samples)
+    setup_world(0.35)
+    studio_lights(objs, key=key, ground=ground)
+    frame_camera(objs, az=az, el=el, lens=lens, fill=fill, res=res, center=center, fill_w=fill_w, fill_h=fill_h)
     os.makedirs(OUT, exist_ok=True)
     fname = (extra_name or name) + ".png"
     path = os.path.join(OUT, fname)

@@ -267,9 +267,14 @@ extension Schermo: WKNavigationDelegate {
         apriFuori(u)
     }
 
+    /// La presentazione del sito, con prezzi e «Registrati gratis»: nell'app non si mostra
+    static func presentazione(_ percorso: String) -> Bool {
+        percorso == "/scopri" || percorso == "/gestionale-autodemolizioni"
+    }
+
     func webView(_ w: WKWebView, didReceiveServerRedirectForProvisionalNavigation navigazione: WKNavigation!) {
         // Senza accesso il server porta alla presentazione del sito: nell'app si va direttamente alla pagina di accesso
-        if let u = w.url, stessoServer(u), u.path == "/scopri", let accesso = URL(string: indirizzo + "/accesso") {
+        if let u = w.url, stessoServer(u), Self.presentazione(u.path), let accesso = URL(string: indirizzo + "/accesso") {
             w.load(URLRequest(url: accesso))
         }
     }

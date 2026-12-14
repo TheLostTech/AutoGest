@@ -1,13 +1,51 @@
 "use client";
 
+import { ABBONAMENTO_NELL_APP } from "@/lib/app-nativa";
+import { useAppNativa } from "@/lib/use-app-nativa";
+import Link from "next/link";
 import { useStore } from "@/lib/store";
+import { useSessione } from "@/lib/accesso/client";
 import { useModuli } from "@/lib/use-moduli";
 import { MODULI, ORDINE_MODULI, type Modulo } from "@/lib/moduli";
 import { lavoroAperto } from "@/lib/moduli-lavoro";
 import { dateIt } from "@/lib/logic";
 import { Notice, PageTitle, Panel } from "@/components/ui";
 
-export default function Moduli() {
+// Dentro le app di App Store e Google Play niente prezzi né pagamenti (lib/app-nativa.ts)
+export default function ModuliNellApp() {
+  const app = useAppNativa();
+  if (app) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageTitle title="Moduli" />
+        <Notice>{ABBONAMENTO_NELL_APP}</Notice>
+      </div>
+    );
+  }
+  return <Moduli />;
+}
+
+function Moduli() {
+  const { accesso } = useSessione();
+  // Aziende registrate: i moduli si pagano da Abbonamento, qui niente interruttori
+  if (accesso?.azienda.registrata) {
+    return (
+      <div className="mx-auto max-w-3xl">
+        <PageTitle title="Moduli" />
+        <Notice>
+          I moduli fanno parte del tuo abbonamento: si aggiungono e si tolgono da{" "}
+          <Link href="/impostazioni/abbonamento" className="font-semibold underline">
+            Abbonamento
+          </Link>
+          .
+        </Notice>
+      </div>
+    );
+  }
+  return <Interruttori />;
+}
+
+function Interruttori() {
   const s = useStore();
   const moduli = useModuli();
 
