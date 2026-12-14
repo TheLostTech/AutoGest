@@ -7,6 +7,7 @@ import { aggiungiEventi } from "@/lib/archivio-azienda";
 import type { Periodo } from "@/lib/listino";
 import type { Modulo } from "@/lib/moduli";
 import { abbonamentoAzzerato, azioneCliente, ESPANSIONI, modalitaDaChiave, pagamentoInCorso, sessioniDaScadere, sincronizzazioneLimitata, stessoAmbiente, type ModalitaStripe, type SessioneCheckout } from "./chiavi";
+import { datiFatturaCliente, sdiDallaSessione } from "./fattura";
 import { creaFila, type Fila } from "./fila";
 import { abbonamentoModificabile, differenzaDalListino, importoSenzaTasse, OROLOGIO_IN_AVANZAMENTO, PREZZI_DIVERSI, pagamentoRifiutato, risorsaMancante, rifiutoAvanzamento, subMinima, TROPPI_PERIODI, voceDelModulo, type SubDaStripe } from "./forma";
 
@@ -401,6 +402,20 @@ export async function preparaCheckout(customerId: string, chiave: string): Promi
   return { pagamentoInCorso: pagamentoInCorso(customerId, abbonamenti, complete.data.map(forma)) };
 }
 
+/**
+ * Copia sul cliente Stripe il codice destinatario SDI o la PEC scritti nel Checkout (metadata.sdi_pec e campo delle
+ * fatture), per la fattura elettronica che emette Lostar. Si può ripetere: scrive sempre lo stesso valore.
+ * Niente da fare se la sessione non ha il campo (Checkout di prima) o non ha un cliente. Lancia se Stripe non risponde.
+ */
+export async function salvaDatiFattura(sessione: Pick<Stripe.Checkout.Session, "id" | "customer" | "custom_fields">): Promise<void> {
+  const grezzo = sdiDallaSessione(sessione);
+  const cliente = typeof sessione.customer === "string" ? sessione.customer : sessione.customer?.id;
+  if (!grezzo || !cliente) return;
+  const dati = datiFatturaCliente(grezzo);
+  if (dati.metadata.sdi_pec_da_controllare) console.warn("Codice SDI o PEC da controllare prima della fattura", cliente, sessione.id);
+  await stripe().customers.update(cliente, dati);
+}
+
 export type EsitoCheckout = { pagata: boolean; abbonamento: Abbonamento } | { errore: string; stato: number };
 
 /**
@@ -420,6 +435,8 @@ export async function esitoCheckout(aziendaId: string, sessionId: string): Promi
   }
   if (sessione.client_reference_id !== aziendaId) return { errore: "Pagamento non trovato.", stato: 404 };
   const pagata = sessione.payment_status === "paid" || sessione.payment_status === "no_payment_required";
+  // Di riserva rispetto all'avviso checkout.session.completed: un errore qui non ferma il ritorno
+  if (sessione.status === "complete") await salvaDatiFattura(sessione).catch((e) => console.error("Codice SDI o PEC non salvato sul cliente", aziendaId, sessionId, e));
   let abbonamento: Abbonamento;
   try {
     abbonamento = pagata ? await sincronizza(aziendaId) : await salvato(aziendaId);
