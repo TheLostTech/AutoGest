@@ -8,7 +8,7 @@ import type { NomiDispositivo } from "@/lib/auth/pin-dispositivo-client";
 import { NomiPin } from "./nomi-pin";
 import { RimandaEmail } from "./rimanda-email";
 import { CODICE_DA_CONFERMARE, MESSAGGIO_DA_CONFERMARE } from "@/lib/accesso/conferma";
-import { BRAND } from "@/lib/config";
+import { MarchioPagina } from "@/components/MarchioPagina";
 import { Button, Field, Notice } from "@/components/ui";
 
 type Passo = "password" | "codice";
@@ -131,12 +131,7 @@ function AccessoEmail({ da, onNomi }: { da: string; onNomi?: () => void }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-ground px-4 py-10">
       <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <div className="code text-[28px] font-bold uppercase leading-none tracking-wide text-band">
-            {BRAND.azienda.replace(/\s*4\.0$/, "")} <span className="text-[#F4B500]">4.0</span>
-          </div>
-          <p className="mt-1 text-[14px] font-medium text-ink-3">Gestionale autodemolizione</p>
-        </div>
+        <MarchioPagina />
         <form onSubmit={invia} className="label-sheet space-y-4 p-5" noValidate>
           <h1 className="code text-[18px] font-bold uppercase tracking-wide text-ink">{passo === "password" ? "Accedi" : "Codice dal telefono"}</h1>
           {eliminato && (

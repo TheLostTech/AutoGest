@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BRAND } from "@/lib/config";
+import { MarchioPagina } from "@/components/MarchioPagina";
+import { HOME } from "@/components/sito/Sito";
+import { GIORNI_PROVA } from "@/lib/abbonamento";
 import { Button, Field, Notice } from "@/components/ui";
 import { CLAUSOLE_SPECIFICHE, CONDIZIONI } from "@/lib/legale/condizioni";
 import { RimandaEmail } from "../accesso/rimanda-email";
@@ -56,12 +58,7 @@ export function RegistratiView({ prova }: { prova: boolean }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-ground px-4 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-6 text-center">
-          <div className="code text-[28px] font-bold uppercase leading-none tracking-wide text-band">
-            {BRAND.azienda.replace(/\s*4\.0$/, "")} <span className="text-[#F4B500]">4.0</span>
-          </div>
-          <p className="mt-1 text-[14px] font-medium text-ink-3">Gestionale autodemolizione</p>
-        </div>
+        <MarchioPagina alSito />
         {fatta ? (
           <div className="label-sheet space-y-4 p-5">
             <h1 className="code text-[18px] font-bold uppercase tracking-wide text-ink">Registrazione fatta</h1>
@@ -80,7 +77,9 @@ export function RegistratiView({ prova }: { prova: boolean }) {
         ) : (
           <form onSubmit={invia} className="label-sheet space-y-4 p-5" noValidate>
             <h1 className="code text-[18px] font-bold uppercase tracking-wide text-ink">Registra la tua azienda</h1>
-            <p className="text-[15px] text-ink-2">Prova gratuita di 15 giorni con tutti i moduli.</p>
+            <p className="text-[15px] text-ink-2">
+              Prova gratuita di {GIORNI_PROVA} giorni con tutti i moduli, senza carta. Poi scegli i moduli che ti servono.
+            </p>
             {errore && (
               <div role="alert">
                 <Notice tone="danger">{errore}</Notice>
@@ -150,9 +149,12 @@ export function RegistratiView({ prova }: { prova: boolean }) {
             {prova && <p className="text-center text-[13px] text-ink-3">Ambiente di prova: nessun addebito vero</p>}
           </form>
         )}
-        <div className="mt-4 text-center">
+        <div className="mt-4 flex flex-wrap justify-center gap-x-4 text-center">
           <Link href="/accesso" className="inline-flex min-h-11 items-center px-2 text-[14px] font-semibold text-ink-3 underline">
             Hai già un account? Accedi
+          </Link>
+          <Link href={`${HOME}#costo`} className="inline-flex min-h-11 items-center px-2 text-[14px] font-semibold text-ink-3 underline">
+            Prezzi e funzioni
           </Link>
         </div>
       </div>
