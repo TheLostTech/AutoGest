@@ -14,7 +14,7 @@ export const PRODUTTORE = {
   sede: "Corso Massimo d'Azeglio 60, 10126 Torino (TO)",
   piva: "13018890015",
   rea: "TO-1333294",
-  pec: "gustipreziosisrls@pec.cgn.it",
+  pec: "lostar.srls@pec.cgn.it",
 } as const;
 
 export const DEMO_NOTICE = "Prototipo · dati dimostrativi";
