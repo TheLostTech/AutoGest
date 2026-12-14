@@ -8,6 +8,7 @@ import type { Accesso } from "@/lib/accesso/regole";
 import { ruoliDaStringa } from "@/lib/accesso/ruoli";
 import { contesto, daAltroSito, errore, leggiJson } from "@/lib/piattaforma/server";
 import { chiaveCheckout } from "@/lib/stripe/chiavi";
+import { CAMPI_FATTURA, TESTO_FATTURA } from "@/lib/stripe/fattura";
 import { PREZZI_DIVERSI } from "@/lib/stripe/forma";
 import { origine, titolare } from "@/lib/stripe/richiesta";
 import { aliquotaIva, clientePer, esitoCheckout, modalitaStripe, preparaCheckout, prezziPer, STATI_IN_CORSO, stripe, sincronizza, unCheckoutAllaVolta } from "@/lib/stripe/server";
@@ -74,7 +75,10 @@ async function crea(req: Request, a: Accesso, scelta: NonNullable<ReturnType<typ
         subscription_data: { metadata: { azienda: a.azienda.id } },
         // La chiave sta anche sulla sessione: al doppio clic preparaCheckout non fa scadere quella che Stripe ripete
         metadata: { azienda: a.azienda.id, chiave },
-        tax_id_collection: { enabled: true },
+        // Per la fattura elettronica (SDI): partita IVA obbligatoria e codice destinatario o PEC (vedi stripe/fattura.ts)
+        tax_id_collection: { enabled: true, required: "if_supported" },
+        custom_fields: CAMPI_FATTURA,
+        custom_text: { submit: { message: TESTO_FATTURA } },
         billing_address_collection: "required",
         customer_update: { name: "auto", address: "auto" },
         locale: "it",

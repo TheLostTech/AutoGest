@@ -4,7 +4,7 @@
 import Stripe from "stripe";
 import { idAziendaValido } from "@/lib/accesso/id-azienda";
 import { aziendaDaEvento, eventoDiUnAltroAmbiente, type EventoMinimo } from "@/lib/stripe/chiavi";
-import { modalitaStripe, sincronizzaOLancia, stripe } from "@/lib/stripe/server";
+import { modalitaStripe, salvaDatiFattura, sincronizzaOLancia, stripe } from "@/lib/stripe/server";
 
 const NOSTORE = { "Cache-Control": "no-store" };
 const risposta = (stato: number, corpo: Record<string, unknown>) => Response.json(corpo, { status: stato, headers: NOSTORE });
@@ -58,6 +58,15 @@ export async function POST(req: Request) {
   if (!aziendaId || !idAziendaValido(aziendaId)) {
     console.warn("Avviso Stripe di un'azienda sconosciuta", evento.id, evento.type, da);
     return risposta(200, { ricevuto: true });
+  }
+  // Checkout completato: il codice SDI o la PEC vanno sul cliente. Se Stripe non risponde, 500 e Stripe ritenta.
+  if (evento.type === "checkout.session.completed") {
+    try {
+      await salvaDatiFattura(evento.data.object as Stripe.Checkout.Session);
+    } catch (e) {
+      console.error("Avviso Stripe: codice SDI o PEC non salvato sul cliente", evento.id, aziendaId, e);
+      return risposta(500, { error: "Dati per la fattura non salvati" });
+    }
   }
   try {
     await sincronizzaOLancia(aziendaId);
