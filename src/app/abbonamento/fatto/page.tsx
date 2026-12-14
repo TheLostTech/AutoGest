@@ -2,13 +2,14 @@
 // di Stripe (spec registrazione-pagamento, sezione 4). Fuori da AppShell: qui il riquadro di pagamento non si apre.
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { BRAND } from "@/lib/config";
 import { headers } from "next/headers";
 import { moduliDaAbbonamento } from "@/lib/abbonamento";
 import { accessoDaRichiesta } from "@/lib/accesso/server";
 import { esitoCheckout } from "@/lib/stripe/server";
 import { FattoView, type EsitoFatto } from "./view";
 
-export const metadata: Metadata = { title: "Abbonamento · Gestionale", robots: { index: false } };
+export const metadata: Metadata = { title: `Abbonamento · ${BRAND.azienda}`, robots: { index: false } };
 // Dipende dalla sessione e dall'indirizzo: la pagina non si prepara in anticipo.
 export const instant = false;
 

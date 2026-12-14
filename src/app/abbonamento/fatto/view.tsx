@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { moduliDaAbbonamento, type Abbonamento } from "@/lib/abbonamento";
 import { fetchAzienda } from "@/lib/accesso/azienda-client";
 import { intestazioniPassive } from "@/lib/accesso/attivita";
-import { BRAND } from "@/lib/config";
+import { MarchioPagina } from "@/components/MarchioPagina";
 import { LISTINO } from "@/lib/listino";
 import type { Modulo } from "@/lib/moduli";
 import { ricaricaAbbonamento } from "@/lib/use-abbonamento";
@@ -58,10 +58,7 @@ export function FattoView({ esito }: { esito: EsitoFatto }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-ground px-4 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-6 text-center">
-          <div className="code text-[28px] font-bold uppercase leading-none tracking-wide text-band">{BRAND.azienda}</div>
-          <p className="mt-1 text-[14px] font-medium text-ink-3">Gestionale autodemolizione</p>
-        </div>
+        <MarchioPagina />
         <div className="label-sheet space-y-4 p-5" aria-live="polite">
           {pagati ? (
             <>

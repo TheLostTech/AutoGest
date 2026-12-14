@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BRAND } from "@/lib/config";
+import { MarchioPagina } from "@/components/MarchioPagina";
 import { EMAIL_CONFERMATA, LINK_NON_VALIDO } from "@/lib/accesso/conferma";
 import { Button, Field, Notice } from "@/components/ui";
 
@@ -43,12 +43,7 @@ export function ConfermaView({ token }: { token: string }) {
   return (
     <main className="grid min-h-dvh place-items-center bg-ground px-4 py-10">
       <div className="w-full max-w-sm">
-        <div className="mb-6 text-center">
-          <div className="code text-[28px] font-bold uppercase leading-none tracking-wide text-band">
-            {BRAND.azienda.replace(/\s*4\.0$/, "")} <span className="text-[#F4B500]">4.0</span>
-          </div>
-          <p className="mt-1 text-[14px] font-medium text-ink-3">Gestionale autodemolizione</p>
-        </div>
+        <MarchioPagina />
         <form onSubmit={invia} className="label-sheet space-y-4 p-5" noValidate>
           <h1 className="code text-[18px] font-bold uppercase tracking-wide text-ink">Conferma l&apos;email</h1>
           {fatta ? (
