@@ -17,7 +17,7 @@ import { cifra, decifra } from "@/lib/cifratura";
 import type { EsitoAllinea, Ponte, RichiestaAllinea, SpedizioneEbay, StatoPonte, VenditaEbay } from "./contratto";
 import {
   ALBERO_CATEGORIE, aspettiPerEbay, CATEGORIA_DA_SCRIVERE, categoriaFresca, categoriaRifiutata, controllaAspetti, daCreare, ErroreEbay, fileFoto,
-  filtraConsegnate, inizioVendite, inventoryItemBody, LINGUA, magazzinoBody, MARKETPLACE,
+  filtraConsegnate, INDIRIZZO_PROVA, inizioVendite, inventoryItemBody, LINGUA, magazzinoBody, MARKETPLACE,
   NOMI_POLITICHE, nomiCompat, nonAderente, offerBody, offerUpdateBody, politicaPagamentoBody, politicaResoBody, politicaSpedizioneBody,
   rinominaCompat, statoDaOfferta, traduciErrore, urlConsenso, veicoliEbay, venditeDaOrdini,
   type IndirizzoMagazzino, type MetaAspetti, type NomiCompat, type OffertaEbay, type Opzione, type OpzioniEbay, type OrdineEbay, type VeicoloEbay,
