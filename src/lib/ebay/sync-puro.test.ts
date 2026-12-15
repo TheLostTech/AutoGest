@@ -1,7 +1,7 @@
 // Riallineamento eBay: scelta e applicazione dell'esito. Si eseguono con: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEsito, daPerVendite, esitoDaStato, nextToSync } from "./sync-puro.ts";
+import { applyEsito, daPerVendite, esitoDaStato, nextToSync, venditeDaControllare } from "./sync-puro.ts";
 import type { Annuncio, AnnuncioEbay } from "../types.ts";
 
 const ann = (id: string, ebay?: Partial<AnnuncioEbay>): Annuncio =>
@@ -136,4 +136,12 @@ test("se l'annuncio è cambiato durante la richiesta resta da riallineare", () =
   const e = applyEsito(ann("A-1", { daRiallineare: true, stato: "online", listingId: "L1" }), esitoOnline, { quantita: 1, prezzo: 1, attivo: true }, "T", true);
   assert.equal(e.daRiallineare, true);
   assert.equal(e.stato, "online");
+});
+
+test("venditeDaControllare: eBay vero e Sandbox collegati sì, Simulato o non collegato no", () => {
+  assert.equal(venditeDaControllare({ modo: "Produzione", collegato: true }), true);
+  assert.equal(venditeDaControllare({ modo: "Sandbox", collegato: true }), true);
+  assert.equal(venditeDaControllare({ modo: "Produzione", collegato: false }), false);
+  assert.equal(venditeDaControllare({ modo: "Simulato", collegato: true }), false);
+  assert.equal(venditeDaControllare(undefined), false);
 });

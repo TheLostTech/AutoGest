@@ -1,8 +1,9 @@
-// Ponte eBay Sandbox: chiamate vere alle API di prova di eBay (Italia). Solo server.
+// Ponte eBay: chiamate vere alle API di eBay Italia, sul vero eBay.it o sulla Sandbox di prova, secondo le chiavi
+// dell'applicazione eBay di Piazzale (indirizzi.ts, variabili del server). Solo server.
 //
 // Collegamento (OAuth "authorization code grant"): il responsabile tocca "Collega account eBay", accede a eBay
-// e acconsente; eBay rimanda all'indirizzo collegato al RuName, che deve essere
-//   https://<tunnel del prototipo>/api/ebay/ritorno
+// con l'account venditore dell'azienda e acconsente; eBay rimanda all'indirizzo collegato al RuName:
+//   https://miopiazzale.it/api/ebay/ritorno (in produzione; sull'anteprima l'indirizzo dell'anteprima)
 // (va scritto nel portale eBay Developers, sotto "User Tokens" → RuName → "auth accepted URL" e "auth declined URL").
 // I token restano cifrati in ebay.json (archivio.ts); il browser vede solo lo StatoPonte.
 //
@@ -23,15 +24,12 @@ import {
 } from "./payload";
 import type { CodiceCollegamento } from "./codici";
 import { aggiornaArchivio, leggiArchivio, type ArchivioEbay, type RuoloPolitica } from "./archivio";
+import { indirizziEbay, type ChiaviEbay } from "./indirizzi";
 
-export interface CredSandbox { aziendaId: string; appId: string; certId: string; ruName: string }
+export interface CredEbay extends ChiaviEbay { aziendaId: string }
 
-const API = "https://api.sandbox.ebay.com";
-const MEDIA = "https://apim.sandbox.ebay.com/commerce/media/v1_beta";
-const CONSENSO = "https://auth.sandbox.ebay.com/oauth2/authorize";
-const TOKEN = "https://api.sandbox.ebay.com/identity/v1/oauth2/token";
-const TRADING = "https://api.sandbox.ebay.com/ws/api.dll";
-const VISTA = "https://www.sandbox.ebay.it/itm/";
+/** Indirizzi di eBay per l'ambiente delle chiavi (vero eBay.it o Sandbox). */
+const ind = (c: CredEbay) => indirizziEbay(c.ambiente);
 const SITO_IT = "101";
 const LIVELLO_TRADING = "1451"; // X-EBAY-API-COMPATIBILITY-LEVEL: versione recente della Trading API
 
@@ -80,13 +78,13 @@ async function http(url: string, init: RequestInit, cosa: string, ammessi: numbe
 }
 
 const form = (v: Record<string, string>) => Object.entries(v).map(([k, x]) => `${k}=${encodeURIComponent(x)}`).join("&");
-const basic = (c: CredSandbox) => `Basic ${Buffer.from(`${c.appId}:${c.certId}`).toString("base64")}`;
+const basic = (c: CredEbay) => `Basic ${Buffer.from(`${c.appId}:${c.certId}`).toString("base64")}`;
 
 // ── Token ──
 interface RispostaToken { access_token?: string; expires_in?: number; refresh_token?: string; refresh_token_expires_in?: number }
 
-async function chiediToken(c: CredSandbox, corpo: Record<string, string>, cosa: string): Promise<RispostaToken> {
-  const r = await http(TOKEN, { method: "POST", headers: { Authorization: basic(c), "Content-Type": "application/x-www-form-urlencoded" }, body: form(corpo) }, cosa);
+async function chiediToken(c: CredEbay, corpo: Record<string, string>, cosa: string): Promise<RispostaToken> {
+  const r = await http(ind(c).token, { method: "POST", headers: { Authorization: basic(c), "Content-Type": "application/x-www-form-urlencoded" }, body: form(corpo) }, cosa);
   const t = r.corpo as RispostaToken;
   if (!t?.access_token) throw new ErroreEbay("eBay non ha dato il permesso di accesso. Cosa fare: in Impostazioni → Collegamenti tocca «Collega account eBay».", "risposta token senza access_token");
   return t;
@@ -97,7 +95,7 @@ const traMs = (s: number | undefined, predefinito: number) => new Date(Date.now(
 // Un rinnovo alla volta per azienda: i token di un'azienda non passano mai a un'altra
 const rinnovi = new Map<string, Promise<string>>();
 
-async function rinnova(c: CredSandbox): Promise<string> {
+async function rinnova(c: CredEbay): Promise<string> {
   const a = await leggiArchivio(c.aziendaId);
   if (!a.token || a.conto !== c.appId) throw new ErroreEbay(NON_COLLEGATO);
   if (Date.parse(a.token.refreshScade) <= Date.now()) {
@@ -119,7 +117,7 @@ async function rinnova(c: CredSandbox): Promise<string> {
 }
 
 /** Token del conto collegato; si rinnova da solo quando mancano meno di 5 minuti (o se `forza`). */
-async function tokenUtente(c: CredSandbox, forza = false): Promise<string> {
+async function tokenUtente(c: CredEbay, forza = false): Promise<string> {
   const a = await leggiArchivio(c.aziendaId);
   if (!a.token || a.conto !== c.appId) throw new ErroreEbay(NON_COLLEGATO);
   if (!forza && Date.parse(a.token.scade) - Date.now() > MARGINE_TOKEN) {
@@ -140,7 +138,7 @@ async function tokenUtente(c: CredSandbox, forza = false): Promise<string> {
 const tokenApp = new Map<string, { token: string; scade: number; conto: string }>();
 
 /** Token dell'applicazione (client credentials) per la Taxonomy API. Solo in memoria. */
-async function tokenApplicazione(c: CredSandbox): Promise<string> {
+async function tokenApplicazione(c: CredEbay): Promise<string> {
   const gia = tokenApp.get(c.aziendaId);
   if (gia && gia.conto === c.appId && gia.scade - Date.now() > MARGINE_TOKEN) return gia.token;
   const t = await chiediToken(c, { grant_type: "client_credentials", scope: SCOPE_APP.join(" ") }, "token dell'applicazione");
@@ -152,7 +150,7 @@ async function tokenApplicazione(c: CredSandbox): Promise<string> {
 interface Opz { corpo?: unknown; ammessi?: number[]; base?: string }
 
 /** API "Sell" con il token del conto; con 401 rinnova il token una volta e riprova. */
-async function sell(c: CredSandbox, metodo: string, percorso: string, cosa: string, o: Opz = {}): Promise<Risposta> {
+async function sell(c: CredEbay, metodo: string, percorso: string, cosa: string, o: Opz = {}): Promise<Risposta> {
   const prova = async (token: string) => {
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`, Accept: "application/json", "Accept-Language": LINGUA, "X-EBAY-C-MARKETPLACE-ID": MARKETPLACE,
@@ -161,7 +159,7 @@ async function sell(c: CredSandbox, metodo: string, percorso: string, cosa: stri
       headers["Content-Type"] = "application/json";
       headers["Content-Language"] = LINGUA;
     }
-    return http(`${o.base ?? API}${percorso}`, { method: metodo, headers, body: o.corpo === undefined ? undefined : JSON.stringify(o.corpo) }, cosa, [401, ...(o.ammessi ?? [])]);
+    return http(`${o.base ?? ind(c).api}${percorso}`, { method: metodo, headers, body: o.corpo === undefined ? undefined : JSON.stringify(o.corpo) }, cosa, [401, ...(o.ammessi ?? [])]);
   };
   let r = await prova(await tokenUtente(c));
   if (r.status === 401) r = await prova(await tokenUtente(c, true));
@@ -173,8 +171,8 @@ async function sell(c: CredSandbox, metodo: string, percorso: string, cosa: stri
   return r;
 }
 
-async function tassonomia(c: CredSandbox, percorso: string, cosa: string): Promise<unknown> {
-  const r = await http(`${API}/commerce/taxonomy/v1/category_tree/${ALBERO_CATEGORIE}${percorso}`, {
+async function tassonomia(c: CredEbay, percorso: string, cosa: string): Promise<unknown> {
+  const r = await http(`${ind(c).api}/commerce/taxonomy/v1/category_tree/${ALBERO_CATEGORIE}${percorso}`, {
     headers: { Authorization: `Bearer ${await tokenApplicazione(c)}`, Accept: "application/json", "Accept-Language": LINGUA },
   }, cosa);
   return r.corpo;
@@ -183,7 +181,7 @@ async function tassonomia(c: CredSandbox, percorso: string, cosa: string): Promi
 const enc = encodeURIComponent;
 
 // ── Politiche e magazzino ──
-async function leggiOpzioni(c: CredSandbox, tollera = false): Promise<OpzioniEbay> {
+async function leggiOpzioni(c: CredEbay, tollera = false): Promise<OpzioniEbay> {
   const leggi = async <T>(percorso: string, cosa: string, prendi: (x: unknown) => T[]): Promise<T[]> => {
     try {
       return prendi((await sell(c, "GET", percorso, cosa)).corpo);
@@ -210,7 +208,7 @@ async function leggiOpzioni(c: CredSandbox, tollera = false): Promise<OpzioniEba
 }
 
 /** POST di creazione; "esiste già" (nome politica 20418, magazzino 25803) non è un errore. */
-async function crea(c: CredSandbox, percorso: string, cosa: string, corpo: object): Promise<void> {
+async function crea(c: CredEbay, percorso: string, cosa: string, corpo: object): Promise<void> {
   try {
     await sell(c, "POST", percorso, cosa, { corpo });
   } catch (e) {
@@ -224,7 +222,7 @@ async function crea(c: CredSandbox, percorso: string, cosa: string, corpo: objec
  * tre spedizioni, magazzino). Questo ponte gira solo con l'ambiente Sandbox (scegliPonte in server.ts);
  * un futuro ponte di produzione non deve chiamarla.
  */
-async function creaPredefiniti(c: CredSandbox, o: OpzioniEbay, a: ArchivioEbay): Promise<boolean> {
+async function creaPredefiniti(c: CredEbay, o: OpzioniEbay, a: ArchivioEbay): Promise<boolean> {
   const m = daCreare(o, { ...a.politiche, magazzino: a.magazzino });
   const politiche = m.pagamento || m.reso || m.spedizione.length > 0;
   if (!politiche && !m.magazzino) return false;
@@ -257,7 +255,7 @@ function scegli(o: OpzioniEbay, a: ArchivioEbay): Pick<ArchivioEbay, "politiche"
 }
 
 /** Legge politiche e magazzini; se mancano li crea (Sandbox) e sceglie quelli di serie dove non c'è una scelta. */
-async function prepara(c: CredSandbox): Promise<void> {
+async function prepara(c: CredEbay): Promise<void> {
   let o = await leggiOpzioni(c, true);
   const a = await leggiArchivio(c.aziendaId);
   if (await creaPredefiniti(c, o, a)) o = await leggiOpzioni(c);
@@ -269,12 +267,12 @@ async function prepara(c: CredSandbox): Promise<void> {
 }
 
 // ── "Esaurito": annunci a zero pezzi restano attivi (Trading API, SetUserPreferences) ──
-async function attivaEsaurito(c: CredSandbox): Promise<void> {
+async function attivaEsaurito(c: CredEbay): Promise<void> {
   const xml = `<?xml version="1.0" encoding="utf-8"?>
 <SetUserPreferencesRequest xmlns="urn:ebay:apis:eBLBaseComponents">
   <OutOfStockControlPreference>true</OutOfStockControlPreference>
 </SetUserPreferencesRequest>`;
-  const r = await http(TRADING, {
+  const r = await http(ind(c).trading, {
     method: "POST",
     headers: {
       "Content-Type": "text/xml", "X-EBAY-API-SITEID": SITO_IT, "X-EBAY-API-COMPATIBILITY-LEVEL": LIVELLO_TRADING,
@@ -297,12 +295,12 @@ async function attivaEsaurito(c: CredSandbox): Promise<void> {
 
 // ── Collegamento ──
 /** Indirizzo della pagina di consenso di eBay, con un `state` casuale salvato per 10 minuti. */
-export async function avviaCollegamento(c: CredSandbox, userId: string): Promise<string> {
+export async function avviaCollegamento(c: CredEbay, userId: string): Promise<string> {
   const state = randomBytes(24).toString("base64url");
   await aggiornaArchivio(c.aziendaId, (x) => {
     x.state = { valore: state, userId, scade: new Date(Date.now() + DURATA_STATE).toISOString() };
   });
-  return urlConsenso(CONSENSO, c.appId, c.ruName, SCOPE_UTENTE, state);
+  return urlConsenso(ind(c).consenso, c.appId, c.ruName, SCOPE_UTENTE, state);
 }
 
 const uguali = (a: string, b: string) => {
@@ -315,7 +313,7 @@ const uguali = (a: string, b: string) => {
  * Ritorno dal consenso: controlla lo state, scambia il codice, salva i token cifrati, attiva "esaurito",
  * legge (o crea, in Sandbox) politiche e magazzino. Restituisce un messaggio in italiano se qualcosa non va.
  */
-export async function completaCollegamento(c: CredSandbox, userId: string, code: string, state: string): Promise<{ ok: true } | { ok: false; codice: CodiceCollegamento }> {
+export async function completaCollegamento(c: CredEbay, userId: string, code: string, state: string): Promise<{ ok: true } | { ok: false; codice: CodiceCollegamento }> {
   // Senza codice (consenso rifiutato su eBay) non si scambia niente: basta dirlo
   if (!code) return { ok: false, codice: "rifiutato" };
   // Lo state si consuma solo dopo un confronto riuscito: un tentativo sbagliato (altro utente, valore diverso)
@@ -369,7 +367,7 @@ export async function scollega(aziendaId: string): Promise<void> {
 }
 
 /** Politiche e magazzini del conto, con le scelte attuali (per la pagina Collegamenti). Nessun segreto. */
-export async function politicheConScelte(c: CredSandbox): Promise<{ opzioni: OpzioniEbay; scelte: ArchivioEbay["politiche"]; magazzino?: { id: string; nome: string } }> {
+export async function politicheConScelte(c: CredEbay): Promise<{ opzioni: OpzioniEbay; scelte: ArchivioEbay["politiche"]; magazzino?: { id: string; nome: string } }> {
   const opzioni = await leggiOpzioni(c);
   const a = await leggiArchivio(c.aziendaId);
   return { opzioni, scelte: a.politiche, magazzino: a.magazzino };
@@ -378,7 +376,7 @@ export async function politicheConScelte(c: CredSandbox): Promise<{ opzioni: Opz
 const RUOLI: RuoloPolitica[] = ["pagamento", "reso", "corriere", "voluminoso", "ritiro"];
 
 /** Salva le scelte: ogni id deve esistere tra le politiche del conto, del tipo giusto. */
-export async function salvaScelte(c: CredSandbox, b: unknown): Promise<{ ok: true } | { ok: false; messaggio: string }> {
+export async function salvaScelte(c: CredEbay, b: unknown): Promise<{ ok: true } | { ok: false; messaggio: string }> {
   if (typeof b !== "object" || b === null) return { ok: false, messaggio: "Scelte non valide" };
   const v = b as Record<string, unknown>;
   const o = await leggiOpzioni(c);
@@ -404,7 +402,7 @@ export async function salvaScelte(c: CredSandbox, b: unknown): Promise<{ ok: tru
 }
 
 // ── Allineamento di un annuncio ──
-async function offertaPer(c: CredSandbox, sku: string): Promise<OffertaEbay & { format?: string; marketplaceId?: string } | undefined> {
+async function offertaPer(c: CredEbay, sku: string): Promise<OffertaEbay & { format?: string; marketplaceId?: string } | undefined> {
   // Senza offerte eBay risponde 404, oppure con gli errori 25713 (offerta non disponibile) o 25702 (SKU sconosciuto):
   // tutti valgono come "nessuna offerta". Da verificare in sandbox: con quale stato HTTP arrivano 25713 e 25702.
   let r: Risposta;
@@ -419,7 +417,7 @@ async function offertaPer(c: CredSandbox, sku: string): Promise<OffertaEbay & { 
   return offerte.find((x) => x.format === "FIXED_PRICE" && x.marketplaceId === MARKETPLACE) ?? offerte.find((x) => x.format === "FIXED_PRICE");
 }
 
-async function categoriaPer(c: CredSandbox, r: RichiestaAllinea, a: ArchivioEbay): Promise<{ id: string; nome?: string }> {
+async function categoriaPer(c: CredEbay, r: RichiestaAllinea, a: ArchivioEbay): Promise<{ id: string; nome?: string }> {
   if (r.categoriaId) return { id: r.categoriaId, nome: Object.values(a.categorie).find((x) => x.id === r.categoriaId)?.nome };
   const q = r.categoriaQuery.trim();
   if (!q) throw new ErroreEbay(`Manca la parola per cercare la categoria eBay. Cosa fare: ${CATEGORIA_DA_SCRIVERE}`);
@@ -446,7 +444,7 @@ async function dimenticaCategoria(aziendaId: string, id: string): Promise<void> 
 const GIORNO = 24 * 3600_000;
 const cacheAspetti = new Map<string, { meta: MetaAspetti; at: number }>();
 
-async function aspettiCategoria(c: CredSandbox, categoria: string): Promise<MetaAspetti> {
+async function aspettiCategoria(c: CredEbay, categoria: string): Promise<MetaAspetti> {
   const x = cacheAspetti.get(categoria);
   if (x && Date.now() - x.at < GIORNO) return x.meta;
   const meta = (await tassonomia(c, `/get_item_aspects_for_category?category_id=${enc(categoria)}`, "caratteristiche della categoria")) as MetaAspetti;
@@ -455,7 +453,7 @@ async function aspettiCategoria(c: CredSandbox, categoria: string): Promise<Meta
 }
 
 /** Carica su eBay (createImageFromFile) le foto non ancora caricate; una volta per file. */
-async function caricaFoto(c: CredSandbox, foto: string[], a: ArchivioEbay, avvisi: string[]): Promise<string[]> {
+async function caricaFoto(c: CredEbay, foto: string[], a: ArchivioEbay, avvisi: string[]): Promise<string[]> {
   const out: string[] = [];
   for (const url of foto.slice(0, 24)) {
     const gia = a.foto[url];
@@ -491,12 +489,12 @@ async function caricaFoto(c: CredSandbox, foto: string[], a: ArchivioEbay, avvis
 }
 
 /** POST multipart con il campo "image"; eBay risponde 201 con imageUrl (e l'id nell'header Location). */
-async function caricaUna(c: CredSandbox, dati: Buffer, tipo: string, nome: string): Promise<{ url: string; scade?: string }> {
+async function caricaUna(c: CredEbay, dati: Buffer, tipo: string, nome: string): Promise<{ url: string; scade?: string }> {
   const prova = async (token: string) => {
     const fd = new FormData();
     fd.append("image", new Blob([new Uint8Array(dati)], { type: tipo }), nome);
     // Content-Type multipart/form-data con il boundary lo mette fetch
-    return http(`${MEDIA}/image/create_image_from_file`, { method: "POST", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, body: fd }, "caricamento di una foto", [401]);
+    return http(`${ind(c).media}/image/create_image_from_file`, { method: "POST", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, body: fd }, "caricamento di una foto", [401]);
   };
   let r = await prova(await tokenUtente(c));
   if (r.status === 401) r = await prova(await tokenUtente(c, true));
@@ -509,7 +507,7 @@ async function caricaUna(c: CredSandbox, dati: Buffer, tipo: string, nome: strin
   if (!img?.imageUrl) {
     // Da verificare in sandbox: se il corpo è vuoto, l'URL si legge con getImage dall'id nell'header Location
     const id = r.headers.get("location")?.split("/").pop();
-    if (id) img = (await sell(c, "GET", `/image/${enc(id)}`, "lettura di una foto", { base: MEDIA })).corpo as typeof img;
+    if (id) img = (await sell(c, "GET", `/image/${enc(id)}`, "lettura di una foto", { base: ind(c).media })).corpo as typeof img;
   }
   if (!img?.imageUrl) throw new ErroreEbay("eBay non ha restituito l'indirizzo di una foto. Cosa fare: niente, il gestionale riprova da solo tra poco.");
   return { url: img.imageUrl, scade: img.expirationDate };
@@ -519,7 +517,7 @@ const MAX_VEICOLI = 100; // ogni veicolo costa fino a 4 chiamate alla Taxonomy A
 const norm = (s: string) => s.toLowerCase().replace(/[\s._-]+/g, "");
 const cacheValori = new Map<string, { valori: string[]; at: number }>();
 
-async function valoriCompat(c: CredSandbox, categoria: string, prop: string, filtro: [string, string][]): Promise<string[]> {
+async function valoriCompat(c: CredEbay, categoria: string, prop: string, filtro: [string, string][]): Promise<string[]> {
   const f = filtro.map(([n, v]) => `${n}:${v.replace(/,/g, "\\,")}`).join(",");
   const k = JSON.stringify([categoria, prop, f]);
   const x = cacheValori.get(k);
@@ -534,7 +532,7 @@ async function valoriCompat(c: CredSandbox, categoria: string, prop: string, fil
  * Veicoli compatibili tradotti con i valori di eBay Italia (getCompatibilityPropertyValues): marca, modello e anno devono
  * esistere; il motore, se eBay non lo riconosce, si toglie. I veicoli non trovati diventano avvisi.
  */
-async function mandaCompatibilita(c: CredSandbox, r: RichiestaAllinea, categoria: string, avvisi: string[]): Promise<void> {
+async function mandaCompatibilita(c: CredEbay, r: RichiestaAllinea, categoria: string, avvisi: string[]): Promise<void> {
   const tutti = veicoliEbay(r.compatibilita);
   const veicoli = tutti.slice(0, MAX_VEICOLI);
   if (!veicoli.length) return;
@@ -572,10 +570,10 @@ async function mandaCompatibilita(c: CredSandbox, r: RichiestaAllinea, categoria
   await sell(c, "PUT", `/sell/inventory/v1/inventory_item/${enc(r.sku)}/product_compatibility`, "veicoli compatibili", { corpo: rinominaCompat(trovati, nomi) });
 }
 
-const link = (listingId?: string) => (listingId ? `${VISTA}${enc(listingId)}` : undefined);
+const link = (c: CredEbay, listingId?: string) => (listingId ? `${ind(c).vista}${enc(listingId)}` : undefined);
 
 /** `usata` riceve la categoria scelta, così chi chiama sa quale dimenticare se eBay la rifiuta. */
-async function allineaSandbox(c: CredSandbox, r: RichiestaAllinea, usata: { categoria?: string }): Promise<EsitoAllinea> {
+async function allineaEbay(c: CredEbay, r: RichiestaAllinea, usata: { categoria?: string }): Promise<EsitoAllinea> {
   const avvisi: string[] = [];
   const offerta = await offertaPer(c, r.sku);
   let a = await leggiArchivio(c.aziendaId);
@@ -590,12 +588,12 @@ async function allineaSandbox(c: CredSandbox, r: RichiestaAllinea, usata: { cate
     await aggiornaArchivio(c.aziendaId, (x) => {
       x.ritirati[r.sku] = true;
     });
-    return { stato: "ritirato", listingId: listingPrima, url: link(listingPrima), avvisi };
+    return { stato: "ritirato", listingId: listingPrima, url: link(c, listingPrima), avvisi };
   }
 
   // Annuncio chiuso da eBay (dopo molto tempo a zero pezzi) e non ritirato da noi: a zero resta chiuso, con pezzi si ripubblica
   const chiusoDaEbay = statoOff === "chiusa" || (statoOff === "non pubblicata" && !!listingPrima && !a.ritirati[r.sku]);
-  if (chiusoDaEbay && r.quantita === 0) return { stato: "chiuso da eBay", listingId: listingPrima, url: link(listingPrima), avvisi };
+  if (chiusoDaEbay && r.quantita === 0) return { stato: "chiuso da eBay", listingId: listingPrima, url: link(c, listingPrima), avvisi };
 
   if (r.gpsr.tipo === "da confermare") throw new ErroreEbay("Mancano i dati di sicurezza del prodotto (GPSR). Cosa fare: conferma il GPSR nell'annuncio e riprova.");
 
@@ -666,7 +664,7 @@ async function allineaSandbox(c: CredSandbox, r: RichiestaAllinea, usata: { cate
   return {
     stato: listingId && r.quantita > 0 ? "online" : "esaurito",
     listingId,
-    url: link(listingId),
+    url: link(c, listingId),
     categoria: categoria.nome ? { id: categoria.id, nome: categoria.nome } : undefined,
     avvisi,
   };
@@ -679,7 +677,7 @@ async function allineaSandbox(c: CredSandbox, r: RichiestaAllinea, usata: { cate
 //   ora del server), così un dispositivo rimasto spento non richiede settimane di ordini già importati;
 // - un ordine passato a un dispositivo non si ripassa ad altri per 15 minuti (consegnati, ultimi 500): nel frattempo
 //   l'ordine arriva a tutti con i dati condivisi, e dopo chi lo riceve di nuovo lo scarta per numero d'ordine.
-async function venditeSandbox(c: CredSandbox, da: string): Promise<VenditaEbay[]> {
+async function venditeEbay(c: CredEbay, da: string): Promise<VenditaEbay[]> {
   const avvio = Date.now();
   // getOrders restituisce al più due anni di ordini (inizioVendite non va oltre)
   const inizio = inizioVendite(da, (await leggiArchivio(c.aziendaId)).ultimoControllo, avvio);
@@ -702,12 +700,12 @@ async function venditeSandbox(c: CredSandbox, da: string): Promise<VenditaEbay[]
   });
 }
 
-export function creaPonteSandbox(cred: CredSandbox): Ponte {
+export function creaPonteEbay(cred: CredEbay): Ponte {
   return {
     async allinea(r: RichiestaAllinea): Promise<EsitoAllinea> {
       const usata: { categoria?: string } = {};
       try {
-        return await allineaSandbox(cred, r, usata);
+        return await allineaEbay(cred, r, usata);
       } catch (e) {
         if (e instanceof ErroreEbay && usata.categoria && categoriaRifiutata(e.codici)) {
           await dimenticaCategoria(cred.aziendaId, usata.categoria).catch(() => undefined);
@@ -718,13 +716,13 @@ export function creaPonteSandbox(cred: CredSandbox): Ponte {
         return { stato: "errore", avvisi: [], errore: IMPREVISTO };
       }
     },
-    vendite: (da: string) => venditeSandbox(cred, da),
+    vendite: (da: string) => venditeEbay(cred, da),
     async stato(): Promise<StatoPonte> {
       const a = await leggiArchivio(cred.aziendaId);
       const collegato = !!a.token && a.conto === cred.appId && Date.parse(a.token.refreshScade) > Date.now();
       const p = a.politiche;
       return {
-        modo: "Sandbox",
+        modo: cred.ambiente === "produzione" ? "Produzione" : "Sandbox",
         collegato,
         esauritoAttivo: collegato ? !!a.esauritoAttivo : undefined,
         politiche: { pagamento: p.pagamento, reso: p.reso, corriere: p.corriere, voluminoso: p.voluminoso, ritiro: p.ritiro },

@@ -1,6 +1,6 @@
 // Scelta e applicazione dei risultati del riallineamento eBay. Modulo puro: solo import di tipi.
 import type { Annuncio, AnnuncioEbay } from "../types";
-import type { EsitoAllinea } from "./contratto";
+import type { EsitoAllinea, StatoPonte } from "./contratto";
 
 export interface Inviato {
   quantita: number;
@@ -102,4 +102,9 @@ function categoriaDopo(prev: AnnuncioEbay, esito: EsitoAllinea): AnnuncioEbay["c
   const p = prev.categoria;
   if (p?.manuale) return esito.categoria?.id === p.id ? { ...p, nome: esito.categoria.nome } : p;
   return esito.categoria ?? p;
+}
+
+/** Le vendite si chiedono solo a un eBay con un conto vero dietro (eBay.it o Sandbox), già collegato. */
+export function venditeDaControllare(p: Pick<StatoPonte, "modo" | "collegato"> | undefined): boolean {
+  return !!p && p.modo !== "Simulato" && p.collegato;
 }

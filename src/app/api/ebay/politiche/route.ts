@@ -3,8 +3,8 @@
 import { connection } from "next/server";
 import { accessoDaRichiesta, soloRuoli } from "@/lib/accesso/server";
 import { altroSito } from "@/lib/collegamenti-server";
-import { politicheConScelte, salvaScelte } from "@/lib/ebay/sandbox";
-import { credenzialiSandbox, messaggioPerUtente } from "@/lib/ebay/server";
+import { politicheConScelte, salvaScelte } from "@/lib/ebay/ponte";
+import { credenzialiEbay, messaggioPerUtente } from "@/lib/ebay/server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const SIMULATO = "eBay è in modo Simulato: non ci sono politiche da scegliere.";
@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const a = await accessoDaRichiesta(req);
   if (a instanceof Response) return a;
   if (altroSito(req)) return json({ error: "Richiesta da un altro sito" }, 403);
-  const cred = await credenzialiSandbox(a.azienda.id);
+  const cred = credenzialiEbay(a.azienda.id);
   if (!cred) return json({ error: SIMULATO }, 409);
   try {
     return json(await politicheConScelte(cred));
@@ -30,7 +30,7 @@ export async function PUT(req: Request) {
   const no = soloRuoli(a, "responsabile");
   if (no) return no;
   if (altroSito(req)) return json({ error: "Richiesta da un altro sito" }, 403);
-  const cred = await credenzialiSandbox(a.azienda.id);
+  const cred = credenzialiEbay(a.azienda.id);
   if (!cred) return json({ error: SIMULATO }, 409);
   const testo = await req.text().catch(() => "");
   if (testo.length > 4096) return json({ error: "Richiesta troppo grande" }, 413);

@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { useStore } from "./store";
 import { syncAllineato, syncPronto } from "./sync";
-import { daPerVendite, esitoDaStato, nextToSync, type Attuale } from "./ebay/sync-puro";
+import { daPerVendite, esitoDaStato, nextToSync, venditeDaControllare, type Attuale } from "./ebay/sync-puro";
 import { fotoPerEbay } from "./ebay/payload";
 import { richiestaPer } from "./ebay/richiesta";
 import type { EsitoAllinea, RichiestaAllinea, StatoPonte, VenditaEbay } from "./ebay/contratto";
@@ -203,7 +203,7 @@ export function useEbaySync(): void {
     const controlloAutomatico = async () => {
       if (aziendaCambiataQui()) return;
       const p = await statoPonte();
-      if (attivo && p?.modo === "Sandbox" && p.collegato) void controllaVendite();
+      if (attivo && venditeDaControllare(p)) void controllaVendite();
     };
     void syncPronto().then(() => {
       if (!attivo) return;

@@ -1,7 +1,7 @@
 // Contratto tra l'app e il ponte eBay sul server. Solo tipi.
 import type { Condition, Gpsr, StatoEbay, VeicoloCompat } from "../types";
 
-export type ModoEbay = "Simulato" | "Sandbox";
+export type ModoEbay = "Simulato" | "Sandbox" | "Produzione";
 export type SpedizioneEbay = "corriere" | "voluminoso" | "ritiro";
 export interface RichiestaAllinea {
   sku: string; attivo: boolean; quantita: number; prezzo: number;

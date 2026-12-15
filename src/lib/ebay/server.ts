@@ -1,23 +1,20 @@
-// Sceglie il ponte eBay in base ai collegamenti salvati. Solo server.
-import { leggiValori } from "@/lib/collegamenti-server";
+// Sceglie il ponte eBay: chiavi dell'applicazione di Piazzale nelle variabili del server, altrimenti Simulato. Solo server.
 import type { Ponte } from "./contratto";
+import { chiaviDalServer } from "./indirizzi";
 import { ErroreEbay } from "./payload";
-import { creaPonteSandbox, type CredSandbox } from "./sandbox";
+import { creaPonteEbay, type CredEbay } from "./ponte";
 import { creaPonteSimulato } from "./simulato";
 
-const piena = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
-
-/** Chiavi del Developers Program, solo con ambiente Sandbox e App ID, Cert ID e RuName tutti presenti. */
-export async function credenzialiSandbox(aziendaId: string): Promise<CredSandbox | undefined> {
-  const v = await leggiValori(aziendaId, "ebay");
-  if (v.ambiente !== "Sandbox" || !piena(v.appId) || !piena(v.certId) || !piena(v.ruName)) return undefined;
-  return { aziendaId, appId: v.appId.trim(), certId: v.certId.trim(), ruName: v.ruName.trim() };
+/** Chiavi di Piazzale (EBAY_AMBIENTE, EBAY_APP_ID, EBAY_CERT_ID, EBAY_RU_NAME) per questa azienda; undefined se mancano. */
+export function credenzialiEbay(aziendaId: string): CredEbay | undefined {
+  const k = chiaviDalServer(process.env);
+  return k ? { aziendaId, ...k } : undefined;
 }
 
-/** Sandbox con le chiavi; altrimenti Simulato. */
+/** eBay vero o Sandbox con le chiavi; altrimenti Simulato. */
 export async function scegliPonte(aziendaId: string): Promise<Ponte> {
-  const cred = await credenzialiSandbox(aziendaId);
-  return cred ? creaPonteSandbox(cred) : creaPonteSimulato();
+  const cred = credenzialiEbay(aziendaId);
+  return cred ? creaPonteEbay(cred) : creaPonteSimulato();
 }
 
 /** Messaggio da mostrare all'operatore: solo i nostri testi in italiano, mai il testo grezzo di un errore. */
