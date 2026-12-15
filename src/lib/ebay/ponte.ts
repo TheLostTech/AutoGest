@@ -20,7 +20,7 @@ import {
   filtraConsegnate, inizioVendite, inventoryItemBody, LINGUA, magazzinoBody, MARKETPLACE,
   NOMI_POLITICHE, nomiCompat, nonAderente, offerBody, offerUpdateBody, politicaPagamentoBody, politicaResoBody, politicaSpedizioneBody,
   rinominaCompat, statoDaOfferta, traduciErrore, urlConsenso, veicoliEbay, venditeDaOrdini,
-  type MetaAspetti, type NomiCompat, type OffertaEbay, type Opzione, type OpzioniEbay, type OrdineEbay, type VeicoloEbay,
+  type IndirizzoMagazzino, type MetaAspetti, type NomiCompat, type OffertaEbay, type Opzione, type OpzioniEbay, type OrdineEbay, type VeicoloEbay,
 } from "./payload";
 import type { CodiceCollegamento } from "./codici";
 import { aggiornaArchivio, leggiArchivio, type ArchivioEbay, type RuoloPolitica } from "./archivio";
@@ -228,12 +228,12 @@ async function creaPredefiniti(c: CredEbay, o: OpzioniEbay, a: ArchivioEbay): Pr
   if (!politiche && !m.magazzino) return false;
   if (politiche) {
     // Da verificare in sandbox: l'adesione (SELLING_POLICY_MANAGEMENT) può richiedere qualche minuto; 400 e 409 = già aderito
-    await sell(c, "POST", "/sell/account/v1/program/opt_in", "adesione alle politiche", { corpo: { programType: "SELLING_POLICY_MANAGEMENT" }, ammessi: [400, 409] });
+    await aderisci(c);
   }
   if (m.pagamento) await crea(c, "/sell/account/v1/payment_policy", "politica di pagamento", politicaPagamentoBody());
   if (m.reso) await crea(c, "/sell/account/v1/return_policy", "politica di reso", politicaResoBody());
   for (const t of m.spedizione) await crea(c, "/sell/account/v1/fulfillment_policy", `politica «${NOMI_POLITICHE[t]}»`, politicaSpedizioneBody(t));
-  if (m.magazzino) await crea(c, "/sell/inventory/v1/location/sede", "magazzino", magazzinoBody());
+  if (m.magazzino) await crea(c, "/sell/inventory/v1/location/sede", "magazzino", magazzinoBody(INDIRIZZO_PROVA));
   return true;
 }
 
@@ -254,11 +254,25 @@ function scegli(o: OpzioniEbay, a: ArchivioEbay): Pick<ArchivioEbay, "politiche"
   };
 }
 
-/** Legge politiche e magazzini; se mancano li crea (Sandbox) e sceglie quelli di serie dove non c'è una scelta. */
+/** Adesione alle politiche aziendali di eBay (SELLING_POLICY_MANAGEMENT): 400 e 409 = già aderito. Non crea politiche. */
+async function aderisci(c: CredEbay): Promise<void> {
+  await sell(c, "POST", "/sell/account/v1/program/opt_in", "adesione alle politiche", { corpo: { programType: "SELLING_POLICY_MANAGEMENT" }, ammessi: [400, 409] });
+}
+
+/**
+ * Legge politiche e magazzini e sceglie quelli di serie dove non c'è una scelta.
+ * Sandbox: crea quello che manca sul conto di prova. eBay vero: non crea niente di inventato; se il conto non
+ * ha aderito alle politiche aziendali, aderisce e rilegge. Le regole mancanti le crea il venditore su eBay.
+ */
 async function prepara(c: CredEbay): Promise<void> {
   let o = await leggiOpzioni(c, true);
   const a = await leggiArchivio(c.aziendaId);
-  if (await creaPredefiniti(c, o, a)) o = await leggiOpzioni(c);
+  if (c.ambiente === "produzione") {
+    if (!o.pagamento.length && !o.reso.length && !o.spedizione.length) {
+      await aderisci(c);
+      o = await leggiOpzioni(c, true);
+    }
+  } else if (await creaPredefiniti(c, o, a)) o = await leggiOpzioni(c);
   const s = scegli(o, a);
   await aggiornaArchivio(c.aziendaId, (x) => {
     x.politiche = s.politiche;
@@ -399,6 +413,12 @@ export async function salvaScelte(c: CredEbay, b: unknown): Promise<{ ok: true }
     if (magazzino) x.magazzino = magazzino;
   });
   return { ok: true };
+}
+
+/** Crea il magazzino «sede» sul conto con l'indirizzo scritto dal responsabile ("esiste già" non è un errore), poi rilegge. */
+export async function creaMagazzino(c: CredEbay, i: IndirizzoMagazzino): Promise<void> {
+  await crea(c, "/sell/inventory/v1/location/sede", "magazzino", magazzinoBody(i));
+  await prepara(c);
 }
 
 // ── Allineamento di un annuncio ──
@@ -597,15 +617,20 @@ async function allineaEbay(c: CredEbay, r: RichiestaAllinea, usata: { categoria?
 
   if (r.gpsr.tipo === "da confermare") throw new ErroreEbay("Mancano i dati di sicurezza del prodotto (GPSR). Cosa fare: conferma il GPSR nell'annuncio e riprova.");
 
-  // Politiche e magazzino: se manca qualcosa si rilegge (e in Sandbox si crea)
+  // Politiche e magazzino: se manca qualcosa si rilegge (e solo in Sandbox si crea)
   if (!a.politiche.pagamento || !a.politiche.reso || !a.politiche[r.spedizione] || !a.magazzino) {
     await prepara(c);
     a = await leggiArchivio(c.aziendaId);
   }
   const sped = a.politiche[r.spedizione];
   if (!a.politiche.pagamento || !a.politiche.reso || !sped || !a.magazzino) {
-    const manca = !sped ? `la politica «${NOMI_POLITICHE[r.spedizione as SpedizioneEbay]}»` : !a.magazzino ? "il magazzino" : "una politica di pagamento o di reso";
-    throw new ErroreEbay(`Su eBay manca ${manca}. Cosa fare: in Impostazioni → Collegamenti scegli le politiche eBay.`);
+    if (!a.magazzino && a.politiche.pagamento && a.politiche.reso && sped) {
+      throw new ErroreEbay("Su eBay manca il magazzino. Cosa fare: in Impostazioni → Collegamenti scrivi l'indirizzo della sede sotto Conto eBay.");
+    }
+    const manca = !sped ? `la politica «${NOMI_POLITICHE[r.spedizione as SpedizioneEbay]}»` : "una politica di pagamento o di reso";
+    throw new ErroreEbay(c.ambiente === "produzione"
+      ? `Su eBay manca ${manca}. Cosa fare: crea su eBay le regole di vendita (pagamento, spedizione, reso), poi in Impostazioni → Collegamenti tocca «Ricollega account eBay».`
+      : `Su eBay manca ${manca}. Cosa fare: in Impostazioni → Collegamenti scegli le politiche eBay.`);
   }
 
   const categoria = await categoriaPer(c, r, a);
