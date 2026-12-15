@@ -1,7 +1,7 @@
 // Impostazioni → Collegamenti: i servizi esterni del gestionale e cosa serve per collegarli.
 // Usato sia dalla pagina sia dal server (che accetta solo i campi elencati qui).
-// Costi e fonti: docs/INTEGRAZIONI.md, sezione 0. Nel prototipo è attiva solo la visura PRA di Openapi (visura-server.ts):
-// per gli altri si salvano i dati, le chiamate vere arrivano con l'integrazione di ogni servizio.
+// Costi e fonti: docs/INTEGRAZIONI.md, sezione 0. Collegati davvero: la visura PRA di Openapi (visura-server.ts) ed eBay
+// con le chiavi di Piazzale (ebay/server.ts). Gli altri sono "On demand": si salvano i dati, le chiamate vere arrivano su richiesta.
 import type { Modulo } from "./moduli";
 
 export type CampoTipo = "testo" | "segreto" | "file" | "scelta" | "multipla";
@@ -35,6 +35,10 @@ export interface Servizio {
   link?: { label: string; href: string };
   nota: string;
   campi: Campo[];
+  // Senza "attivo" il servizio è "On demand": i dati si salvano, il collegamento vero lo attiviamo su richiesta
+  attivo?: true;
+  // Opzioni di un servizio attivo che non sono ancora collegate (es. Openapi: attiva solo la visura PRA)
+  opzioniOnDemand?: string[];
 }
 
 export const ACCESSO: Record<Accesso, { label: string; spiega: string }> = {
@@ -192,6 +196,8 @@ export const SERVIZI: Servizio[] = [
     modulo: "magazzino",
     // Un account per più usi: la visura PRA è dell'Accettazione
     opzioniModulo: { "Visura PRA": "accettazione" },
+    attivo: true,
+    opzioniOnDemand: ["Dati tecnici da targa", "Fattura elettronica (SdI)", "Firma elettronica"],
     nome: "Openapi",
     gruppo: "consumo",
     uso: "Dati da targa, visura PRA, fattura elettronica, firma",
@@ -255,6 +261,7 @@ export const SERVIZI: Servizio[] = [
   {
     id: "ebay",
     modulo: "magazzino",
+    attivo: true,
     nome: "eBay",
     gruppo: "consumo",
     uso: "Pubblicazione: annunci su eBay Italia",
@@ -292,6 +299,8 @@ export const SERVIZI: Servizio[] = [
     accesso: "spid",
     modo: "portale",
     link: { label: "Visurenet", href: "https://aci.gov.it/servizio/visurenet-visura-della-banca-dati-del-pubblico-registro-automobilistico-pra/" },
+    // Non c'è niente da collegare: si usa dal portale e il PDF si allega alla pratica
+    attivo: true,
     nota: "Entra con lo SPID di chiunque, massimo 3 visure al giorno, senza API: si fa a mano e il PDF si allega alla pratica. Per farle dal gestionale si usa Openapi.",
     campi: [],
   },
