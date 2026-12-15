@@ -19,6 +19,11 @@ const GRUPPI: { id: Servizio["gruppo"]; titolo: string; sub: string }[] = [
   { id: "consumo", titolo: "A consumo, con registrazione normale", sub: "Account con email e partita IVA: si paga quello che si usa." },
 ];
 
+// Servizio non ancora collegato: i dati si salvano, il collegamento si attiva su richiesta
+function OnDemand() {
+  return <span className="rounded border border-dashed border-warn px-2 py-0.5 text-[12px] font-semibold text-warn">On demand</span>;
+}
+
 export default function Collegamenti() {
   const role = useStore((s) => s.role);
   const [stati, setStati] = useState<Stati | null>(null);
@@ -54,7 +59,7 @@ export default function Collegamenti() {
       />
       <div className="mb-6 space-y-3">
         <Notice tone="info">
-          <b>Prototipo:</b> i dati si salvano ma l’unico collegamento attivo è eBay, e solo con l’eBay di prova (Sandbox). Visura, RVFU, RENTRI e gli altri servizi restano simulati finché non li integriamo uno per uno.
+          Oggi sono collegati la <b>visura PRA di Openapi</b> ed <b>eBay</b> (solo l’eBay di prova, Sandbox). I servizi segnati <b>On demand</b> non sono ancora collegati: puoi già salvare i dati, il collegamento lo attiviamo su richiesta.
         </Notice>
         {stati && (
           <p className="code text-[13px] font-semibold uppercase tracking-[0.12em] text-ink-3">
@@ -121,7 +126,9 @@ function ServizioRiga({ s, st, open, onToggle, onSaved }: { s: Servizio; st?: St
   if (!moduli.has(s.modulo))
     return (
       <li className="px-4 py-3.5">
-        <span className="block font-semibold text-ink-3">{s.nome}</span>
+        <span className="flex flex-wrap items-center gap-2 font-semibold text-ink-3">
+          {s.nome} {!s.attivo && <OnDemand />}
+        </span>
         <span className="mb-2 block text-[14px] text-ink-3">{s.uso}</span>
         <Bloccato modulo={s.modulo} funzione={`Serve al modulo ${MODULI[s.modulo].nome}`}>{null}</Bloccato>
       </li>
@@ -135,6 +142,7 @@ function ServizioRiga({ s, st, open, onToggle, onSaved }: { s: Servizio; st?: St
           <span className="mt-1.5 flex flex-wrap gap-1.5 text-[12px] font-semibold">
             <span className="rounded bg-band-tint px-2 py-0.5 text-band-deep">{ACCESSO[s.accesso].label}</span>
             <span className="rounded bg-carton px-2 py-0.5 text-ink-2">{MODO[s.modo]}</span>
+            {!s.attivo && <OnDemand />}
           </span>
         </span>
         <Stato s={s} st={st} />
@@ -148,6 +156,11 @@ function ServizioRiga({ s, st, open, onToggle, onSaved }: { s: Servizio; st?: St
             <dt className="font-semibold text-ink-3">Accesso</dt>
             <dd className="text-ink">{ACCESSO[s.accesso].spiega}</dd>
           </dl>
+          {!s.attivo && (
+            <Notice tone="warn">
+              <b>On demand:</b> {s.nome} non è ancora collegato al gestionale. Puoi salvare i dati fin da ora; il collegamento lo attiviamo su richiesta.
+            </Notice>
+          )}
           <p className="max-w-[70ch] text-[14px] text-ink-2">{s.nota}</p>
           {s.link && (
             <a href={s.link.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-band underline-offset-2 hover:underline">
@@ -412,6 +425,7 @@ function Modulo({ s, st, onSaved }: { s: Servizio; st?: StatoServizio; onSaved: 
             key={c.key}
             c={c}
             opzioniModulo={s.opzioniModulo}
+            opzioniOnDemand={s.opzioniOnDemand}
             valore={valori[c.key]}
             salvato={c.tipo === "segreto" ? !!st?.segreti[c.key] && !togli.includes(c.key) : undefined}
             fileSalvato={c.tipo === "file" && !togli.includes(c.key) ? st?.file[c.key] : undefined}
@@ -456,6 +470,7 @@ function Modulo({ s, st, onSaved }: { s: Servizio; st?: StatoServizio; onSaved: 
 function CampoInput(p: {
   c: Campo;
   opzioniModulo?: Servizio["opzioniModulo"];
+  opzioniOnDemand?: string[];
   valore?: string | string[];
   salvato?: boolean;
   fileSalvato?: { nome: string; byte: number };
@@ -495,6 +510,11 @@ function CampoInput(p: {
                 onChange={(e) => p.onValore(e.target.checked ? [...sel, o] : sel.filter((x) => x !== o))}
               />
               <span className="text-[15px]">{o}</span>
+              {p.opzioniOnDemand?.includes(o) && !spenta(o) && (
+                <span className="ml-auto">
+                  <OnDemand />
+                </span>
+              )}
               {spenta(o) && (
                 <span className="ml-auto flex items-center gap-1 text-[13px] font-semibold">
                   <Lock className="size-4" aria-hidden /> {MODULI[p.opzioniModulo![o]].nome}
