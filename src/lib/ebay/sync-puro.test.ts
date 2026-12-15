@@ -145,3 +145,17 @@ test("venditeDaControllare: eBay vero e Sandbox collegati sì, Simulato o non co
   assert.equal(venditeDaControllare({ modo: "Simulato", collegato: true }), false);
   assert.equal(venditeDaControllare(undefined), false);
 });
+
+test("nextToSync: un annuncio mandato a un altro conto eBay (o al finto) si rimanda al conto di adesso", () => {
+  const a = ann("A-1", { stato: "online", daRiallineare: false, conto: "simulato" });
+  assert.equal(nextToSync([a], undefined, "produzione-ab12")?.id, "A-1");
+  assert.equal(nextToSync([a], undefined, "simulato"), undefined);
+  assert.equal(nextToSync([ann("A-2", { stato: "online", daRiallineare: false })], undefined, "produzione-ab12")?.id, "A-2");
+  assert.equal(nextToSync([ann("A-3", { stato: "non pubblicato", daRiallineare: false })], undefined, "produzione-ab12"), undefined);
+  assert.equal(nextToSync([a]), undefined);
+});
+
+test("applyEsito: ricorda a quale conto eBay è stato mandato l'annuncio", () => {
+  const e = applyEsito(ann("A-1", { stato: "in pubblicazione", daRiallineare: true }), { stato: "online", avvisi: [], listingId: "1", url: "u" }, { quantita: 1, prezzo: 10, conto: "produzione-ab12" }, "T");
+  assert.equal(e.conto, "produzione-ab12");
+});

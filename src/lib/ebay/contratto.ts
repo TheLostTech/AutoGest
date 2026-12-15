@@ -13,5 +13,5 @@ export interface EsitoAllinea { stato: StatoEbay; listingId?: string; url?: stri
   /** eBay ha rifiutato la categoria usata: l'app dimentica quella proposta da eBay */
   categoriaRifiutata?: boolean }
 export interface VenditaEbay { orderId: string; sku: string; quantita: number; prezzoUnitario: number; acquirente: string; at: string }
-export interface StatoPonte { modo: ModoEbay; collegato: boolean; esauritoAttivo?: boolean; politiche?: Record<"pagamento" | "reso" | SpedizioneEbay, { id: string; nome: string } | undefined>; errore?: string }
+export interface StatoPonte { modo: ModoEbay; collegato: boolean; /** Impronta dell'eBay a cui vanno gli annunci (cambia passando dal finto alla Sandbox o al vero eBay.it) */ conto?: string; esauritoAttivo?: boolean; politiche?: Record<"pagamento" | "reso" | SpedizioneEbay, { id: string; nome: string } | undefined>; errore?: string }
 export interface Ponte { allinea(r: RichiestaAllinea): Promise<EsitoAllinea>; vendite(da: string): Promise<VenditaEbay[]>; stato(): Promise<StatoPonte> }

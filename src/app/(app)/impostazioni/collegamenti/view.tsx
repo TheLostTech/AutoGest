@@ -54,7 +54,7 @@ export default function Collegamenti() {
       />
       <div className="mb-6 space-y-3">
         <Notice tone="info">
-          <b>Prototipo:</b> i dati si salvano ma l’unico collegamento attivo è eBay, e solo con l’eBay di prova (Sandbox). Visura, RVFU, RENTRI e gli altri servizi restano simulati finché non li integriamo uno per uno.
+          <b>Prototipo:</b> i dati si salvano ma l’unico collegamento attivo è eBay. Visura, RVFU, RENTRI e gli altri servizi restano simulati finché non li integriamo uno per uno.
         </Notice>
         {stati && (
           <p className="code text-[13px] font-semibold uppercase tracking-[0.12em] text-ink-3">

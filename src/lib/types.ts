@@ -258,6 +258,8 @@ export interface AnnuncioEbay {
   categoria?: { id: string; nome?: string; manuale?: boolean };
   quantitaInviata?: number;
   prezzoInviato?: number;
+  /** Impronta del conto eBay a cui è stato mandato (StatoPonte.conto): se cambia, l'annuncio si rimanda */
+  conto?: string;
   errore?: string;
   avvisi?: string[];
   aggiornatoAt?: string;

@@ -8,10 +8,10 @@ export type CodiceCollegamento = (typeof CODICI_COLLEGAMENTO)[number];
 const TESTI: Record<CodiceCollegamento, string> = {
   stato: "Il ritorno da eBay non corrisponde a una richiesta partita da qui, oppure è scaduto. Cosa fare: tocca di nuovo «Collega account eBay».",
   rifiutato: "Il collegamento su eBay non è stato autorizzato. Cosa fare: tocca di nuovo «Collega account eBay» e acconsenti.",
-  token: "eBay non ha dato il permesso di accesso al conto. Cosa fare: controlla App ID, Cert ID e RuName, poi tocca di nuovo «Collega account eBay».",
+  token: "eBay non ha dato il permesso di accesso al conto. Cosa fare: tocca di nuovo «Collega account eBay»; se si ripete, chiedi assistenza a Piazzale.",
   esaurito: "Conto collegato, ma eBay non ha attivato «esaurito». Cosa fare: tocca di nuovo «Collega account eBay».",
   politiche: "Conto collegato, ma politiche o magazzino non sono pronti su eBay. Cosa fare: riprova tra qualche minuto con «Collega account eBay».",
-  chiavi: "eBay non è in ambiente Sandbox con le chiavi complete. Cosa fare: scegli Sandbox, inserisci App ID, Cert ID e RuName e salva.",
+  chiavi: "eBay non è ancora attivo su questo server. Cosa fare: chiedi assistenza a Piazzale.",
   imprevisto: "Il collegamento con eBay non è riuscito. Cosa fare: riprova tra poco con «Collega account eBay».",
 };
 

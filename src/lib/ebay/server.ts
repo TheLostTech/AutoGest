@@ -1,7 +1,7 @@
 // Sceglie il ponte eBay: chiavi dell'applicazione di Piazzale nelle variabili del server, altrimenti Simulato. Solo server.
 import { contesto } from "@/lib/piattaforma/server";
 import { leggiArchivio } from "./archivio";
-import { stessoVenditore, type UtenteEbay } from "./cancellazione";
+import { scorriAPagine, stessoVenditore, type UtenteEbay } from "./cancellazione";
 import type { Ponte } from "./contratto";
 import { chiaviDalServer } from "./indirizzi";
 import { ErroreEbay } from "./payload";
@@ -33,13 +33,13 @@ export function messaggioPerUtente(e: unknown, predefinito = "eBay non risponde.
  */
 export async function togliVenditoreEbay(u: UtenteEbay): Promise<number> {
   const c = await contesto();
-  const orgs = await c.adapter.findMany<{ id: string }>({ model: "organization" });
-  let tolte = 0;
-  for (const o of orgs) {
-    const a = await leggiArchivio(o.id);
-    if (!stessoVenditore(a.venditore, u)) continue;
-    await scollega(o.id);
-    tolte++;
-  }
-  return tolte;
+  // Tutte le aziende, a pagine (l'adapter senza limite ne dà solo 100), con le letture di una pagina in parallelo
+  const pagine = await scorriAPagine(async (offset, limit) => {
+    const orgs = await c.adapter.findMany<{ id: string }>({ model: "organization", limit, offset });
+    const trovate = await Promise.all(orgs.map(async (o) => (stessoVenditore((await leggiArchivio(o.id)).venditore, u) ? o.id : null)));
+    return orgs.map((o, i) => trovate[i]);
+  });
+  const daTogliere = pagine.filter((id): id is string => id !== null);
+  for (const id of daTogliere) await scollega(id);
+  return daTogliere.length;
 }

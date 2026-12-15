@@ -242,10 +242,11 @@ Esempio con 100 € (IVA inclusa) fissati dall'autodemolizione:
 **Chiavi di produzione (guida per Alessandro)**
 
 1. Su https://developer.ebay.com, in "Application Keys", crea le chiavi **Production** dell'applicazione Piazzale.
-2. In "Alerts & Notifications" → "Marketplace Account Deletion" scrivi l'indirizzo `https://miopiazzale.it/api/ebay/cancellazione` e un token di verifica (lo stesso di `EBAY_TOKEN_VERIFICA`), poi salva: eBay fa subito la prova dell'indirizzo, quindi il gestionale deve già avere le variabili. Senza questo passo eBay non attiva le chiavi di produzione.
-3. In "User Tokens" delle chiavi Production crea il **RuName**: indirizzo di accettazione `https://miopiazzale.it/api/ebay/ritorno`, informativa privacy `https://miopiazzale.it/privacy`, nome mostrato "Piazzale".
-4. Su Vercel, solo per Production, metti le cinque variabili con `EBAY_AMBIENTE=produzione` e rifai il deploy.
-5. Collega un account venditore vero da Impostazioni → Collegamenti e pubblica un annuncio di prova.
+2. Su Vercel, solo per Production, metti **solo** `EBAY_TOKEN_VERIFICA` e rifai il deploy. Le altre quattro variabili ancora no: con le chiavi non ancora attive ogni azienda passerebbe dal modo Simulato a un eBay vero che non funziona.
+3. In "Alerts & Notifications" → "Marketplace Account Deletion" scrivi l'indirizzo `https://miopiazzale.it/api/ebay/cancellazione` (esattamente questo, senza `www`) e lo stesso token, poi salva: eBay fa subito la prova dell'indirizzo. Poi tocca "Send Test Notification": deve risultare ricevuta. Senza questo passo eBay non attiva le chiavi di produzione.
+4. In "User Tokens" delle chiavi Production crea il **RuName**: indirizzo di accettazione `https://miopiazzale.it/api/ebay/ritorno`, informativa privacy `https://miopiazzale.it/privacy`, nome mostrato "Piazzale".
+5. Su Vercel, solo per Production, aggiungi `EBAY_AMBIENTE=produzione`, `EBAY_APP_ID`, `EBAY_CERT_ID` ed `EBAY_RU_NAME` e rifai il deploy.
+6. Collega un account venditore vero da Impostazioni → Collegamenti e pubblica un annuncio di prova. Gli annunci già "online" sull'eBay finto partono da soli verso il vero eBay.it al primo giro dopo il collegamento.
 
 **Prova in sandbox (anteprima)**
 

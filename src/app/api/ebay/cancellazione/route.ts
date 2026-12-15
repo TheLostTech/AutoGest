@@ -7,7 +7,8 @@
 //    500 = non verificabile ora (eBay riprova). Nel registro solo conteggi, mai nomi o id di utenti eBay.
 // Chiamato da eBay, non da un browser: niente sessione né controllo di Origin.
 import { connection } from "next/server";
-import { firmaValida, leggiFirma, rispostaSfida, utenteDaAvviso } from "@/lib/ebay/cancellazione";
+import { firmaAvvisoValida, leggiFirma, rispostaSfida, utenteDaAvviso } from "@/lib/ebay/cancellazione";
+import { ErroreEbay } from "@/lib/ebay/payload";
 import { chiavePubblica } from "@/lib/ebay/ponte";
 import { credenzialiEbay, togliVenditoreEbay } from "@/lib/ebay/server";
 
@@ -47,10 +48,11 @@ export async function POST(req: Request) {
   let chiave: string;
   try {
     chiave = await chiavePubblica(cred, firma.kid);
-  } catch {
-    return vuota(500);
+  } catch (e) {
+    // Chiave che eBay non conosce: avviso non suo. Ogni altro errore: si risponde 500 e eBay riprova
+    return vuota(e instanceof ErroreEbay && e.status === 404 ? 412 : 500);
   }
-  if (!firmaValida(corpo, firma.firma, chiave)) return vuota(412);
+  if (!firmaAvvisoValida(corpo, firma.firma, chiave)) return vuota(412);
   let json: unknown;
   try {
     json = JSON.parse(corpo);

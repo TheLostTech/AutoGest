@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
-import { firmaValida, leggiFirma, pem, rispostaSfida, stessoVenditore, utenteDaAvviso, venditoreDaGetUser } from "./cancellazione.ts";
+import { firmaAvvisoValida, firmaValida, leggiFirma, scorriAPagine, pem, rispostaSfida, stessoVenditore, utenteDaAvviso, venditoreDaGetUser } from "./cancellazione.ts";
 
 test("rispostaSfida: SHA-256 esadecimale di codice + token + indirizzo", () => {
   const atteso = createHash("sha256").update("abctokhttps://x/api/ebay/cancellazione").digest("hex");
@@ -60,4 +60,25 @@ test("venditoreDaGetUser: UserID ed EIASToken dalla risposta XML; errore → nul
   assert.deepEqual(venditoreDaGetUser(xml.replace(/<EIASToken>[^<]*<\/EIASToken>/, "")), { username: "demo_ricambi" });
   assert.equal(venditoreDaGetUser("<GetUserResponse><Ack>Failure</Ack></GetUserResponse>"), null);
   assert.equal(venditoreDaGetUser(undefined), null);
+});
+
+test("firmaAvvisoValida: vale anche se eBay ha firmato il JSON ricomposto e il corpo ha spazi in più", () => {
+  const ricomposto = JSON.stringify(JSON.parse(corpo));
+  const f = sign("sha1", Buffer.from(ricomposto), { key: privateKey, dsaEncoding: "der" }).toString("base64");
+  const conSpazi = corpo.replace(/,/g, ", ");
+  assert.equal(firmaAvvisoValida(conSpazi, f, chiave), true);
+  assert.equal(firmaAvvisoValida(corpo, firma, chiave), true);
+  assert.equal(firmaAvvisoValida(conSpazi.replace("u1", "u2"), f, chiave), false);
+  assert.equal(firmaAvvisoValida("{rotto", f, chiave), false);
+});
+
+test("scorriAPagine: legge tutte le pagine, anche oltre le prime 100", async () => {
+  const tutte = Array.from({ length: 250 }, (_, i) => i);
+  const chieste: [number, number][] = [];
+  const r = await scorriAPagine(async (offset, limit) => {
+    chieste.push([offset, limit]);
+    return tutte.slice(offset, offset + limit);
+  }, 100);
+  assert.equal(r.length, 250);
+  assert.deepEqual(chieste, [[0, 100], [100, 100], [200, 100]]);
 });

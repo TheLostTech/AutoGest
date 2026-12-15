@@ -68,3 +68,27 @@ export function venditoreDaGetUser(xml: unknown): { username: string; eias?: str
   const eias = xml.match(/<EIASToken>([^<]+)<\/EIASToken>/)?.[1]?.trim();
   return eias ? { username, eias } : { username };
 }
+
+/**
+ * Firma dell'avviso: sul corpo così come arriva e, se non vale, sul JSON ricomposto (gli SDK di eBay verificano
+ * JSON.stringify del messaggio letto, quindi spazi o escape diversi nel corpo non devono far rifiutare un avviso vero).
+ */
+export function firmaAvvisoValida(corpo: string, firma: string, chiavePem: string): boolean {
+  if (firmaValida(corpo, firma, chiavePem)) return true;
+  try {
+    const ricomposto = JSON.stringify(JSON.parse(corpo));
+    return ricomposto !== corpo && firmaValida(ricomposto, firma, chiavePem);
+  } catch {
+    return false;
+  }
+}
+
+/** Legge tutte le pagine (offset, limit) finché una non torna più corta del limite. */
+export async function scorriAPagine<T>(pagina: (offset: number, limit: number) => Promise<T[]>, dim = 100): Promise<T[]> {
+  const tutte: T[] = [];
+  for (let offset = 0; ; offset += dim) {
+    const p = await pagina(offset, dim);
+    tutte.push(...p);
+    if (p.length < dim) return tutte;
+  }
+}

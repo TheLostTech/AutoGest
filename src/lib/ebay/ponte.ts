@@ -26,6 +26,7 @@ import type { CodiceCollegamento } from "./codici";
 import { aggiornaArchivio, leggiArchivio, type ArchivioEbay, type RuoloPolitica } from "./archivio";
 import { indirizziEbay, type ChiaviEbay } from "./indirizzi";
 import { venditoreDaGetUser } from "./cancellazione";
+import { impronta, nuovoConto } from "./conto";
 
 export interface CredEbay extends ChiaviEbay { aziendaId: string }
 
@@ -220,8 +221,7 @@ async function crea(c: CredEbay, percorso: string, cosa: string, corpo: object):
 
 /**
  * Solo Sandbox: crea quello che manca sul conto di prova, una voce per volta (pagamento, reso, ognuna delle
- * tre spedizioni, magazzino). Questo ponte gira solo con l'ambiente Sandbox (scegliPonte in server.ts);
- * un futuro ponte di produzione non deve chiamarla.
+ * tre spedizioni, magazzino). Sul vero eBay.it non si chiama mai (prepara).
  */
 async function creaPredefiniti(c: CredEbay, o: OpzioniEbay, a: ArchivioEbay): Promise<boolean> {
   const m = daCreare(o, { ...a.politiche, magazzino: a.magazzino });
@@ -367,7 +367,7 @@ export async function completaCollegamento(c: CredEbay, userId: string, code: st
     const access = await cifra(Buffer.from(t.access_token!, "utf8"));
     const refresh = await cifra(Buffer.from(t.refresh_token, "utf8"));
     await aggiornaArchivio(c.aziendaId, (x) => {
-      x.conto = c.appId;
+      nuovoConto(x, c.appId);
       x.token = { access, scade: traMs(t.expires_in, 7200), refresh, refreshScade: traMs(t.refresh_token_expires_in, 47_304_000) };
       x.esauritoAttivo = false;
       delete x.errore;
@@ -771,6 +771,7 @@ export function creaPonteEbay(cred: CredEbay): Ponte {
       const p = a.politiche;
       return {
         modo: cred.ambiente === "produzione" ? "Produzione" : "Sandbox",
+        conto: impronta(cred.ambiente, cred.appId),
         collegato,
         esauritoAttivo: collegato ? !!a.esauritoAttivo : undefined,
         politiche: { pagamento: p.pagamento, reso: p.reso, corriere: p.corriere, voluminoso: p.voluminoso, ritiro: p.ritiro },

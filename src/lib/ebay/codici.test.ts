@@ -18,3 +18,10 @@ test("codice sconosciuto o testo libero → testo generico, mai il testo dell'in
   assert.equal(testoErroreCollegamento("__proto__"), generico);
   assert.equal(testoErroreCollegamento("toString"), generico);
 });
+
+test("nessun testo chiede al proprietario chiavi tecniche che non vede (le gestisce Piazzale)", () => {
+  for (const c of CODICI_COLLEGAMENTO) {
+    const t = testoErroreCollegamento(c);
+    assert.ok(!/App ID|Cert ID|RuName|Sandbox/.test(t), `${c}: ${t}`);
+  }
+});
