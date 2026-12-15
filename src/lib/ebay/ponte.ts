@@ -25,6 +25,7 @@ import {
 import type { CodiceCollegamento } from "./codici";
 import { aggiornaArchivio, leggiArchivio, type ArchivioEbay, type RuoloPolitica } from "./archivio";
 import { indirizziEbay, type ChiaviEbay } from "./indirizzi";
+import { venditoreDaGetUser } from "./cancellazione";
 
 export interface CredEbay extends ChiaviEbay { aziendaId: string }
 
@@ -307,6 +308,25 @@ async function attivaEsaurito(c: CredEbay): Promise<void> {
   });
 }
 
+/** Chi è il venditore collegato (Trading API, GetUser): serve a riconoscerlo negli avvisi di cancellazione account. */
+async function leggiVenditore(c: CredEbay): Promise<void> {
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<GetUserRequest xmlns="urn:ebay:apis:eBLBaseComponents"></GetUserRequest>`;
+  const r = await http(ind(c).trading, {
+    method: "POST",
+    headers: {
+      "Content-Type": "text/xml", "X-EBAY-API-SITEID": SITO_IT, "X-EBAY-API-COMPATIBILITY-LEVEL": LIVELLO_TRADING,
+      "X-EBAY-API-CALL-NAME": "GetUser", "X-EBAY-API-IAF-TOKEN": await tokenUtente(c),
+    },
+    body: xml,
+  }, "lettura del venditore");
+  const v = venditoreDaGetUser(r.corpo);
+  if (!v) throw new Error("GetUser senza UserID");
+  await aggiornaArchivio(c.aziendaId, (x) => {
+    x.venditore = v;
+  });
+}
+
 // ── Collegamento ──
 /** Indirizzo della pagina di consenso di eBay, con un `state` casuale salvato per 10 minuti. */
 export async function avviaCollegamento(c: CredEbay, userId: string): Promise<string> {
@@ -352,6 +372,8 @@ export async function completaCollegamento(c: CredEbay, userId: string, code: st
       x.esauritoAttivo = false;
       delete x.errore;
     });
+    // Se non si legge, il collegamento vale lo stesso: si riprova al prossimo «Ricollega»
+    await leggiVenditore(c).catch((e) => console.error("[ebay] lettura del venditore non riuscita", e instanceof Error ? e.message : e));
     passo = "esaurito";
     await attivaEsaurito(c);
     passo = "politiche";
@@ -372,6 +394,7 @@ export async function scollega(aziendaId: string): Promise<void> {
   await aggiornaArchivio(aziendaId, (x) => {
     delete x.token;
     delete x.conto;
+    delete x.venditore;
     delete x.state;
     delete x.errore;
     x.esauritoAttivo = undefined;
@@ -755,4 +778,20 @@ export function creaPonteEbay(cred: CredEbay): Ponte {
       };
     },
   };
+}
+
+// ── Avvisi di cancellazione account: chiave pubblica di eBay (Notification API), in memoria per un'ora ──
+const chiavi = new Map<string, { pem: string; fino: number }>();
+
+/** Chiave pubblica con cui eBay firma gli avvisi (kid dall'header X-EBAY-SIGNATURE). */
+export async function chiavePubblica(c: CredEbay, kid: string): Promise<string> {
+  const gia = chiavi.get(kid);
+  if (gia && gia.fino > Date.now()) return gia.pem;
+  const r = await http(`${ind(c).api}/commerce/notification/v1/public_key/${enc(kid)}`, {
+    headers: { Authorization: `Bearer ${await tokenApplicazione(c)}`, Accept: "application/json" },
+  }, "chiave pubblica degli avvisi");
+  const k = (r.corpo as { key?: unknown } | undefined)?.key;
+  if (typeof k !== "string" || !k) throw new ErroreEbay(IMPREVISTO, "public_key senza key");
+  chiavi.set(kid, { pem: k, fino: Date.now() + 60 * 60_000 });
+  return k;
 }

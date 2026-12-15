@@ -29,6 +29,8 @@ export interface ArchivioEbay {
   pubblicati: Record<string, string>;
   /** SKU ritirati da noi (non da eBay) */
   ritirati: Record<string, boolean>;
+  /** Venditore eBay collegato (GetUser), per riconoscerlo negli avvisi di cancellazione account */
+  venditore?: { username: string; eias?: string };
   /** Ultimo errore del collegamento, già in italiano semplice */
   errore?: string;
 }
