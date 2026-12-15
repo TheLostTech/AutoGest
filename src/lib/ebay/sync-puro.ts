@@ -1,6 +1,6 @@
 // Scelta e applicazione dei risultati del riallineamento eBay. Modulo puro: solo import di tipi.
 import type { Annuncio, AnnuncioEbay } from "../types";
-import type { EsitoAllinea } from "./contratto";
+import type { EsitoAllinea, StatoPonte } from "./contratto";
 
 export interface Inviato {
   quantita: number;
@@ -8,6 +8,8 @@ export interface Inviato {
   /** Se la richiesta chiedeva l'annuncio attivo (false = ritiro) */
   attivo?: boolean;
   titolo?: string;
+  /** Impronta del conto eBay a cui è andata la richiesta (StatoPonte.conto) */
+  conto?: string;
 }
 
 /** Quantità e prezzo online di adesso, per confrontarli con quelli mandati a eBay. */
@@ -22,12 +24,15 @@ export interface Attuale {
  * Con `attuale` valgono da riallineare anche gli annunci attivi su eBay con quantità o prezzo di adesso diversi da
  * quelli mandati: il segno "da riallineare" si può perdere quando due dispositivi scrivono insieme (vince l'ultimo),
  * così la differenza si corregge da sola.
+ * Con `conto` (StatoPonte.conto) vale da riallineare anche ogni annuncio mandato a un altro conto eBay.
  */
-export function nextToSync(annunci: Annuncio[], attuale?: (a: Annuncio) => Attuale): Annuncio | undefined {
+export function nextToSync(annunci: Annuncio[], attuale?: (a: Annuncio) => Attuale, conto?: string): Annuncio | undefined {
   const da = annunci.filter((a) => {
     const e = a.ebay;
     if (!e || e.stato === "non pubblicato") return false;
     if (e.daRiallineare === true) return true;
+    // Mandato a un altro eBay (il finto, o la Sandbox prima del vero eBay.it): va mandato a quello di adesso
+    if (conto && e.conto !== conto) return true;
     if (!attuale || e.stato === "ritirato") return false;
     const ora = attuale(a);
     return e.quantitaInviata !== ora.quantita || e.prezzoInviato !== ora.prezzo;
@@ -91,6 +96,7 @@ export function applyEsito(a: Annuncio, esito: EsitoAllinea, inviato: Inviato, a
     categoria: categoriaDopo(prev, esito),
     quantitaInviata: inviato.quantita,
     prezzoInviato: inviato.prezzo,
+    conto: inviato.conto ?? prev.conto,
     errore: undefined,
     avvisi: esito.avvisi,
     aggiornatoAt: at,
@@ -102,4 +108,9 @@ function categoriaDopo(prev: AnnuncioEbay, esito: EsitoAllinea): AnnuncioEbay["c
   const p = prev.categoria;
   if (p?.manuale) return esito.categoria?.id === p.id ? { ...p, nome: esito.categoria.nome } : p;
   return esito.categoria ?? p;
+}
+
+/** Le vendite si chiedono solo a un eBay con un conto vero dietro (eBay.it o Sandbox), già collegato. */
+export function venditeDaControllare(p: Pick<StatoPonte, "modo" | "collegato"> | undefined): boolean {
+  return !!p && p.modo !== "Simulato" && p.collegato;
 }

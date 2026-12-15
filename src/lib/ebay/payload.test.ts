@@ -6,7 +6,7 @@ import {
   aspettiPerEbay, CATEGORIA_DA_SCRIVERE, categoriaFresca, categoriaRifiutata, compatibilityBody, conditionFor, controllaAspetti, daCreare, ErroreEbay,
   fileFoto, filtraConsegnate, fotoPerEbay, inizioVendite, inventoryItemBody, nomiCompat, nonAderente,
   offerBody, politicaPagamentoBody, politicaResoBody, politicaSpedizioneBody, posizionamento, rinominaCompat, statoDaOfferta,
-  traduciErrore, urlConsenso, venditeDaOrdini,
+  magazzinoBody, traduciErrore, urlConsenso, validaIndirizzo, venditeDaOrdini,
 } from "./payload.ts";
 import { CONDITIONS } from "../catalog.ts";
 import type { RichiestaAllinea } from "./contratto.ts";
@@ -170,9 +170,9 @@ test("vendite: una per riga d'ordine con SKU A-, annullati esclusi", () => {
     { orderId: "O3", creationDate: "2026-11-18T12:00:00.000Z", cancelStatus: { cancelState: "CANCELED" }, lineItems: [{ lineItemId: "L5", sku: "A-000004", quantity: 1, lineItemCost: { value: "10.00" } }] },
   ]);
   assert.deepEqual(v, [
-    { orderId: "O1", sku: "A-000001", quantita: 2, prezzoUnitario: 102.6, acquirente: "mario", at: "2026-11-18T10:00:00.000Z" },
-    { orderId: "O2/L2", sku: "A-000002", quantita: 1, prezzoUnitario: 50, acquirente: "anna", at: "2026-11-18T11:00:00.000Z" },
-    { orderId: "O2/L4", sku: "A-000003", quantita: 1, prezzoUnitario: 20, acquirente: "anna", at: "2026-11-18T11:00:00.000Z" },
+    { orderId: "O1", sku: "A-000001", quantita: 2, prezzoUnitario: 102.6, acquirente: "Acquirente eBay", at: "2026-11-18T10:00:00.000Z" },
+    { orderId: "O2/L2", sku: "A-000002", quantita: 1, prezzoUnitario: 50, acquirente: "Acquirente eBay", at: "2026-11-18T11:00:00.000Z" },
+    { orderId: "O2/L4", sku: "A-000003", quantita: 1, prezzoUnitario: 20, acquirente: "Acquirente eBay", at: "2026-11-18T11:00:00.000Z" },
   ]);
 });
 
@@ -314,4 +314,22 @@ test("vendite consegnate: si ricordano al più le ultime 500", () => {
   assert.ok(r.consegnati.NUOVO);
   assert.ok(r.consegnati.V599);
   assert.equal(r.consegnati.V0, undefined);
+});
+
+test("validaIndirizzo: sede valida, provincia in maiuscolo", () => {
+  assert.deepEqual(validaIndirizzo({ citta: " Bari ", cap: "70123", provincia: "ba" }), { ok: true, valore: { citta: "Bari", cap: "70123", provincia: "BA" } });
+});
+
+test("validaIndirizzo: CAP, provincia e città sbagliati", () => {
+  assert.deepEqual(validaIndirizzo({ citta: "Bari", cap: "7012", provincia: "BA" }), { ok: false, messaggio: "Il CAP ha 5 cifre" });
+  assert.deepEqual(validaIndirizzo({ citta: "Bari", cap: "70123", provincia: "BAR" }), { ok: false, messaggio: "La provincia ha 2 lettere (es. BA)" });
+  assert.deepEqual(validaIndirizzo({ citta: "  ", cap: "70123", provincia: "BA" }), { ok: false, messaggio: "Scrivi la città" });
+  assert.deepEqual(validaIndirizzo({ citta: "x".repeat(61), cap: "70123", provincia: "BA" }), { ok: false, messaggio: "Scrivi la città" });
+  assert.equal(validaIndirizzo(null).ok, false);
+});
+
+test("magazzinoBody: la sede vera dell'azienda", () => {
+  const b = magazzinoBody({ citta: "Bari", cap: "70123", provincia: "BA" }) as { name: string; location: { address: object } };
+  assert.equal(b.name, "Sede");
+  assert.deepEqual(b.location.address, { city: "Bari", stateOrProvince: "BA", postalCode: "70123", country: "IT" });
 });

@@ -1,7 +1,7 @@
 // Riallineamento eBay: scelta e applicazione dell'esito. Si eseguono con: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEsito, daPerVendite, esitoDaStato, nextToSync } from "./sync-puro.ts";
+import { applyEsito, daPerVendite, esitoDaStato, nextToSync, venditeDaControllare } from "./sync-puro.ts";
 import type { Annuncio, AnnuncioEbay } from "../types.ts";
 
 const ann = (id: string, ebay?: Partial<AnnuncioEbay>): Annuncio =>
@@ -136,4 +136,26 @@ test("se l'annuncio è cambiato durante la richiesta resta da riallineare", () =
   const e = applyEsito(ann("A-1", { daRiallineare: true, stato: "online", listingId: "L1" }), esitoOnline, { quantita: 1, prezzo: 1, attivo: true }, "T", true);
   assert.equal(e.daRiallineare, true);
   assert.equal(e.stato, "online");
+});
+
+test("venditeDaControllare: eBay vero e Sandbox collegati sì, Simulato o non collegato no", () => {
+  assert.equal(venditeDaControllare({ modo: "Produzione", collegato: true }), true);
+  assert.equal(venditeDaControllare({ modo: "Sandbox", collegato: true }), true);
+  assert.equal(venditeDaControllare({ modo: "Produzione", collegato: false }), false);
+  assert.equal(venditeDaControllare({ modo: "Simulato", collegato: true }), false);
+  assert.equal(venditeDaControllare(undefined), false);
+});
+
+test("nextToSync: un annuncio mandato a un altro conto eBay (o al finto) si rimanda al conto di adesso", () => {
+  const a = ann("A-1", { stato: "online", daRiallineare: false, conto: "simulato" });
+  assert.equal(nextToSync([a], undefined, "produzione-ab12")?.id, "A-1");
+  assert.equal(nextToSync([a], undefined, "simulato"), undefined);
+  assert.equal(nextToSync([ann("A-2", { stato: "online", daRiallineare: false })], undefined, "produzione-ab12")?.id, "A-2");
+  assert.equal(nextToSync([ann("A-3", { stato: "non pubblicato", daRiallineare: false })], undefined, "produzione-ab12"), undefined);
+  assert.equal(nextToSync([a]), undefined);
+});
+
+test("applyEsito: ricorda a quale conto eBay è stato mandato l'annuncio", () => {
+  const e = applyEsito(ann("A-1", { stato: "in pubblicazione", daRiallineare: true }), { stato: "online", avvisi: [], listingId: "1", url: "u" }, { quantita: 1, prezzo: 10, conto: "produzione-ab12" }, "T");
+  assert.equal(e.conto, "produzione-ab12");
 });

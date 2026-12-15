@@ -372,7 +372,8 @@ export function venditeDaOrdini(ordini: OrdineEbay[]): VenditaEbay[] {
         sku: l.sku!,
         quantita: q,
         prezzoUnitario: Math.round((totale / q) * 100) / 100,
-        acquirente: o.buyer?.username ?? "Acquirente eBay",
+        // Dell'acquirente non si tiene niente: nome e indirizzo restano su eBay (niente dati di utenti eBay da cancellare)
+        acquirente: "Acquirente eBay",
         at: o.creationDate ?? new Date().toISOString(),
       });
     }
@@ -434,9 +435,27 @@ export function politicaResoBody(): object {
   };
 }
 
-/** Corpo di POST /sell/inventory/v1/location/{merchantLocationKey}. Indirizzo di esempio: si cambia poi su eBay. */
-export function magazzinoBody(): object {
-  return { name: "Sede", merchantLocationStatus: "ENABLED", locationTypes: ["WAREHOUSE"], location: { address: { city: "Roma", stateOrProvince: "RM", postalCode: "00118", country: "IT" } } };
+export interface IndirizzoMagazzino { citta: string; cap: string; provincia: string }
+
+/** Indirizzo della sede scritto dal responsabile: città (1-60 caratteri), CAP di 5 cifre, provincia di 2 lettere. */
+export function validaIndirizzo(v: unknown): { ok: true; valore: IndirizzoMagazzino } | { ok: false; messaggio: string } {
+  const o = typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {};
+  const t = (x: unknown) => (typeof x === "string" ? x.trim() : "");
+  const citta = t(o.citta);
+  const cap = t(o.cap);
+  const provincia = t(o.provincia).toUpperCase();
+  if (!citta || citta.length > 60) return { ok: false, messaggio: "Scrivi la città" };
+  if (!/^\d{5}$/.test(cap)) return { ok: false, messaggio: "Il CAP ha 5 cifre" };
+  if (!/^[A-Z]{2}$/.test(provincia)) return { ok: false, messaggio: "La provincia ha 2 lettere (es. BA)" };
+  return { ok: true, valore: { citta, cap, provincia } };
+}
+
+/** Indirizzo di esempio, solo per il conto di prova (Sandbox). */
+export const INDIRIZZO_PROVA: IndirizzoMagazzino = { citta: "Roma", cap: "00118", provincia: "RM" };
+
+/** Corpo di POST /sell/inventory/v1/location/{merchantLocationKey} con l'indirizzo della sede. */
+export function magazzinoBody(i: IndirizzoMagazzino): object {
+  return { name: "Sede", merchantLocationStatus: "ENABLED", locationTypes: ["WAREHOUSE"], location: { address: { city: i.citta, stateOrProvince: i.provincia, postalCode: i.cap, country: "IT" } } };
 }
 
 // ── OAuth ──

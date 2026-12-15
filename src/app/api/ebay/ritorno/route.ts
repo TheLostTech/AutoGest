@@ -4,8 +4,8 @@
 import { connection } from "next/server";
 import { accessoDaRichiesta, soloRuoli } from "@/lib/accesso/server";
 import type { CodiceCollegamento } from "@/lib/ebay/codici";
-import { completaCollegamento } from "@/lib/ebay/sandbox";
-import { credenzialiSandbox } from "@/lib/ebay/server";
+import { completaCollegamento } from "@/lib/ebay/ponte";
+import { credenzialiEbay } from "@/lib/ebay/server";
 
 // no-referrer: l'indirizzo con il codice di eBay non passa alla pagina dopo
 const vaiA = (dove: string) => new Response(null, { status: 303, headers: { Location: dove, "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const no = soloRuoli(a, "responsabile");
   if (no) return no;
   const q = new URL(req.url).searchParams;
-  const cred = await credenzialiSandbox(a.azienda.id);
+  const cred = credenzialiEbay(a.azienda.id);
   if (!cred) return errore("chiavi");
   const code = (q.get("code") ?? "").slice(0, 2000);
   const state = (q.get("state") ?? "").slice(0, 200);

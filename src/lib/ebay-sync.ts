@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { useStore } from "./store";
 import { syncAllineato, syncPronto } from "./sync";
-import { daPerVendite, esitoDaStato, nextToSync, type Attuale } from "./ebay/sync-puro";
+import { daPerVendite, esitoDaStato, nextToSync, venditeDaControllare, type Attuale } from "./ebay/sync-puro";
 import { fotoPerEbay } from "./ebay/payload";
 import { richiestaPer } from "./ebay/richiesta";
 import type { EsitoAllinea, RichiestaAllinea, StatoPonte, VenditaEbay } from "./ebay/contratto";
@@ -85,10 +85,12 @@ export async function riallinea(force = false): Promise<void> {
   }
   inCorso = true;
   try {
+    // Impronta dell'eBay di adesso: gli annunci mandati a un altro (il finto, la Sandbox) si rimandano a questo
+    const conto = (await statoPonte())?.conto;
     const tentati = new Set<string>();
     for (;;) {
       const st = useStore.getState();
-      const a = nextToSync(st.annunci.filter((x) => !tentati.has(x.id)), attualeDi(st));
+      const a = nextToSync(st.annunci.filter((x) => !tentati.has(x.id)), attualeDi(st), conto);
       if (!a) break;
       tentati.add(a.id);
       const { r, avvisi } = richiestaDi(a, st);
@@ -100,7 +102,7 @@ export async function riallinea(force = false): Promise<void> {
       if (esito === "salta") continue;
       if (esito.stato === "errore") ultimoErrore.set(a.id, chiave);
       else ultimoErrore.delete(a.id);
-      st.setEbayResult(a.id, { ...esito, avvisi: [...avvisi, ...(esito.avvisi ?? [])] }, { quantita: r.quantita, prezzo: r.prezzo, attivo: r.attivo, titolo: r.titolo });
+      st.setEbayResult(a.id, { ...esito, avvisi: [...avvisi, ...(esito.avvisi ?? [])] }, { quantita: r.quantita, prezzo: r.prezzo, attivo: r.attivo, titolo: r.titolo, conto });
     }
   } finally {
     inCorso = false;
@@ -203,7 +205,7 @@ export function useEbaySync(): void {
     const controlloAutomatico = async () => {
       if (aziendaCambiataQui()) return;
       const p = await statoPonte();
-      if (attivo && p?.modo === "Sandbox" && p.collegato) void controllaVendite();
+      if (attivo && venditeDaControllare(p)) void controllaVendite();
     };
     void syncPronto().then(() => {
       if (!attivo) return;

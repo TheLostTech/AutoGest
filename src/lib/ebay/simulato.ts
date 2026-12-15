@@ -24,7 +24,7 @@ export function creaPonteSimulato(): Ponte {
       return [];
     },
     async stato(): Promise<StatoPonte> {
-      return { modo: "Simulato", collegato: true, esauritoAttivo: true };
+      return { modo: "Simulato", collegato: true, esauritoAttivo: true, conto: "simulato" };
     },
   };
 }
