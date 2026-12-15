@@ -105,7 +105,9 @@ export default function Collegamenti() {
 }
 
 function Stato({ s, st }: { s: Servizio; st?: StatoServizio }) {
-  const [txt, cls] = !s.campi.length
+  const [txt, cls] = s.id === "ebay"
+    ? ["Con l'account eBay", "bg-hair-soft text-ink-2"]
+    : !s.campi.length
     ? ["Solo dal portale", "bg-hair-soft text-ink-2"]
     : completo(s, st)
       ? ["Dati completi", "bg-ok-bg text-ok"]
@@ -156,7 +158,7 @@ function ServizioRiga({ s, st, open, onToggle, onSaved }: { s: Servizio; st?: St
           )}
           {s.campi.length > 0 ? (
             <Modulo key={st?.aggiornato ?? "nuovo"} s={s} st={st} onSaved={onSaved} />
-          ) : (
+          ) : s.id === "ebay" ? null : (
             <p className="text-[14px] font-semibold text-ink-2">Niente da salvare qui: si usa dal portale.</p>
           )}
           {s.id === "ebay" && <EbayCollegamento aggiornato={st?.aggiornato} />}
@@ -166,7 +168,7 @@ function ServizioRiga({ s, st, open, onToggle, onSaved }: { s: Servizio; st?: St
   );
 }
 
-// ── eBay: collegamento del conto (Sandbox), politiche e magazzino ──
+// ── eBay: collegamento del conto venditore (eBay vero o di prova), politiche e magazzino ──
 interface OpzioneEbay { id: string; nome: string; ritiro?: boolean }
 interface PoliticheEbay {
   opzioni: { pagamento: OpzioneEbay[]; reso: OpzioneEbay[]; spedizione: OpzioneEbay[]; magazzini: OpzioneEbay[] };
@@ -204,8 +206,7 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
   const [polErrore, setPolErrore] = useState("");
   const [scelte, setScelte] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  // Si mostra solo nel browser (la voce si apre dopo il caricamento): serve per il RuName su eBay
-  const [ritorno] = useState(() => (typeof window !== "undefined" ? `${window.location.origin}/api/ebay/ritorno` : "/api/ebay/ritorno"));
+  const [sede, setSede] = useState({ citta: "", cap: "", provincia: "" });
 
   useEffect(() => {
     // Toglie ?ebay=… dall'indirizzo: ricaricando la pagina il messaggio non torna
@@ -219,7 +220,7 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
       .then(async (s: StatoPonte) => {
         if (!vivo) return;
         setStato(s);
-        if (s.modo !== "Sandbox" || !s.collegato) return;
+        if (s.modo === "Simulato" || !s.collegato) return;
         const r = await fetchAzienda("/api/ebay/politiche", { cache: "no-store" });
         const d = await r.json();
         if (!vivo) return;
@@ -266,8 +267,26 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
     setEsito({ tone: "ok", text: "Conto eBay scollegato." });
   };
 
-  const sandbox = stato?.modo === "Sandbox";
-  const collegato = sandbox && !!stato?.collegato; // il ponte simulato risponde sempre "collegato"
+  const salvaSede = async () => {
+    setBusy(true);
+    setEsito(null);
+    try {
+      const r = await fetchAzienda("/api/ebay/magazzino", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(sede) });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error);
+      mostra(d as PoliticheEbay);
+      setEsito({ tone: "ok", text: "Sede salvata su eBay: è il magazzino da cui partono gli annunci." });
+    } catch (e) {
+      setEsito({ tone: "danger", text: e instanceof Error && e.message ? e.message : "Salvataggio non riuscito." });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const vero = stato?.modo === "Produzione";
+  const attivo = vero || stato?.modo === "Sandbox"; // con un conto eBay dietro (vero o di prova)
+  const collegato = attivo && !!stato?.collegato; // il ponte simulato risponde sempre "collegato"
+  const mancanoRegole = !!pol && (!pol.opzioni.pagamento.length || !pol.opzioni.reso.length || !pol.opzioni.spedizione.length);
   return (
     <div className="space-y-3 border-t border-hair-soft pt-4">
       <h3 className="text-[17px] font-bold text-ink">Conto eBay</h3>
@@ -276,14 +295,14 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
         <p className="flex items-center gap-2 text-[14px] text-ink-2">
           <Loader2 className="size-4 animate-spin" aria-hidden /> Controllo il collegamento…
         </p>
-      ) : !sandbox ? (
+      ) : !attivo ? (
         <p className="max-w-[70ch] text-[14px] text-ink-2">
-          Modo <b>Simulato</b>: gli annunci vanno su un eBay finto e non c’è un conto da collegare. Per provare l’eBay di prova scegli l’ambiente Sandbox, inserisci App ID, Cert ID e RuName e salva.
+          eBay non è ancora attivo su questo server: gli annunci vanno su un eBay finto e non c’è un conto da collegare.
         </p>
       ) : (
         <dl className="grid gap-x-4 gap-y-1 text-[14px] sm:grid-cols-[110px_1fr]">
           <dt className="font-semibold text-ink-3">Stato</dt>
-          <dd className={stato.collegato ? "font-semibold text-ok" : "font-semibold text-warn"}>{stato.collegato ? "Collegato (eBay di prova)" : "Non collegato"}</dd>
+          <dd className={stato.collegato ? "font-semibold text-ok" : "font-semibold text-warn"}>{stato.collegato ? (vero ? "Collegato" : "Collegato (eBay di prova)") : "Non collegato"}</dd>
           {stato.collegato && (
             <>
               <dt className="font-semibold text-ink-3">Esaurito</dt>
@@ -297,7 +316,7 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
       {stato?.errore && <Notice tone="danger">{stato.errore}</Notice>}
       {/* Un form GET verso il server, che rimanda alla pagina di consenso di eBay */}
       <form action="/api/ebay/collega" method="get" className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant={collegato ? "secondary" : "primary"} disabled={!sandbox || busy}>
+        <Button type="submit" variant={collegato ? "secondary" : "primary"} disabled={!attivo || busy}>
           <ExternalLink className="size-5" aria-hidden /> {collegato ? "Ricollega account eBay" : "Collega account eBay"}
         </Button>
         {collegato && (
@@ -306,10 +325,11 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
           </Button>
         )}
       </form>
-      <p className="max-w-[70ch] text-[13px] text-ink-3">
-        {sandbox ? "" : "Si attiva con l’ambiente Sandbox e le chiavi salvate. "}
-        Nel portale eBay Developers il RuName deve rimandare a <span className="code break-all text-ink-2">{ritorno}</span>: eBay accetta solo indirizzi https, quindi serve l’indirizzo del tunnel del prototipo, non localhost.
-      </p>
+      {attivo && !collegato && (
+        <p className="max-w-[70ch] text-[13px] text-ink-3">
+          Serve un account venditore {vero ? "eBay" : "di prova di eBay"}. Su eBay il gestionale attiva «esaurito»: a zero pezzi l’annuncio resta nascosto e torna in vendita da solo.
+        </p>
+      )}
 
       {collegato && (
         <div className="space-y-3">
@@ -339,9 +359,40 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
                   );
                 })}
               </div>
-              <p className="max-w-[70ch] text-[13px] text-ink-3">
-                Se il conto di prova non ne aveva, il gestionale ha creato «Corriere», «Corriere voluminoso», «Solo ritiro in sede», un reso di 14 giorni e il magazzino «Sede», con costi e indirizzo di esempio: cambiali su eBay.
-              </p>
+              {vero ? (
+                mancanoRegole && (
+                  <Notice tone="warn">
+                    Su eBay mancano le regole di vendita (pagamento, spedizione, reso). Creale su eBay, poi tocca «Ricollega account eBay».
+                  </Notice>
+                )
+              ) : (
+                <p className="max-w-[70ch] text-[13px] text-ink-3">
+                  Se il conto di prova non ne aveva, il gestionale ha creato «Corriere», «Corriere voluminoso», «Solo ritiro in sede», un reso di 14 giorni e il magazzino «Sede», con costi e indirizzo di esempio: cambiali su eBay.
+                </p>
+              )}
+              {pol.opzioni.magazzini.length === 0 && (
+                <div className="space-y-3 rounded-lg border border-hair-soft bg-white p-3">
+                  <h5 className="text-[15px] font-bold text-ink">Indirizzo della sede per eBay</h5>
+                  <p className="max-w-[70ch] text-[13px] text-ink-3">eBay vuole sapere da dove partono i pezzi. Lo scrivi una volta sola.</p>
+                  <div className="grid gap-3 sm:grid-cols-[1fr_110px_90px]">
+                    <div>
+                      <label htmlFor="ebay-citta" className="mb-1.5 block text-sm font-semibold text-ink">Città</label>
+                      <input id="ebay-citta" className="field" autoComplete="address-level2" maxLength={60} value={sede.citta} onChange={(e) => setSede((x) => ({ ...x, citta: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label htmlFor="ebay-cap" className="mb-1.5 block text-sm font-semibold text-ink">CAP</label>
+                      <input id="ebay-cap" className="field" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={sede.cap} onChange={(e) => setSede((x) => ({ ...x, cap: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label htmlFor="ebay-provincia" className="mb-1.5 block text-sm font-semibold text-ink">Provincia</label>
+                      <input id="ebay-provincia" className="field uppercase" maxLength={2} placeholder="BA" value={sede.provincia} onChange={(e) => setSede((x) => ({ ...x, provincia: e.target.value }))} />
+                    </div>
+                  </div>
+                  <Button type="button" variant="secondary" disabled={busy} onClick={() => void salvaSede()}>
+                    Salva la sede
+                  </Button>
+                </div>
+              )}
               <Button type="button" disabled={busy} onClick={() => void salvaScelte()}>
                 {busy ? <Loader2 className="size-5 animate-spin" aria-hidden /> : null} Salva scelte
               </Button>
