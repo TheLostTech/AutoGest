@@ -24,6 +24,8 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  // Esclusi i file statici, le immagini e i video (public/renders) e le immagini di Next
-  matcher: ["/((?!_next/static|_next/image|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|wasm|gz|txt|xml|json|js|mjs|css|woff2?|mp4)$).*)"],
+  // Esclusi i file statici, le immagini e i video (public/renders) e le immagini di Next.
+  // Escluso anche /api/ebay/: il proxy lascia comunque passare tutto /api, ma da freddo costa secondi e eBay
+  // rinuncia se l'indirizzo degli avvisi di cancellazione non risponde in fretta (successo il 17/12/2026).
+  matcher: ["/((?!_next/static|_next/image|api/ebay/|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|wasm|gz|txt|xml|json|js|mjs|css|woff2?|mp4)$).*)"],
 };
