@@ -156,7 +156,7 @@ export function ordineNegozio<S extends StatoCondiviso>(
 }
 
 /**
- * Pagamento (simulato) di un ordine in attesa: riuscito, i pezzi sono venduti; rifiutato, tornano disponibili.
+ * Pagamento di un ordine in attesa: riuscito, i pezzi sono venduti; rifiutato, tornano disponibili.
  * Un ordine che non c'è o non è in attesa non cambia nulla. predefinito: firma delle righe di sistema, se diversa da attore.
  */
 export function pagaOrdine<S extends StatoCondiviso>(st: S, ordineId: string, riuscito: boolean, attore: Attore, at: string, predefinito?: Attore, scaduta = false): S {
@@ -165,11 +165,11 @@ export function pagaOrdine<S extends StatoCondiviso>(st: S, ordineId: string, ri
   const w = copia(st);
   const status = riuscito ? "pagato" : "pagamento fallito";
   w.orders = w.orders.map((x) =>
-    x.id === ordineId ? { ...x, status, paymentRef: riuscito ? `PAY-DEMO-${ordineId.slice(2)}` : undefined, history: [...x.history, { at, status, note: scaduta ? "Riserva scaduta: nessun pagamento entro 30 minuti" : riuscito ? "Conferma dal provider (simulata)" : "Rifiuto dal provider (simulato)" }] } : x,
+    x.id === ordineId ? { ...x, status, paymentRef: riuscito ? `PROVA-${ordineId.slice(2)}` : undefined, history: [...x.history, { at, status, note: scaduta ? "Riserva scaduta: nessun pagamento entro 30 minuti" : riuscito ? "Conferma del pagamento di prova" : "Rifiuto del pagamento di prova" }] } : x,
   );
   // Venduto: esce dal negozio; pagamento fallito: torna disponibile
   w.parts = w.parts.map((x) => (o.partIds.includes(x.id) ? { ...x, status: riuscito ? "venduto" : "disponibile" } : x));
-  registra(w, at, { entity: "ordine", entityId: ordineId, action: scaduta ? "Riserva scaduta" : riuscito ? "Pagamento confermato" : "Pagamento fallito", detail: riuscito ? "Webhook provider (simulato)" : "Disponibilità ripristinata" }, attore);
+  registra(w, at, { entity: "ordine", entityId: ordineId, action: scaduta ? "Riserva scaduta" : riuscito ? "Pagamento confermato" : "Pagamento fallito", detail: riuscito ? "Pagamento di prova" : "Disponibilità ripristinata" }, attore);
   for (const pid of o.partIds) {
     registra(w, at, { entity: "ricambio", entityId: pid, action: riuscito ? "Stato: riservato → venduto" : "Stato: riservato → disponibile", detail: ordineId }, attore);
   }

@@ -1,7 +1,7 @@
 // Code per chiave (di solito l'id dell'azienda): le operazioni con la stessa chiave vanno una dopo l'altra,
 // quelle con chiavi diverse non si aspettano. Le code stanno sulla globalThis, con un nome per ogni uso: le route di
 // Next possono avere ognuna la propria copia di un modulo, ma la coda di un file deve essere una sola per processo.
-// Un solo processo Node (come il resto del prototipo).
+// Un solo processo Node.
 const g = globalThis as typeof globalThis & { __gestionaleFile?: Map<string, Map<string, Promise<unknown>>> };
 const tutte = (g.__gestionaleFile ??= new Map());
 

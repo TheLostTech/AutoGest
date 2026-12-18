@@ -42,6 +42,9 @@ async function conTempiMassimi(p: Pool, corpo: (c: PoolClient) => Promise<void>)
 export const SQL_SCHEMA: string[] = [
   "create table if not exists documento (azienda_id text not null, tipo text not null, dati jsonb, aggiornato timestamptz not null default now(), primary key (azienda_id, tipo));",
   "create table if not exists conto_account (chiave text primary key, stato jsonb not null, aggiornato timestamptz not null default now());",
+  // Versioni precedenti dell'archivio (SQL_STORICO in deposito/supabase.ts): per tornare indietro se qualcosa va storto
+  "create table if not exists documento_storico (azienda_id text not null, tipo text not null, salvato timestamptz not null default now(), dati jsonb not null, primary key (azienda_id, tipo, salvato));",
+  "alter table documento_storico enable row level security;",
   "alter table documento enable row level security;",
   "alter table conto_account enable row level security;",
 ];

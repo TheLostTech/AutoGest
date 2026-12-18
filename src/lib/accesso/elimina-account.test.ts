@@ -13,7 +13,7 @@ import {
   type AziendaDelPiano,
 } from "./elimina-account.ts";
 
-const az = (id: string, membri: AziendaDelPiano["membri"], extra: Partial<AziendaDelPiano> = {}): AziendaDelPiano => ({ id, nome: `Azienda ${id}`, demo: false, membri, ...extra });
+const az = (id: string, membri: AziendaDelPiano["membri"], extra: Partial<AziendaDelPiano> = {}): AziendaDelPiano => ({ id, nome: `Azienda ${id}`, membri, ...extra });
 const tit = (userId: string, sospeso = false) => ({ userId, ruoli: ["responsabile" as const], sospeso });
 const dip = (userId: string) => ({ userId, ruoli: ["vendite" as const], sospeso: false });
 
@@ -39,10 +39,8 @@ test("più aziende: si chiudono solo quelle dove era l'ultimo titolare", () => {
   assert.deepEqual(p, { chiudi: [{ id: "a", nome: "Azienda a" }], lascia: ["b", "c"] });
 });
 
-test("niente eliminazione per il super admin e nelle aziende dimostrative", () => {
+test("niente eliminazione per il super admin", () => {
   assert.ok("negato" in pianoEliminazione({ userId: "u1", superadmin: true, aziende: [] }));
-  const demo = pianoEliminazione({ userId: "u2", superadmin: false, aziende: [az("a", [tit("u1"), dip("u2")], { demo: true })] });
-  assert.ok("negato" in demo);
 });
 
 test("un'azienda già chiusa non si richiude", () => {

@@ -125,7 +125,7 @@ export default function Rottami() {
 
       <p className="mt-4 flex items-start gap-2 text-[13px] text-ink-3">
         <Trash2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-        Da definire con il cliente: codice EER dei ricambi scartati per il registro rifiuti, formulario per il ritiro, documento di vendita del rottame.
+        Il ritiro qui non scrive nel registro rifiuti e non prepara il formulario: lo scarico si registra in Ambiente e il documento di vendita del rottame si fa dal programma di fatturazione.
       </p>
     </div>
   );

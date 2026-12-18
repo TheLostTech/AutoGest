@@ -14,21 +14,11 @@ export const risposta = (body: unknown, status = 200) => Response.json(body, { s
 const MAX_CORPO = 2048;
 const g = globalThis as typeof globalThis & { __aziendaNegozio?: { dati: DatiNegozio | null; fino: number } };
 
-export type DatiNegozio = { id: string; demo: boolean };
-
-const eDemo = (metadata: unknown): boolean => {
-  try {
-    const m = typeof metadata === "string" ? JSON.parse(metadata) : metadata;
-    return typeof m === "object" && m !== null && (m as { demo?: unknown }).demo === true;
-  } catch {
-    return false;
-  }
-};
+export type DatiNegozio = { id: string; pagamentoDiProva: boolean };
 
 /**
- * L'azienda del negozio: NEGOZIO_AZIENDA (id dell'azienda); se manca, l'azienda demo (metadata {"demo":true}).
- * Nessuna delle due: null (catalogo vuoto, ordini 503). Si ricorda per 10 secondi (l'azienda demo può nascere con il server acceso).
- * demo: il pagamento simulato vale solo se l'azienda del negozio è la demo.
+ * L'azienda del negozio: NEGOZIO_AZIENDA (id dell'azienda). Se manca: null (catalogo vuoto, ordini 503). Si ricorda per 10 secondi.
+ * pagamentoDiProva: vero solo con NEGOZIO_PROVA=1, mai in produzione (vedi aziendaNegozioProva).
  */
 export async function datiNegozio(): Promise<DatiNegozio | null> {
   const c = g.__aziendaNegozio;
@@ -39,19 +29,8 @@ export async function datiNegozio(): Promise<DatiNegozio | null> {
     const ctx = (await auth.$context) as unknown as AuthContext;
     const env = process.env.NEGOZIO_AZIENDA?.trim();
     const prova = process.env.NEGOZIO_PROVA === "1" ? aziendaNegozioProva(await ctx.adapter.findMany<{ id: string; createdAt?: Date; metadata?: unknown }>({ model: "organization" }), process.env) : null;
-    if (prova) {
-      // Negozio di prova: "demo" qui vuol dire pagamento simulato ammesso (vedi aziendaNegozioProva)
-      dati = { id: prova, demo: true };
-    } else if (env) {
-      if (idAziendaValido(env)) {
-        const o = await ctx.adapter.findOne<{ id: string; metadata?: unknown }>({ model: "organization", where: [{ field: "id", value: env }] });
-        dati = { id: env, demo: o ? eDemo(o.metadata) : false };
-      }
-    } else {
-      const righe = await ctx.adapter.findMany<{ id: string; metadata?: unknown }>({ model: "organization" });
-      const d = righe.find((o) => eDemo(o.metadata));
-      dati = d ? { id: d.id, demo: true } : null;
-    }
+    if (prova) dati = { id: prova, pagamentoDiProva: true };
+    else if (env && idAziendaValido(env)) dati = { id: env, pagamentoDiProva: false };
   } catch (e) {
     console.error("Azienda del negozio non trovata", e);
   }

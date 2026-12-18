@@ -4,12 +4,12 @@ import { useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { NuovaOgniVolta } from "@/components/NuovaOgniVolta";
-import { Camera, Keyboard, Loader2, Search } from "lucide-react";
+import { Camera, Keyboard, Loader2 } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Button, Field, Notice, PageTitle, Panel, Plate } from "@/components/ui";
 import { PLATFORMS } from "@/lib/catalog";
 import { pesoDiverso } from "@/lib/stime";
-import { savePhoto, lookupPlate, OCR_SAMPLES, PLATE_RE, simulateOcr, VIN_RE, type OcrResult } from "@/lib/services";
+import { savePhoto, PLATE_RE, VIN_RE } from "@/lib/services";
 import { useModuli } from "@/lib/use-moduli";
 import { normColore } from "@/lib/colore";
 import { SceltaColore } from "@/components/SceltaColore";
@@ -27,17 +27,13 @@ export default function Page() {
 
 function NuovoVeicolo() {
   const router = useRouter();
-  const { vehicles, addVehicle, log } = useStore();
+  const { vehicles, addVehicle } = useStore();
   const moduli = useModuli();
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [photo, setPhoto] = useState<string>();
-  const [ocr, setOcr] = useState<OcrResult | null>(null);
   const [reading, setReading] = useState(false);
   const [plate, setPlate] = useState("");
-  const [lookupState, setLookupState] = useState<"idle" | "loading" | "found" | "notfound" | "error">("idle");
-  const [lookupError, setLookupError] = useState("");
-  const [simulateFail, setSimulateFail] = useState(false);
   const [f, setF] = useState({ make: "", model: "", version: "", platform: "", year: "", fuel: "Benzina", vin: "", color: "", km: "", weight: "", massa: "", motore: "", tipo: "", notes: "" });
   const [touched, setTouched] = useState(false);
   // Dopo "Registra ingresso" il veicolo è già nell'elenco mentre si apre la sua scheda: senza questo, per un attimo
@@ -51,37 +47,14 @@ function NuovoVeicolo() {
 
   async function onPhoto(file?: File) {
     if (!file) return;
-    setPhoto(await savePhoto(file, 900));
     setReading(true);
-    setOcr(null);
-    const res = await simulateOcr(Date.now() % 97);
-    setOcr(res);
-    setPlate(res.plate);
+    setPhoto(await savePhoto(file, 900));
     setReading(false);
-    setLookupState("idle");
-  }
-
-  async function doLookup() {
-    setLookupState("loading");
-    setLookupError("");
-    try {
-      const r = await lookupPlate(normPlate, simulateFail);
-      if (!r) {
-        setLookupState("notfound");
-        return;
-      }
-      setF((x) => ({ ...x, make: r.make, model: r.model, version: r.version, platform: r.platform, year: String(r.year), fuel: r.fuel, vin: r.vin, color: r.color, massa: r.massaKg ? String(r.massaKg) : x.massa }));
-      setLookupState("found");
-    } catch (e) {
-      setLookupError((e as Error).message);
-      setLookupState("error");
-      log({ entity: "sistema", entityId: "banca-dati-veicoli", action: "Errore servizio esterno", detail: (e as Error).message });
-    }
+    document.getElementById("plate")?.focus();
   }
 
   const plateOk = PLATE_RE.test(normPlate);
   const vinOk = !f.vin || VIN_RE.test(f.vin.toUpperCase());
-  const verified = lookupState === "found" && !!f.vin && vinOk;
   const canSave = plateOk && !dup && !dupVin && f.make && f.model && vinOk;
 
   function save() {
@@ -104,7 +77,7 @@ function NuovoVeicolo() {
       tipoVariante: f.tipo.trim() || undefined,
       color: normColore(f.color),
       dossier: { number: "", kind: "Certificato di Rottamazione Digitale", status: "da registrare" },
-      verification: verified ? "verificato" : "da verificare",
+      verification: "da verificare", // si conferma nella scheda, con il telaio letto sul veicolo e sul libretto
       work: "accettato",
       photo,
       notes: f.notes || undefined,
@@ -121,7 +94,7 @@ function NuovoVeicolo() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Button size="lg" onClick={() => fileRef.current?.click()} disabled={reading}>
               {reading ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <Camera className="size-5" aria-hidden />}
-              {reading ? "Lettura targa…" : "Fotografa la targa"}
+              {reading ? "Salvo la foto…" : "Fotografa la targa"}
             </Button>
             <Button size="lg" variant="secondary" onClick={() => document.getElementById("plate")?.focus()}>
               <Keyboard className="size-5" aria-hidden />
@@ -135,50 +108,14 @@ function NuovoVeicolo() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={photo} alt="Foto della targa" className="aspect-[4/3] w-full rounded border border-hair object-cover" />
               <div>
-                {reading && <p className="text-ink-2">Riconoscimento caratteri in corso…</p>}
-                {ocr && (
-                  <div className="space-y-2">
-                    <p className="text-sm font-semibold text-ink-2">Letto dall&apos;OCR (simulato) · affidabilità {Math.round(ocr.confidence * 100)}%</p>
-                    <div className="code flex gap-1 text-[34px] font-bold">
-                      {ocr.plate.split("").map((c, i) => (
-                        <span key={i} className={`grid h-14 w-9 place-items-center rounded ${ocr.uncertain.includes(i) ? "bg-warn-bg text-warn ring-2 ring-warn" : "bg-carton"}`}>
-                          {c}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="text-sm text-ink-2">I caratteri evidenziati sono incerti: confronta con la targa reale e correggi qui sotto se serve.</p>
-                  </div>
-                )}
+                <p className="text-ink-2">Foto salvata con il veicolo. Scrivi qui sotto la targa come la leggi.</p>
               </div>
             </div>
           )}
 
-          <Field label="Targa" error={touched && !plateOk ? "Formato targa non valido (es. AB123CD)" : undefined} hint="Formato italiano AB123CD. Correggi a mano se l'OCR ha sbagliato.">
-            <input id="plate" className="field code text-[22px] font-bold uppercase tracking-[0.08em]" value={plate} onChange={(e) => { setPlate(e.target.value.toUpperCase()); setLookupState("idle"); }} placeholder="AB123CD" maxLength={9} autoComplete="off" />
+          <Field label="Targa" error={touched && !plateOk ? "Formato targa non valido (es. AB123CD)" : undefined} hint="Formato italiano AB123CD">
+            <input id="plate" className="field code text-[22px] font-bold uppercase tracking-[0.08em]" value={plate} onChange={(e) => { setPlate(e.target.value.toUpperCase()); }} placeholder="AB123CD" maxLength={9} autoComplete="off" />
           </Field>
-          {!photo && (
-            <p className="text-sm text-ink-3">
-              Targhe di prova presenti nella banca dati simulata: {OCR_SAMPLES.map((p) => (
-                <button key={p} type="button" onClick={() => { setPlate(p); setLookupState("idle"); }} className="code mx-0.5 font-semibold text-band underline">{p}</button>
-              ))}
-            </p>
-          )}
-
-          {/* La ricerca parte dalla targa appena scritta: sta nello stesso riquadro, i dati trovati compaiono sotto */}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={doLookup} disabled={!plateOk || !!dup || lookupState === "loading"}>
-              {lookupState === "loading" ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <Search className="size-5" aria-hidden />}
-              Cerca dati veicolo
-            </Button>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-ink-2">
-              <input type="checkbox" checked={simulateFail} onChange={(e) => setSimulateFail(e.target.checked)} className="size-5 accent-[var(--band)]" />
-              Simula servizio esterno non disponibile
-            </label>
-          </div>
-          {lookupState === "found" && <Notice tone="ok">Dati trovati nella banca dati veicoli (simulata). Controlla qui sotto che corrispondano al mezzo e al libretto.</Notice>}
-          {lookupState === "notfound" && <Notice tone="warn">Nessun risultato per <span className="code font-bold">{normPlate}</span>. Compila a mano qui sotto: il veicolo resterà «da verificare».</Notice>}
-          {lookupState === "error" && <Notice tone="danger">{lookupError}</Notice>}
-
           {registrato && <Notice tone="ok">Ingresso registrato: apro la scheda del veicolo…</Notice>}
           {dup && (
             <Notice tone="danger">
@@ -200,7 +137,7 @@ function NuovoVeicolo() {
             <Field label="Versione / motorizzazione" hint="Solo se accertata">
               <input className="field" value={f.version} onChange={set("version")} />
             </Field>
-            <Field label="Piattaforma per compatibilità" hint="Usata per confrontare le scorte (demo)">
+            <Field label="Piattaforma per compatibilità" hint="Serve a confrontare le scorte">
               <select className="field" value={f.platform} onChange={set("platform")}>
                 <option value="">Non determinata</option>
                 {PLATFORMS.map((p) => (
@@ -227,13 +164,13 @@ function NuovoVeicolo() {
             </Field>
             <div className="sm:col-span-2">
               <span className="mb-1.5 block text-sm font-semibold text-ink">Colore</span>
-              <SceltaColore key={lookupState} value={f.color} onChange={(color) => setF((x) => ({ ...x, color }))} />
+              <SceltaColore value={f.color} onChange={(color) => setF((x) => ({ ...x, color }))} />
               <span className="mt-1 block text-sm text-ink-3">Lo ereditano porte, cofani, paraurti e gli altri pezzi verniciati: scheda, etichetta, ricerca e annunci.</span>
             </div>
             <Field label="Chilometri">
               <input className="field code" inputMode="numeric" value={f.km} onChange={set("km")} />
             </Field>
-            <Field label="Massa da libretto (kg)" hint="Campo G del libretto: arriva dai dati della targa">
+            <Field label="Massa da libretto (kg)" hint="Campo G del libretto">
               <input className="field code" inputMode="numeric" value={f.massa} onChange={set("massa")} />
             </Field>
             <Field
@@ -267,7 +204,7 @@ function NuovoVeicolo() {
       <div className="sticky bottom-[calc(72px+env(safe-area-inset-bottom))] z-20 mt-6 flex items-center justify-between gap-3 rounded-md border border-hair bg-label p-2.5 shadow-[0_8px_24px_-12px_rgb(17_20_24/0.35)] md:bottom-4">
         <div className="flex min-w-0 flex-col gap-1 text-[13px] leading-tight sm:flex-row sm:items-center sm:gap-3 sm:text-sm">
           {plateOk && <Plate plate={normPlate} size="sm" />}
-          <span className={verified ? "font-semibold text-ok" : "font-semibold text-warn"}>{verified ? "Verificato" : "Sarà «da verificare»"}</span>
+          <span className="text-ink-2">Il telaio si conferma dopo, nella scheda del veicolo</span>
         </div>
         <Button onClick={save} disabled={registrato || (touched && !canSave)} className="shrink-0">{registrato ? "Registrato…" : "Registra ingresso"}</Button>
       </div>

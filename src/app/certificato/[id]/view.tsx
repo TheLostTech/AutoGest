@@ -19,6 +19,7 @@ import { allegatoValido } from "@/lib/acquisizione";
 export default function Certificato() {
   const { id } = useParams<{ id: string }>();
   const v = useStore((s) => s.vehicles.find((x) => x.id === id));
+  const impianto = useStore((s) => s.soggetti.find((x) => x.ruolo === "impianto"));
   const moduli = useModuli();
   const { accesso } = useSessione();
   // Pagina di stampa fuori dall'area dell'app: il controllo del modulo va fatto qui
@@ -65,8 +66,8 @@ export default function Certificato() {
         <header className="flex items-start justify-between gap-6 border-b-4 border-band pb-4">
           <div>
             <p className="code text-[22px] font-bold uppercase leading-none tracking-wide">{accesso?.azienda.nome ?? BRAND.azienda}</p>
-            <p className="mt-1 text-sm text-ink-2">{BRAND.sede} · Centro di raccolta veicoli fuori uso</p>
-            <p className="text-sm text-ink-2">Autorizzazione impianto n. — (da configurare)</p>
+            <p className="mt-1 text-sm text-ink-2">{impianto?.sede ? `${impianto.sede} · ` : ""}Centro di raccolta veicoli fuori uso</p>
+            <p className="text-sm text-ink-2">{impianto?.autorizzazione ?? "Autorizzazione: scrivila in Ambiente → Soggetti"}</p>
           </div>
           <div className="text-right">
             <p className="text-sm text-ink-3">Numero del CRD (RVFU)</p>

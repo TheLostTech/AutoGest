@@ -1,5 +1,5 @@
-// Visura PRA: GET dice come lavora (Simulato, Sandbox, Produzione), POST chiede la visura a Openapi.
-// Il token resta sul server (vedi visura-server.ts), uno per azienda. Senza Openapi configurato la pratica usa la visura simulata.
+// Visura PRA: GET dice come lavora (Non collegato, Sandbox, Produzione), POST chiede la visura a Openapi.
+// Il token resta sul server (vedi visura-server.ts), uno per azienda. Senza Openapi configurato resta il controllo del fermo sul portale.
 import { connection } from "next/server";
 import { accessoDaRichiesta, soloRuoli } from "@/lib/accesso/server";
 import { altroSito, richiestaDellApp } from "@/lib/collegamenti-server";
@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   const acc = await accessoDaRichiesta(req);
   if (acc instanceof Response) return acc;
   try {
-    return json({ modo: (await credenziali(acc.azienda.id))?.modo ?? "Simulato" });
+    return json({ modo: (await credenziali(acc.azienda.id))?.modo ?? "Non collegato" });
   } catch (e) {
     return json({ error: e instanceof ErroreVisura ? e.message : "Controllo non riuscito" }, e instanceof ErroreVisura ? e.status : 500);
   }

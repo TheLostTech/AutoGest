@@ -8,7 +8,7 @@ import type { MembroRuoli } from "./persone-regole.ts";
 export const CONFERMA_ELIMINA = "ELIMINA";
 export const MESI_CONSERVAZIONE = 12;
 
-export type AziendaDelPiano = { id: string; nome: string; demo: boolean; chiusa?: string | null; membri: MembroRuoli[] };
+export type AziendaDelPiano = { id: string; nome: string; chiusa?: string | null; membri: MembroRuoli[] };
 export type PianoEliminazione = { chiudi: { id: string; nome: string }[]; lascia: string[] } | { negato: string };
 
 const titolareAttivo = (m: MembroRuoli) => !m.sospeso && m.ruoli.includes("responsabile");
@@ -16,7 +16,6 @@ const titolareAttivo = (m: MembroRuoli) => !m.sospeso && m.ruoli.includes("respo
 /** Cosa succede eliminando l'account `userId`, membro di `aziende`: quali aziende si chiudono e da quali esce soltanto. */
 export function pianoEliminazione(d: { userId: string; superadmin: boolean; aziende: AziendaDelPiano[] }): PianoEliminazione {
   if (d.superadmin) return { negato: "L'accesso del super admin non si elimina da qui." };
-  if (d.aziende.some((a) => a.demo)) return { negato: "Questo è un account dimostrativo: non si elimina." };
   const chiudi: { id: string; nome: string }[] = [];
   const lascia: string[] = [];
   for (const a of d.aziende) {

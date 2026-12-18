@@ -31,11 +31,11 @@ test("giro: avvisa una volta sola, due giri insieme non raddoppiano, le aziende 
   const { leggiAbbonamento } = await import("./abbonamento-server.ts");
   await azienda("a-scade", { fineProva: ORA + 2 * GIORNO });
   await azienda("a-lontana", { fineProva: ORA + 10 * GIORNO });
-  await azienda("a-demo", { fineProva: ORA + 1 * GIORNO });
+  await azienda("a-mano", { fineProva: ORA + 1 * GIORNO });
   const c = contestoFinto([
     { id: "a-scade", metadata: JSON.stringify({ registrata: true }) },
     { id: "a-lontana", metadata: JSON.stringify({ registrata: true }) },
-    { id: "a-demo", metadata: JSON.stringify({ demo: true }) },
+    { id: "a-mano", metadata: JSON.stringify({}) },
   ]);
   const righe: string[] = [];
   const log = console.log;
@@ -52,7 +52,7 @@ test("giro: avvisa una volta sola, due giri insieme non raddoppiano, le aziende 
   assert.equal(righe.filter((r) => r.startsWith("[email]")).length, 1);
   assert.ok((await leggiAbbonamento("a-scade"))?.avvisi.scadenza);
   assert.deepEqual((await leggiAbbonamento("a-lontana"))?.avvisi, {});
-  assert.deepEqual((await leggiAbbonamento("a-demo"))?.avvisi, {});
+  assert.deepEqual((await leggiAbbonamento("a-mano"))?.avvisi, {});
 });
 
 test("giro: prova finita manda 'finita'; un invio fallito lascia il segno e non si ripete", async () => {

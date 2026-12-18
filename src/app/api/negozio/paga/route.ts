@@ -1,5 +1,5 @@
-// Pagamento (simulato) di un ordine del negozio pubblico. Chi paga mostra il token dell'ordine: se non corrisponde, 404.
-// Il pagamento simulato esiste solo se l'azienda del negozio è la demo: con dati veri l'esito lo dirà il provider (non ancora attivo).
+// Pagamento di prova di un ordine del negozio pubblico. Chi paga mostra il token dell'ordine: se non corrisponde, 404.
+// Il pagamento simulato esiste solo con NEGOZIO_PROVA=1, mai in produzione: lì l'esito lo dirà il provider (non ancora attivo).
 import { timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
 import { aggiornaStato } from "@/lib/archivio-azienda";
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   const negozio = await datiNegozio();
   if (!negozio) return risposta({ error: "Il negozio non è disponibile in questo momento." }, 503);
   if (!(await negozioAttivo(negozio.id))) return risposta({ error: "Negozio momentaneamente chiuso" }, 403);
-  const dp = decidiPagamento(negozio.demo);
+  const dp = decidiPagamento(negozio.pagamentoDiProva);
   if (!dp.ok) return risposta({ error: dp.error }, dp.stato);
 
   let r: Esito;
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       // Stessa risposta per ordine inesistente, senza token (ordini di altri canali) o con token sbagliato
       if (!o || typeof o.tokenNegozio !== "string" || !uguali(o.tokenNegozio, token)) return scrive({ stato: 404, error: "Ordine non trovato." });
       if (o.status !== "in attesa di pagamento") return scrive({ stato: 409, error: "L'ordine non è più in attesa di pagamento." });
-      const fine = pagaOrdine(st, ordineId, riuscito, { user: o.customer, role: "cliente", device: "Provider di pagamento (simulato)" }, new Date(ora).toISOString());
+      const fine = pagaOrdine(st, ordineId, riuscito, { user: o.customer, role: "cliente", device: "Pagamento di prova" }, new Date(ora).toISOString());
       return { stored: { ...cur, version: cur.version + 1, state: nelArchivio(s, fine) }, risultato: { stato: 200, ordineId, pagato: riuscito, importo: o.amount } };
     });
   } catch (e) {

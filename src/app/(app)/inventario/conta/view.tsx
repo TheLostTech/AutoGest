@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Camera, Check, Loader2, Printer, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, Printer, X } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { CONDITIONS, PART_TYPES, sidesFor, typeById } from "@/lib/catalog";
-import { savePhoto, identifyFromPhoto } from "@/lib/services";
+import { CONDITIONS, sidesFor, typeById } from "@/lib/catalog";
+import { savePhoto } from "@/lib/services";
 import { isPila, locLong, locToString, sameRipiano } from "@/lib/warehouse";
 import { Button, Empty, Field, Notice, PartImage } from "@/components/ui";
 import type { Condition, Location, Part } from "@/lib/types";
@@ -120,7 +120,7 @@ function Conta() {
             })}
           </ul>
         )}
-        <AddFound key={added.length} loc={loc} contenitori={w.contenitori} categories={w.categories} onAdded={(id) => setAdded((xs) => [...xs, id])} />
+        <AddFound key={added.length} loc={loc} contenitori={w.contenitori} onAdded={(id) => setAdded((xs) => [...xs, id])} />
       </section>
 
       {/* Chiusura del ripiano */}
@@ -164,19 +164,15 @@ type Origin = "pratica" | "veicolo" | "nessuna";
 function AddFound({
   loc,
   contenitori,
-  categories,
   onAdded,
 }: {
   loc: Omit<Location, "contenitore">;
   contenitori: number;
-  categories: string[];
   onAdded: (id: string) => void;
 }) {
   const { vehicles, parts, addPart } = useStore();
   const fileRef = useRef<HTMLInputElement>(null);
   const [photos, setPhotos] = useState<string[]>([]);
-  const [guess, setGuess] = useState<{ typeId: string; confidence: number }[] | null>(null);
-  const [guessing, setGuessing] = useState(false);
   const [typeId, setTypeId] = useState("");
   const [side, setSide] = useState("");
   const [spedibile, setSpedibile] = useState(false);
@@ -197,7 +193,6 @@ function AddFound({
   const [price, setPrice] = useState("");
   const [tried, setTried] = useState(false);
 
-  const candidates = PART_TYPES.filter((t) => !categories.length || categories.includes(t.category)).map((t) => t.id);
   const t = typeId ? typeById(typeId) : undefined;
   const knownPast = [...new Map(parts.filter((p) => p.pastDossier).map((p) => [p.pastDossier!.number, p.pastDossier!])).values()];
   const v = vehicles.find((x) => x.id === vehicleId);
@@ -210,13 +205,6 @@ function AddFound({
     if (!files?.length) return;
     const imgs = await Promise.all(Array.from(files).map((f) => savePhoto(f)));
     setPhotos((p) => [...p, ...imgs]);
-    if (!guess && !typeId) {
-      setGuessing(true);
-      const r = await identifyFromPhoto(candidates.length ? candidates : PART_TYPES.map((x) => x.id));
-      setGuessing(false);
-      setGuess(r);
-      setTypeId(r[0].typeId);
-    }
   }
 
   function pickPast(number: string) {
@@ -248,14 +236,13 @@ function AddFound({
       price: price ? Number(price) : undefined,
       location: { ...loc, contenitore: contenitori ? box : undefined },
       photos,
-      aiSuggested: guess ? { typeId: guess[0].typeId, confidence: guess[0].confidence, accepted: guess[0].typeId === t.id } : undefined,
     });
     onAdded(id);
   }
 
   return (
     <div className="space-y-4 rounded-md border border-hair bg-label p-4">
-      {/* Foto e riconoscimento */}
+      {/* Foto */}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => void addPhotos(e.target.files)} />
       {photos.length === 0 ? (
         <Button className="w-full" size="lg" onClick={() => fileRef.current?.click()}>
@@ -278,25 +265,7 @@ function AddFound({
         </div>
       )}
 
-      {guessing && <p className="flex items-center gap-2 font-semibold text-band"><Loader2 className="size-5 animate-spin" aria-hidden /> Riconosco il pezzo…</p>}
-      {guess && (
-        <div>
-          <span className="mb-1.5 block text-sm font-semibold">Sembra…</span>
-          <div className="flex flex-wrap gap-1.5">
-            {guess.map((g) => (
-              <button
-                key={g.typeId}
-                onClick={() => setTypeId(g.typeId)}
-                aria-pressed={typeId === g.typeId}
-                className={`h-11 rounded-full border px-4 text-[15px] font-semibold ${typeId === g.typeId ? "border-band bg-band text-white" : "border-hair bg-label text-ink"}`}
-              >
-                {typeById(g.typeId).name} <span className={typeId === g.typeId ? "text-white/80" : "text-ink-3"}>{Math.round(g.confidence * 100)}%</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <Field label={guess ? "Oppure scegli la tipologia" : "Tipologia"} error={tried && !t ? "Scegli il tipo di pezzo" : undefined}>
+      <Field label="Tipologia" error={tried && !t ? "Scegli il tipo di pezzo" : undefined}>
         <TypePicker value={typeId} onChange={setTypeId} />
       </Field>
 
@@ -401,7 +370,7 @@ function AddFound({
       <Button className="w-full" size="lg" onClick={save}>
         Registra pezzo su {locToString({ ...loc, contenitore: contenitori ? box : undefined })}
       </Button>
-      <p className="text-[13px] text-ink-3">Il pezzo entra in bozza: il responsabile lo approva come gli altri. Il riconoscimento da foto è simulato nel prototipo.</p>
+      <p className="text-[13px] text-ink-3">Il pezzo entra in bozza: il responsabile lo approva come gli altri.</p>
     </div>
   );
 }

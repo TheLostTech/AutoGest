@@ -90,7 +90,7 @@ export default function Documenti() {
           ))}
         </ul>
       )}
-      <p className="mt-3 text-[13px] text-ink-3">Documenti dimostrativi: numerazione, invio allo SdI, registratore telematico e regime IVA vanno definiti con il commercialista.</p>
+      <p className="mt-3 text-[13px] text-ink-3">Riepiloghi interni delle vendite. Scontrino e fattura elettronica si emettono dal registratore telematico e dal programma di fatturazione.</p>
     </div>
   );
 }

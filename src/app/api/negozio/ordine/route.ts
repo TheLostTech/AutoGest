@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   if (!negozio) return risposta({ error: "Il negozio non è disponibile in questo momento." }, 503);
   if (!(await negozioAttivo(negozio.id))) return risposta({ error: "Negozio momentaneamente chiuso" }, 403);
   // Senza pagamento attivo non si riserva nulla: un ordine non pagabile bloccherebbe i pezzi per altri
-  const dp = decidiPagamento(negozio.demo);
+  const dp = decidiPagamento(negozio.pagamentoDiProva);
   if (!dp.ok) return risposta({ error: dp.error }, dp.stato);
 
   const cliente = nome || "Cliente online";
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
     console.error("Ordine del negozio non registrato", e);
     return risposta({ error: "Non riesco a registrare l'ordine: riprova tra poco." }, 503);
   }
-  if (r.stato === 200) return risposta({ ordineId: r.ordineId, token: r.token, importo: r.importo, pagamentoAttivo: negozio.demo });
+  if (r.stato === 200) return risposta({ ordineId: r.ordineId, token: r.token, importo: r.importo, pagamentoAttivo: negozio.pagamentoDiProva });
   if (r.stato === 409) return risposta({ error: "Ricambio non più disponibile", conflicts: r.conflicts }, 409);
   return risposta({ error: r.error }, r.stato);
 }

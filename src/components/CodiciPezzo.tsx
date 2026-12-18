@@ -1,7 +1,7 @@
 "use client";
 
 // Codici del pezzo: quelli del libretto del veicolo d'origine (il codice motore in evidenza) e il codice che l'operatore
-// legge sul pezzo. Prima qui c'era un «codice OE atteso» preso da un catalogo ricambi simulato: era inventato e non
+// legge sul pezzo. Prima qui c'era un «codice OE atteso» preso da un catalogo ricambi: era inventato e non
 // si usa più (un catalogo vero, a licenza, è da scegliere).
 import Link from "next/link";
 import { useState } from "react";

@@ -13,10 +13,9 @@ import { LocationPicker, locComplete, startLocation } from "@/components/Locatio
 import { CodiciPezzo } from "@/components/CodiciPezzo";
 import { colorePezzo } from "@/lib/colore";
 import { PallinoColore } from "@/components/SceltaColore";
-import { catalogFor } from "@/lib/partsdb";
 import { ShippingChoice } from "@/components/ShippingChoice";
 import { asksShipping, isShippable } from "@/lib/spedizione";
-import { listPrice, ONLINE_FEE_PCT, onlinePrice, suggestUsedPrice } from "@/lib/pricing";
+import { listPrice, ONLINE_FEE_PCT, onlinePrice } from "@/lib/pricing";
 import { savePhoto } from "@/lib/services";
 import { listingOf, negozioStato, partsOf, quantityOf } from "@/lib/annunci";
 import type { Location } from "@/lib/types";
@@ -57,10 +56,6 @@ export default function SchedaRicambio() {
   const blocking = checks.filter((c) => c.blocking && !c.ok);
   const history = s.audit.filter((e) => e.entityId === p.id || e.detail?.includes(p.id)).reverse();
   const order = s.orders.find((o) => o.partIds.includes(p.id) && o.status !== "annullato");
-  const cat = v ? catalogFor(p.typeId, v.platform, p.side) : null;
-  const rule = s.rules.find((r) => r.typeId === p.typeId);
-  const inStock = s.parts.filter((x) => x.typeId === p.typeId && x.status === "disponibile" && x.id !== p.id).length;
-  const suggested = cat ? suggestUsedPrice(cat.newPrice, p.condition, inStock, rule?.max ?? 99) : undefined;
 
   const flash = (tone: "ok" | "danger", text: string) => {
     setMsg({ tone, text });
@@ -297,22 +292,6 @@ export default function SchedaRicambio() {
                 )}
                 {priceMissing && <span className="basis-full text-sm font-medium text-danger">Un pezzo in un annuncio deve avere un prezzo</span>}
               </dd>
-              {cat && (
-                <>
-                  <dt className="text-ink-3">Nuovo originale</dt>
-                  <dd>
-                    <span className="code text-[18px]">{euro(cat.newPrice)}</span>
-                    {suggested !== undefined && (
-                      <span className="text-sm text-ink-2">
-                        {" "}· suggerito <b className="code">{euro(suggested)}</b>
-                        {String(suggested) !== price && (
-                          <button className="ml-2 font-semibold text-band underline" onClick={() => setPrice(String(suggested))}>usa</button>
-                        )}
-                      </span>
-                    )}
-                  </dd>
-                </>
-              )}
               {p.price !== undefined && (
                 <>
                   <dt className="text-ink-3">Listini</dt>

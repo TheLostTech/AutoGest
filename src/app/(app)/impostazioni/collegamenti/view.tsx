@@ -233,7 +233,7 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
       .then(async (s: StatoPonte) => {
         if (!vivo) return;
         setStato(s);
-        if (s.modo === "Simulato" || !s.collegato) return;
+        if (!s.collegato) return;
         const r = await fetchAzienda("/api/ebay/politiche", { cache: "no-store" });
         const d = await r.json();
         if (!vivo) return;
@@ -241,7 +241,7 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
         setPol(d as PoliticheEbay);
         setScelte(scelteDa(d as PoliticheEbay));
       })
-      .catch(() => vivo && setStato({ modo: "Simulato", collegato: false, errore: "Non riesco a leggere lo stato di eBay dal server." }));
+      .catch(() => vivo && setStato({ modo: "Non attivo", collegato: false, errore: "Non riesco a leggere lo stato di eBay dal server." }));
     return () => {
       vivo = false;
     };
@@ -298,7 +298,7 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
 
   const vero = stato?.modo === "Produzione";
   const attivo = vero || stato?.modo === "Sandbox"; // con un conto eBay dietro (vero o di prova)
-  const collegato = attivo && !!stato?.collegato; // il ponte simulato risponde sempre "collegato"
+  const collegato = attivo && !!stato?.collegato;
   const mancanoRegole = !!pol && (!pol.opzioni.pagamento.length || !pol.opzioni.reso.length || !pol.opzioni.spedizione.length);
   return (
     <div className="space-y-3 border-t border-hair-soft pt-4">
@@ -310,7 +310,7 @@ function EbayCollegamento({ aggiornato }: { aggiornato?: string }) {
         </p>
       ) : !attivo ? (
         <p className="max-w-[70ch] text-[14px] text-ink-2">
-          eBay non è ancora attivo su questo server: gli annunci vanno su un eBay finto e non c’è un conto da collegare.
+          eBay non è attivo su questo server: nessun annuncio viene pubblicato.
         </p>
       ) : (
         <dl className="grid gap-x-4 gap-y-1 text-[14px] sm:grid-cols-[110px_1fr]">

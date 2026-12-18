@@ -1,9 +1,9 @@
 "use client";
 
+import { SEGNO_FOTO, senzaFoto } from "./sync-in-sospeso";
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { buildSeed, pad } from "./seed";
 import { statoVuoto } from "./stato-iniziale";
 import { STORE_SCHEMA } from "./schema";
 import { locToString, originLabel, WAREHOUSES, type Warehouse } from "./warehouse";
@@ -92,10 +92,9 @@ type Actor = { user: string; role: AuditEvent["role"]; device: string };
 
 interface Actions {
   setRole: (r: Role) => void;
-  /** Dalla sessione: chi è, quali ruoli può usare. Il ruolo attivo resta uno di quelli permessi. */
-  /** Azienda vera: parte da un archivio vuoto, mai dai dati demo. */
-  /** Archivio vuoto di un'azienda vera, prima della prima lettura: `registrata` parte con il solo Magazzino */
+  /** Archivio vuoto di un'azienda, prima della prima lettura: `registrata` parte con il solo Magazzino */
   avviaVuoto: (registrata?: boolean) => void;
+  /** Dalla sessione: chi è, quali ruoli può usare. Il ruolo attivo resta uno di quelli permessi. */
   setSessione: (operatore: Operatore | null, ruoliPermessi: Role[]) => void;
   setActiveVehicle: (id?: string) => void;
   addVehicle: (v: Omit<Vehicle, "id" | "createdBy" | "intakeAt">) => string;
@@ -145,7 +144,8 @@ interface Actions {
   completeDraft: (id: string, patch: { produttoreNome?: string; produttoreCf?: string; certificato?: { numero: string; data: string }; kg?: number; pesoPesa?: boolean }) => Result<boolean>;
   rectifyMove: (id: string, kg: number, motivo: string) => Result<string>;
   cancelMove: (id: string, motivo: string) => Result<string>;
-  transmitPeriod: (key: string) => Result<string>;
+  /** Il mese è stato trasmesso sul portale RENTRI: si registra la ricevuta vera */
+  transmitPeriod: (key: string, ricevuta: string) => Result<string>;
   // Formulari ricevuti dalla ditta che ritira
   receiveFir: (f: Pick<Fir, "numero" | "emessoAt" | "eer" | "kg" | "destinatarioId" | "trasportatoreId" | "intermediarioId" | "targa" | "conducente" | "inizioTrasportoAt" | "rinfusa" | "svuota" | "annotazioni" | "foto">) => Result<string>;
   setFirPhotos: (id: string, foto: string[]) => void;
@@ -168,38 +168,20 @@ interface Actions {
   segnaBonificata: (vehicleId: string, at: string) => void;
   // Senza Accettazione: chi consegna e certificato ricopiati dalla pratica fatta altrove, per il registro rifiuti
   setDatiRegistro: (vehicleId: string, d: DatiRegistro) => Result;
-  reset: () => void;
 }
 
 const now = () => new Date().toISOString();
+const pad = (n: number) => String(n).padStart(6, "0");
 const EBAY_ACTOR: Actor = { user: "Connettore eBay", role: "sistema", device: "Ponte eBay" };
 
-// Chiave dei dati salvati: cambia quando cambia la struttura dei dati demo
+// Chiave dei dati salvati: cambia quando cambia la struttura dei dati
 export { STORE_SCHEMA }; // definito in schema.ts, usato anche dal server
 
+// Archivio vuoto: i dati arrivano solo dal server o da chi li inserisce
+const vuoto = () => structuredClone(statoVuoto({ listini: DEFAULT_LISTINI, warehouses: WAREHOUSES })) as unknown as Omit<State, "role" | "operatore" | "ruoliPermessi" | "moduli">;
+
 function initial(): State {
-  const s = buildSeed();
-  return {
-    role: "smontatore",
-    operatore: null,
-    ruoliPermessi: [],
-    vehicles: s.vehicles,
-    parts: s.parts,
-    annunci: s.annunci,
-    orders: s.orders,
-    audit: s.audit,
-    rules: s.rules,
-    wasteMoves: s.wasteMoves,
-    firs: s.firs,
-    soggetti: s.soggetti,
-    docs: s.docs,
-    listini: DEFAULT_LISTINI,
-    warehouses: WAREHOUSES,
-    inventory: s.inventory,
-    counters: s.counters,
-    activeVehicleId: "V-000118",
-    moduli: ORDINE_MODULI.map((id) => ({ id, attivo: true })),
-  };
+  return { ...vuoto(), role: "smontatore", operatore: null, ruoliPermessi: [], moduli: ORDINE_MODULI.map((id) => ({ id, attivo: true })) };
 }
 
 // Copia locale nel browser del dispositivo. Il browser concede pochi MB: se si riempie
@@ -236,7 +218,7 @@ const deviceStorage = {
       return;
     } catch {}
     try {
-      localStorage.setItem(k, v.replace(/"data:image\/[^"]*"/g, '"/renders/scatola.png"'));
+      localStorage.setItem(k, v.replace(/"data:image\/[^"]*"/g, `"${SEGNO_FOTO}copia"`));
       setStorageFull(false);
     } catch {
       setStorageFull(true);
@@ -300,7 +282,7 @@ export const useStore = create<State & Actions>()(
       const newDoc = (d: Omit<SalesDoc, "id" | "at">) => {
         const k = PREFIX[d.type];
         const n = get().counters.docs[k] + 1;
-        const id = `${k}-2026-${String(n).padStart(4, "0")}`;
+        const id = `${k}-${new Date().getFullYear()}-${String(n).padStart(4, "0")}`;
         set((s) => ({ docs: [{ ...d, id, at: now() }, ...s.docs], counters: { ...s.counters, docs: { ...s.counters.docs, [k]: n } } }));
         push(event({ entity: "ordine", entityId: id, action: `${d.type[0].toUpperCase()}${d.type.slice(1)} emesso`, detail: `${d.customer.name} · ${d.total} €${d.orderId ? ` · ${d.orderId}` : ""}` }));
         return id;
@@ -472,7 +454,7 @@ export const useStore = create<State & Actions>()(
             vehicles: starts ? s.vehicles.map((x) => (x.id === v!.id ? { ...x, work: "in smontaggio" } : x)) : s.vehicles,
           }));
           if (starts) push(event({ entity: "veicolo", entityId: v!.id, action: "Smontaggio avviato", detail: `primo pezzo ${id}` }));
-          push(event({ entity: "ricambio", entityId: id, action: "Ricambio catalogato", detail: `${p.description} da ${originLabel(p)}${p.aiSuggested ? ` · suggerimento IA ${p.aiSuggested.accepted ? "confermato" : "corretto"}` : ""}` }));
+          push(event({ entity: "ricambio", entityId: id, action: "Ricambio catalogato", detail: `${p.description} da ${originLabel(p)}` }));
           placePart(id);
           return id;
         },
@@ -1059,14 +1041,15 @@ export const useStore = create<State & Actions>()(
           return { ok: true, value: newId };
         },
 
-        transmitPeriod: (key) => {
+        transmitPeriod: (key, numero) => {
+          const ricevuta = numero.trim();
+          if (ricevuta.length < 3) return { ok: false, error: "Scrivi il numero della ricevuta del RENTRI" };
           const p = periodsOf(get().wasteMoves, get().firs).find((x) => x.key === key);
           if (!p || !canTransmit(p)) return { ok: false, error: p?.drafts ? `Ci sono ${p.drafts} bozze da completare` : "Questo periodo non si può trasmettere" };
           const at = now();
-          const ricevuta = `RENTRI-SIM-${key}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
           const ids = new Set(p.moves.map((m) => m.id));
           set((s) => ({ wasteMoves: s.wasteMoves.map((m) => (ids.has(m.id) ? { ...m, rentri: "trasmesso", rentriAt: at, rentriRicevuta: ricevuta } : m)) }));
-          push(event({ entity: "sistema", entityId: "RENTRI", action: `Periodo di ${monthLabel(key)} trasmesso al RENTRI`, detail: `${p.moves.length} registrazioni · ricevuta ${ricevuta} (trasmissione simulata)` }));
+          push(event({ entity: "sistema", entityId: "RENTRI", action: `Periodo di ${monthLabel(key)} trasmesso al RENTRI`, detail: `${p.moves.length} registrazioni · ricevuta ${ricevuta}` }));
           return { ok: true, value: ricevuta };
         },
 
@@ -1214,7 +1197,6 @@ export const useStore = create<State & Actions>()(
           return id;
         },
 
-        reset: () => set((s) => ({ ...initial(), operatore: s.operatore, ruoliPermessi: s.ruoliPermessi, role: s.role })),
       };
     },
     {
@@ -1230,7 +1212,8 @@ export const useStore = create<State & Actions>()(
       },
       // Dopo il caricamento dal browser il ruolo salvato non può superare quelli permessi.
       merge: (salvato, attuale) => {
-        const m = { ...attuale, ...(salvato as Partial<State & Actions>) };
+        // Le foto non ancora sul server le rimette il diario (sync.ts): nella copia locale possono essere solo un segno
+        const m = { ...attuale, ...senzaFoto((salvato ?? {}) as Partial<State & Actions>) };
         if (Array.isArray(m.wasteMoves)) m.wasteMoves = normalizzaMovimenti(m.wasteMoves);
         m.operatore = attuale.operatore;
         m.ruoliPermessi = attuale.ruoliPermessi;

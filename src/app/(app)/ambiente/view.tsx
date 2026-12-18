@@ -5,19 +5,20 @@ import { useState } from "react";
 import { CircleCheck, Send } from "lucide-react";
 import { CAUSALE_LABEL, isDraft, mudVeicoliRicevuti, periodsOf, type MudVeicoli } from "@/lib/periodo";
 import { useStore } from "@/lib/store";
-import { EER, eerByCode, fmtKg, stockByEer } from "@/lib/ambiente";
+import { EER, eerByCode, fmtKg, limitiImpianto, stockByEer } from "@/lib/ambiente";
 import { dateIt } from "@/lib/logic";
 import { ButtonLink, PageTitle, Panel } from "@/components/ui";
 
 export default function RegistroRifiuti() {
-  const { wasteMoves, firs, vehicles } = useStore();
+  const { wasteMoves, firs, vehicles, soggetti } = useStore();
   const [eer, setEer] = useState("tutti");
   const [all, setAll] = useState(false);
   const [allStock, setAllStock] = useState(false);
   const toSend = periodsOf(wasteMoves, firs).filter((p) => p.status === "da trasmettere");
-  const stock = stockByEer(wasteMoves)
+  const stock = stockByEer(wasteMoves, soggetti)
     .filter((s) => s.kg > 0)
-    .sort((a, b) => b.pct - a.pct);
+    .sort((a, b) => b.pct - a.pct || b.kg - a.kg);
+  const senzaLimiti = Object.keys(limitiImpianto(soggetti)).length === 0;
   const list = [...wasteMoves].reverse().filter((m) => eer === "tutti" || m.eer === eer);
   const shown = all ? list : list.slice(0, 40);
   // MUD: si dichiara entro l'anno successivo; si mostrano l'anno scorso e quello in corso
@@ -52,16 +53,21 @@ export default function RegistroRifiuti() {
                   </span>
                   <span className="mt-2 flex items-baseline justify-between gap-3">
                     <span className="code text-[24px] font-bold leading-none">{fmtKg(s.kg)}</span>
-                    <span className={`text-sm font-semibold ${text}`}>{Math.round(s.pct * 100)}% di {fmtKg(s.limitKg)}</span>
+                    {s.limitKg !== undefined && <span className={`text-sm font-semibold ${text}`}>{Math.round(s.pct * 100)}% di {fmtKg(s.limitKg)}</span>}
                   </span>
-                  <span className="mt-2 block h-2 overflow-hidden rounded-full bg-hair-soft" role="img" aria-label={`${Math.round(s.pct * 100)} per cento del limite`}>
+                  {s.limitKg !== undefined && <span className="mt-2 block h-2 overflow-hidden rounded-full bg-hair-soft" role="img" aria-label={`${Math.round(s.pct * 100)} per cento del limite`}>
                     <span className={`block h-full rounded-full ${tone}`} style={{ width: `${Math.min(100, s.pct * 100)}%` }} />
-                  </span>
+                  </span>}
                 </Link>
               </li>
             );
           })}
         </ul>
+        {senzaLimiti && (
+          <p className="mt-2 text-[15px] text-ink-2">
+            Per avere l&apos;avviso prima di superare i limiti scrivi i kg della tua autorizzazione in <Link href="/ambiente/soggetti" className="font-semibold text-band underline">Soggetti → Il vostro impianto</Link>.
+          </p>
+        )}
         {stock.length > 6 && (
           <button className="mt-2 text-[15px] font-semibold text-band" onClick={() => setAllStock(!allStock)}>
             {allStock ? "Mostra solo i più vicini al limite" : `Mostra gli altri ${stock.length - 6} codici in giacenza`}
@@ -124,7 +130,7 @@ export default function RegistroRifiuti() {
           </div>
         )}
       </Panel>
-      <p className="mt-3 text-[13px] text-ink-3">Codici rifiuto, limiti e trasmissione sono dimostrativi: il collegamento reale al RENTRI richiede l&apos;accreditamento e va validato con la consulente ambientale.</p>
+      <p className="mt-3 text-[13px] text-ink-3">I codici e le classi di pericolo proposti vanno confermati dalla consulente ambientale. La trasmissione mensile si fa sul portale RENTRI.</p>
     </div>
   );
 }

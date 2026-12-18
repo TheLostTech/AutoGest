@@ -1,4 +1,4 @@
-// Si esegue una volta all'avvio del server (solo runtime Node): prepara tabelle, azienda demo e super admin.
+// Si esegue una volta all'avvio del server (solo runtime Node): prepara tabelle e super admin.
 // Mai errori fatali: se qualcosa non va, il server resta acceso e le API rispondono 503.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;

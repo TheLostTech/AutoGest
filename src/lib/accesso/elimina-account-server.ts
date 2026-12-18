@@ -11,15 +11,6 @@ import { chiusuraDaMetadata, metadataChiusa, type AziendaDelPiano } from "./elim
 
 type Org = { id: string; name: string; metadata?: unknown };
 
-function demo(metadata: unknown): boolean {
-  try {
-    const m = typeof metadata === "string" ? JSON.parse(metadata) : metadata;
-    return typeof m === "object" && m !== null && (m as { demo?: unknown }).demo === true;
-  } catch {
-    return false;
-  }
-}
-
 /** Le aziende di cui la persona è membro, con i membri (ruoli e sospensione) per decidere quali si chiudono. */
 export async function aziendeDellUtente(c: Contesto, userId: string): Promise<AziendaDelPiano[]> {
   const membri = await c.adapter.findMany<{ organizationId: string }>({ model: "member", where: [{ field: "userId", value: userId }] });
@@ -31,7 +22,6 @@ export async function aziendeDellUtente(c: Contesto, userId: string): Promise<Az
     out.push({
       id: o.id,
       nome: o.name,
-      demo: demo(o.metadata),
       chiusa: chiusuraDaMetadata(o.metadata).chiusa,
       membri: righe.map((r) => ({ userId: r.id, ruoli: r.ruoli, sospeso: !r.attivo })),
     });

@@ -60,7 +60,7 @@ test("indirizzi degli allegati: solo quelli del server, per non chiamare o cance
   for (const x of ["javascript:alert(1)", "/api/auth/sign-out", "/api/allegati/../state.json", "https://altro.sito/api/allegati/a.jpg", "/api/allegati/A.JPG", "/api/allegati/a.jpg?x=1", undefined, 3])
     assert.ok(!allegatoValido(x), String(x));
   assert.ok(!fotoValida("/api/allegati/a.pdf"), "un PDF non è una foto");
-  const v = { fotoDocumenti: [{ cosa: "libretto", url: "/api/allegati/ok1.jpg", at: "" }, { cosa: "libretto-retro", url: "/api/demo-state", at: "" }], presaInCarico: { at: "", by: "", crd: "javascript:x" } } as never;
+  const v = { fotoDocumenti: [{ cosa: "libretto", url: "/api/allegati/ok1.jpg", at: "" }, { cosa: "libretto-retro", url: "/api/archivio", at: "" }], presaInCarico: { at: "", by: "", crd: "javascript:x" } } as never;
   assert.deepEqual(fotoDi(v, "libretto", "libretto-retro").map((f) => f.url), ["/api/allegati/ok1.jpg"]);
   assert.ok(!pagineFascicolo(v).some((p) => p.tipo === "pdf"), "CRD con indirizzo non valido escluso");
 });

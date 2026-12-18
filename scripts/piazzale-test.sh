@@ -2,7 +2,7 @@
 # Ambiente di prova per l'app Android in piazzale.
 # - server sul Mac con dati suoi (.dati-test, separati da .demo-data), porta 3215
 # - collegamento https (Cloudflare) per i telefoni, Mac tenuto sveglio finché è aperto
-# - accesso unico: l'app entra da sola (porta /demo) come "Collaudo", con tutti i ruoli e tutti i moduli
+# - azienda di prova con dati di esempio (scripts/prova/azienda-prova.ts): accessi in .dati-test/credenziali-prova.json
 # Si può lanciare più volte: riapre solo quello che manca. Alla fine stampa il QR da inquadrare con l'app.
 # Uso:  zsh scripts/piazzale-test.sh            Ricompilare dopo modifiche al codice:  zsh scripts/piazzale-test.sh aggiorna
 #       zsh scripts/piazzale-test.sh chiudi     (spegne server e collegamento; i dati restano in .dati-test)
@@ -60,30 +60,18 @@ if [[ -n "$(server_pid)" && "$(cat "$DATI/indirizzo" 2>/dev/null)" != "$URL" ]];
   echo "Indirizzo cambiato: riavvio il server."
   ferma_server
 fi
+if [[ ! -f "$DATI/credenziali-prova.json" ]]; then
+  DATI_DIR="$DATI" node --import ./scripts/alias-ts.mjs scripts/prova/azienda-prova.ts || exit 1
+fi
 if [[ -z "$(server_pid)" ]]; then
   echo "$URL" > "$DATI/indirizzo"
-  DATI_DIR="$DATI" DEMO_PUBBLICA=1 DEMO_UTENTI=1 INDIRIZZO_GESTIONALE="$URL" PIAZZALE_SENZA_BOTID=1 \
+  DATI_DIR="$DATI" INDIRIZZO_GESTIONALE="$URL" PIAZZALE_SENZA_BOTID=1 \
     nohup npx next start -p $PORT > "$DATI/server.log" 2>&1 &
   for i in {1..60}; do curl -s -o /dev/null "http://localhost:$PORT/scopri" && break; sleep 1; done
 fi
 curl -s -o /dev/null "http://localhost:$PORT/scopri" || { echo "Il server non parte: guarda $DATI/server.log"; exit 1; }
 
-# 3. Accesso unico con le credenziali massime: l'utente della porta /demo (la responsabile della demo)
-#    diventa "Collaudo" con tutti e sei i ruoli. Si rifà a ogni avvio, senza effetti se già fatto.
-PRONTO=""
-for i in {1..30}; do
-  node -e '
-    const db = new (require("better-sqlite3"))(process.argv[1]);
-    const u = db.prepare("select id from user where email = ?").get("sara@demo.autodemolizione.test");
-    if (!u) process.exit(3);
-    db.prepare("update member set role = ? where userId = ?").run("accettazione,smontatore,magazziniere,responsabile,vendite,consulente", u.id);
-    db.prepare("update user set name = ? where id = ?").run("Collaudo", u.id);
-  ' "$DATI/piattaforma.sqlite" 2>/dev/null && PRONTO=1 && break
-  sleep 1
-done
-[[ -n "$PRONTO" ]] || { echo "Utente di collaudo non trovato: guarda $DATI/server.log"; exit 1; }
-
-# 4. Mac sveglio finché il collegamento è aperto (con il coperchio chiuso va comunque in stop)
+# 3. Mac sveglio finché il collegamento è aperto (con il coperchio chiuso va comunque in stop)
 TPID=$(pgrep -f "$TUNNEL" | head -1)
 if [[ -n "$TPID" ]] && ! pgrep -f "caffeinate -ims -w $TPID" >/dev/null; then
   nohup caffeinate -ims -w "$TPID" >/dev/null 2>&1 &

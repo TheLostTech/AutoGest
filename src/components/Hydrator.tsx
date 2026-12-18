@@ -53,11 +53,11 @@ function Allinea({ children }: { children: React.ReactNode }) {
   // Sessione da PIN: blocco dopo 5 minuti senza tocchi su OGNI pagina della gestione (anche quelle di stampa)
   const [pin, setPin] = useState(false);
   const path = usePathname();
-  // Le pagine pubbliche (accesso, negozio, eBay simulato, ...) non toccano i dati della gestione:
+  // Le pagine pubbliche (accesso, negozio, ...) non toccano i dati della gestione:
   // niente salvataggio nel browser e niente sincronizzazione con l'archivio di un'azienda.
   // L'area Piattaforma del super admin non è di nessuna azienda: stessa cosa (l'accesso lo chiede il proxy).
   const pubblica = percorsoPubblico(path) || percorsoPiattaforma(path);
-  // Negozio ed eBay simulato: niente archivio dell'azienda, solo il catalogo pubblico dal server
+  // Negozio: niente archivio dell'azienda, solo il catalogo pubblico dal server
   const negozio = percorsoNegozio(path);
   const [catalogoPronto, setCatalogoPronto] = useState(false);
 
@@ -105,6 +105,9 @@ function Allinea({ children }: { children: React.ReactNode }) {
       const chiave = `${STORE_SCHEMA}:${e.accesso.azienda.id}`;
       // Prima la chiave dell'azienda, poi ogni altra scrittura: niente può finire nella chiave sbagliata
       useStore.persist.setOptions({ name: chiave });
+      // Chi è e i suoi ruoli si mettono a salvataggio spento: acceso, riscriverebbero la copia locale con un archivio vuoto
+      abilitaSalvataggioLocale(false);
+      useStore.getState().setSessione(operatoreDa(e.accesso), e.accesso.ruoli);
       abilitaSalvataggioLocale(true);
       let copiaLocale: string | null = null;
       try {
@@ -118,11 +121,10 @@ function Allinea({ children }: { children: React.ReactNode }) {
         for (const k of chiaviDaTogliere(tutte, STORE_SCHEMA, e.accesso.azienda.id)) localStorage.removeItem(k);
         copiaLocale = localStorage.getItem(chiave);
       } catch {}
-      useStore.getState().setSessione(operatoreDa(e.accesso), e.accesso.ruoli);
-      // Azienda vera senza copia locale: si parte da un archivio vuoto, mai dai dati demo
+      // Senza copia locale si parte da un archivio vuoto
       // (solo prima che la sincronizzazione parta: dopo, un archivio vuoto locale finirebbe sul server)
       // Azienda registrata: solo il Magazzino finché la lettura non porta i moduli dell'abbonamento
-      if (!e.accesso.azienda.demo && !copiaLocale) avviaVuotoPrimaDelSync(e.accesso.azienda.registrata);
+      if (!copiaLocale) avviaVuotoPrimaDelSync(e.accesso.azienda.registrata);
       // Prima i dati salvati nel browser, poi l'allineamento con gli altri dispositivi (al massimo 2 secondi)
       const done = () => void startSync().finally(() => attivo && setReady(true));
       unsub = useStore.persist.onFinishHydration(done);

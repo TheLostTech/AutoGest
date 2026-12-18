@@ -107,7 +107,7 @@ export default function Carrello() {
       <div className="mx-auto max-w-md">
         <div className="rounded-md border border-hair bg-label p-6">
           <h1 className="text-[26px] font-bold">Ordine {order.id}</h1>
-          {order.pagamentoAttivo && <p className="mt-1 text-ink-2">I pezzi sono riservati per te per 30 minuti. Pagina del provider di pagamento (simulata). Nessun dato della carta passa dal negozio.</p>}
+          {order.pagamentoAttivo && <p className="mt-1 text-ink-2">I pezzi sono riservati per te per 30 minuti. Pagamento di prova: nessun addebito.</p>}
           <div className="code my-5 text-[44px] font-bold leading-none">{euro(order.amount)}</div>
           {error && <div className="mb-3"><Notice tone="danger">{error}</Notice></div>}
           {!order.pagamentoAttivo ? (

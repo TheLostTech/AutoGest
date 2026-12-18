@@ -4,14 +4,11 @@ import Link from "next/link";
 import { colorePezzo } from "@/lib/colore";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
-import { Camera, Check, ChevronLeft, ChevronRight, Loader2, Printer, Sparkles, X } from "lucide-react";
+import { Camera, Check, ChevronLeft, ChevronRight, Printer, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { CONDITIONS, sidesFor, typeById } from "@/lib/catalog";
-import { savePhoto, suggestComponent } from "@/lib/services";
-import { recoveryList } from "@/lib/logic";
-import { catalogFor } from "@/lib/partsdb";
+import { savePhoto } from "@/lib/services";
 import { CodiciLibretto } from "@/components/CodiciPezzo";
-import { suggestUsedPrice } from "@/lib/pricing";
 import type { Condition } from "@/lib/types";
 import { Button, ButtonLink, Empty, Field, Plate } from "@/components/ui";
 import { PartLabel } from "@/components/PartLabel";
@@ -42,8 +39,6 @@ function NuovoPezzo() {
 
   const [photos, setPhotos] = useState<string[]>([]);
   const [typeId, setTypeId] = useState<string | undefined>(preset);
-  const [ai, setAi] = useState<{ typeId: string; confidence: number } | null>(null);
-  const [aiState, setAiState] = useState<"idle" | "loading" | "proposed" | "accepted" | "rejected">("idle");
   const [condition, setCondition] = useState<Condition | undefined>();
   const [side, setSide] = useState<string>("");
   const [misura, setMisura] = useState("");
@@ -61,21 +56,8 @@ function NuovoPezzo() {
     if (!files?.length) return;
     const imgs = await Promise.all(Array.from(files).map((f) => savePhoto(f)));
     setPhotos((p) => [...p, ...imgs]);
-    if (!preset && aiState === "idle") {
-      setAiState("loading");
-      const missing = recoveryList(v!, store.parts, store.vehicles, store.rules).slice(0, 6).map((r) => r.typeId);
-      const r = await suggestComponent(undefined, missing);
-      setAi(r);
-      setTypeId(r.typeId);
-      setAiState("proposed");
-    }
   }
 
-  const cat = t ? catalogFor(t.id, v.platform, side || undefined) : null;
-  // Prezzo suggerito: quota del nuovo per condizione, più basso se la tipologia è già oltre la scorta massima
-  const rule = t && store.rules.find((r) => r.typeId === t.id);
-  const inStock = t ? store.parts.filter((p) => p.typeId === t.id && p.status === "disponibile").length : 0;
-  const suggested = cat && condition ? suggestUsedPrice(cat.newPrice, condition, inStock, rule?.max ?? 99) : undefined;
   const description = t ? `${t.name}${misura ? ` ${misura}` : ""} ${v.make} ${v.model}${side ? ` ${side.toLowerCase()}` : ""}` : "";
   const valid = !!t && !!condition && (!t.sided || !!side) && (!t.misure || !!misura);
 
@@ -90,7 +72,7 @@ function NuovoPezzo() {
       condition,
       status: "bozza",
       side: side || undefined,
-      // Il codice OE lo scrive solo chi lo legge sul pezzo: niente codici da cataloghi (quello di prima era simulato)
+      // Il codice OE lo scrive solo chi lo legge sul pezzo
       oem: oem.trim().toUpperCase() || undefined,
       oemVerified: false,
       spedibile: asksShipping(t.shippable) ? spedibile : undefined,
@@ -98,7 +80,6 @@ function NuovoPezzo() {
       defects: defects.trim() || undefined,
       price: price ? Number(price) : undefined,
       photos,
-      aiSuggested: ai ? { typeId: ai.typeId, confidence: ai.confidence, accepted: ai.typeId === t.id } : undefined,
     });
     setSavedId(pid);
     window.scrollTo({ top: 0 });
@@ -132,8 +113,6 @@ function NuovoPezzo() {
             onClick={() => {
               setPhotos([]);
               setTypeId(undefined);
-              setAi(null);
-              setAiState("idle");
               setCondition(undefined);
               setSide("");
               setSpedibile(false);
@@ -192,28 +171,9 @@ function NuovoPezzo() {
         <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
       </section>
 
-      {/* Suggerimento IA: proposta, mai certezza */}
-      {aiState === "loading" && (
-        <p className="mt-4 flex items-center gap-2 rounded-md bg-band-tint px-4 py-3 font-semibold text-band-deep">
-          <Loader2 className="size-5 animate-spin" aria-hidden /> Riconoscimento del componente dalla foto…
-        </p>
-      )}
-      {ai && aiState === "proposed" && (
-        <div className="mt-4 rounded-md border border-band bg-band-tint p-4">
-          <p className="flex items-center gap-2 text-sm font-semibold text-band-deep">
-            <Sparkles className="size-4" aria-hidden /> Suggerimento IA (simulato) · affidabilità {Math.round(ai.confidence * 100)}%
-          </p>
-          <p className="mt-1 text-[20px] font-bold">Sembra: {typeById(ai.typeId).name}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button onClick={() => setAiState("accepted")}>Sì, è questo</Button>
-            <Button variant="secondary" onClick={() => { setAiState("rejected"); setTypeId(undefined); }}>No, scelgo io</Button>
-          </div>
-        </div>
-      )}
-
       <div className="mt-5 space-y-5">
         <Field label="Che pezzo è?" error={tried && !t ? "Scegli la tipologia" : undefined}>
-          <TypePicker className="text-[17px] font-semibold" value={typeId ?? ""} vuoto="Seleziona…" onChange={(v) => { setTypeId(v || undefined); setMisura(""); if (aiState === "proposed") setAiState("rejected"); }} />
+          <TypePicker className="text-[17px] font-semibold" value={typeId ?? ""} vuoto="Seleziona…" onChange={(v) => { setTypeId(v || undefined); setMisura(""); }} />
         </Field>
 
         {t?.misure && (
@@ -267,15 +227,8 @@ function NuovoPezzo() {
             <Field label="Difetti">
               <input className="field" value={defects} onChange={(e) => setDefects(e.target.value)} />
             </Field>
-            <Field label="Prezzo proposto (€)" hint={cat ? `Nuovo originale ≈ ${cat.newPrice} € (catalogo simulato)` : t ? `Riferimento tipologia: ${t.basePrice} €` : undefined}>
-              <span className="flex items-center gap-2">
-                <input className="field code" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ""))} />
-                {suggested !== undefined && String(suggested) !== price && (
-                  <button type="button" onClick={() => setPrice(String(suggested))} className="min-h-12 shrink-0 rounded-md border border-band/40 bg-band-tint px-3 text-[15px] font-semibold text-band">
-                    Usa {suggested} €
-                  </button>
-                )}
-              </span>
+            <Field label="Prezzo proposto (€)" hint="Il prezzo al banco. Lo decidi tu: si può mettere anche dopo">
+              <input className="field code" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/[^0-9]/g, ""))} />
             </Field>
           </div>
         </details>

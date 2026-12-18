@@ -41,9 +41,9 @@ export function archivioNegozioValido(s: Record<string, unknown> | null): boolea
 
 export const PAGAMENTO_NON_ATTIVO = "Pagamento online non ancora attivo";
 
-/** Il pagamento simulato esiste solo sull'azienda demo: altrove non si crea nessun ordine (niente riserva, niente scrittura) e non si paga. */
-export function decidiPagamento(demo: boolean): { ok: true } | { ok: false; stato: 403; error: string } {
-  return demo ? { ok: true } : { ok: false, stato: 403, error: PAGAMENTO_NON_ATTIVO };
+/** Il pagamento simulato esiste solo nel negozio di prova: altrove non si crea nessun ordine (niente riserva, niente scrittura) e non si paga. */
+export function decidiPagamento(diProva: boolean): { ok: true } | { ok: false; stato: 403; error: string } {
+  return diProva ? { ok: true } : { ok: false, stato: 403, error: PAGAMENTO_NON_ATTIVO };
 }
 
 type RigaAzienda = { id: string; createdAt?: Date | string | null; metadata?: unknown };
@@ -60,7 +60,7 @@ const registrata = (metadata: unknown): boolean => {
 /**
  * Negozio di prova (presentazioni e prove sul campo, mai in produzione): con NEGOZIO_PROVA=1 il negozio pubblico è
  * quello dell'ultima azienda che si è registrata, con il pagamento simulato. Così chi si registra durante una prova
- * arriva fino al pezzo venduto online. Fuori da questa modalità: null, e decide la regola solita (NEGOZIO_AZIENDA o demo).
+ * arriva fino al pezzo venduto online. Fuori da questa modalità: null, e decide la regola solita (NEGOZIO_AZIENDA).
  */
 export function aziendaNegozioProva(righe: RigaAzienda[], env: Record<string, string | undefined>): string | null {
   if (env.NEGOZIO_PROVA !== "1" || env.VERCEL_ENV === "production") return null;

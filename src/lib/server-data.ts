@@ -7,7 +7,7 @@ import { idAziendaValido } from "./accesso/id-azienda";
 // Con il deposito Supabase (cloud) questa cartella non si usa: documenti e file passano dal deposito (src/lib/deposito),
 // utenti e sessioni da Postgres (src/lib/db/pool.ts).
 export const DATA_DIR = path.resolve(/*turbopackIgnore: true*/ process.env.DATI_DIR || path.join(process.cwd(), ".demo-data"));
-// Solo per copiare i dati storici nell'azienda demo (Task 9): le foto vere stanno in cartellaFotoAzienda.
+// Solo per copiare i dati storici di prima: le foto vere stanno in cartellaFotoAzienda.
 export const PHOTO_DIR = path.join(DATA_DIR, "foto");
 // Database della piattaforma: utenti, aziende, ruoli e sessioni (Better Auth).
 export const DB_FILE = path.join(DATA_DIR, "piattaforma.sqlite");

@@ -1,8 +1,7 @@
 // Stime dei componenti della bonifica per modello, senza dipendenze (testate con `npm test`).
 // Servono a tenere aggiornata la giacenza auto per auto: il peso vero arriva con la pesata del contenitore
 // all'uscita (formulario) e la differenza si registra da sola.
-// Coefficienti DIMOSTRATIVI ricavati da massa, alimentazione e anno: nel prodotto arriveranno dai dati tecnici
-// del veicolo (catalogo ricambi / banca dati per targa: capacità batteria, misura pneumatici, litri dei liquidi).
+// Coefficienti medi ricavati da massa, alimentazione e anno: si correggono a mano nella bonifica.
 
 export interface Profilo {
   massaKg: number; // massa da libretto (campo G)

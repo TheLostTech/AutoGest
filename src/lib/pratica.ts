@@ -1,7 +1,7 @@
 // Pratica di demolizione secondo il flusso RVFU (Registro unico telematico dei veicoli fuori uso,
 // DPR 177/2022, obbligatorio dal 7 giugno 2024): presa in carico, Certificato di Rottamazione
 // Digitale (CRD), fascicolo digitale, radiazione dal PRA entro 30 giorni dalla consegna.
-// Fonti e date in docs/INTEGRAZIONI.md. Il collegamento al RVFU è SIMULATO nel prototipo.
+// Fonti e date in docs/INTEGRAZIONI.md. Sul portale RVFU lavora l'ufficio: qui si registra quello che è stato fatto, niente viene inviato da solo.
 import type { ConferenteTipo, Vehicle } from "./types";
 
 export const CONFERENTI: { value: ConferenteTipo; label: string }[] = [
@@ -113,17 +113,6 @@ export function praticaSteps(v: Vehicle) {
     docsMissing: docs.filter((d) => !v.documenti?.includes(d.key)),
   };
 }
-
-// Visura PRA simulata (nel reale: ACI Visurenet o intermediario via API). La targa demo FA377TP ha un fermo.
-export async function simulateVisura(v: Vehicle) {
-  await new Promise((r) => setTimeout(r, 900));
-  return { at: new Date().toISOString(), fermo: v.plate === "FA377TP", intestatario: v.conferente?.nome ?? "Intestatario da documenti" };
-}
-
-export const nextCertNumber = (vehicles: Vehicle[]) => {
-  const max = Math.max(4800, ...vehicles.map((v) => Number(v.dossier.number.split("-").pop()) || 0));
-  return `CR-2026-${String(max + 1).padStart(6, "0")}`;
-};
 
 // Codice fiscale o partita IVA come si scrivono davvero: senza spazi, in maiuscolo, la partita IVA anche con «IT» davanti
 export const cfNorm = (x: string) => x.replace(/\s/g, "").toUpperCase().replace(/^IT(?=\d{11}$)/, "");

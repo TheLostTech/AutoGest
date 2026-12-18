@@ -62,10 +62,10 @@ test("pagamento riuscito: ordine pagato, pezzo venduto, eventi del cliente", () 
   const o = ordineNegozio(stato(), { annuncioIds: ["A-000001"], cliente: "Anna", consegna: "corriere", attore: cliente }, "2026-03-01T10:00:00.000Z");
   assert.ok(o.ok);
   if (!o.ok) return;
-  const provider = { ...cliente, device: "Provider di pagamento (simulato)" };
+  const provider = { ...cliente, device: "Pagamento di prova" };
   const st = pagaOrdine(o.st, o.ordineId, true, provider, "2026-03-01T10:01:00.000Z");
   assert.equal(st.orders[0].status, "pagato");
-  assert.equal(st.orders[0].paymentRef, "PAY-DEMO-000001");
+  assert.equal(st.orders[0].paymentRef, "PROVA-000001");
   assert.equal(st.parts[0].status, "venduto");
   const ev = st.audit.filter((e) => e.device === provider.device).map((e) => e.action);
   assert.deepEqual(ev, ["Pagamento confermato", "Stato: riservato → venduto"]);

@@ -11,13 +11,12 @@ import { useDeviceStorageFull, useStore } from "@/lib/store";
 import { RUOLO_LABEL } from "@/lib/accesso/ruoli";
 import { scritturaPersoneNegata } from "@/lib/accesso/persone-regole";
 import { esci, esciDallAssistenza, useSessione } from "@/lib/accesso/client";
-import { useSyncAvviso } from "@/lib/sync";
 import type { Role } from "@/lib/types";
-import { BRAND, DEMO_NOTICE } from "@/lib/config";
+import { BRAND } from "@/lib/config";
 import { Logo } from "@/components/Logo";
 import { GlobalSearch } from "./GlobalSearch";
 import { LostarCredit } from "./Lostar";
-import { inAttesaDiPagamento, inviaInSospeso, resetShared } from "@/lib/sync";
+import { inAttesaDiPagamento, inviaInSospeso, useDaInviare, useSyncAvviso } from "@/lib/sync";
 import { bloccato } from "@/lib/abbonamento";
 import { useAbbonamento } from "@/lib/use-abbonamento";
 import { useOra } from "@/lib/use-ora";
@@ -217,6 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const operatore = useStore((s) => s.operatore);
   const { accesso } = useSessione();
   const avviso = useSyncAvviso();
+  const daInviare = useDaInviare();
   const [uscendo, setUscendo] = useState(false);
   const storageFull = useDeviceStorageFull();
   useEbaySync();
@@ -225,6 +225,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // L'ora è quella del browser, riletta una volta al minuto: il server decide comunque da sé (402).
   const { dati: abbonamento, ricarica: ricaricaAbbonamento } = useAbbonamento();
   const ora = useOra();
+  // Un salvataggio normale dura meno di un secondo: si avvisa solo se qualcosa aspetta da più di 10 secondi
+  const inRitardo = useInRitardo(daInviare?.da, 10_000);
   const attesaPagamento = useAttesaPagamento();
   // Il server ha rifiutato una scrittura con 402: lo stato in memoria è vecchio, si rilegge da Stripe
   // (al massimo una volta ogni 15 secondi per azienda) per il titolo e la scelta del riquadro
@@ -357,7 +359,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <RoleSwitch role={role} setRole={setRole} ruoli={ruoliPermessi} demo={!!accesso?.azienda.demo && ruoliPermessi.includes("responsabile")} />
+        <RoleSwitch role={role} setRole={setRole} ruoli={ruoliPermessi} />
         {operatore && (
           <div className="border-t border-white/20 px-4 py-3 text-[13px] text-white/80">
             <p className="font-semibold text-white">{operatore.nome}{operatore.assistenza ? " (assistenza)" : ""}</p>
@@ -448,7 +450,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
         </header>
         <div className="no-print border-b border-hair bg-carton px-4 py-1.5 text-center text-[12px] font-semibold uppercase tracking-[0.14em] text-ink-3 code md:text-right">
-          {accesso && !accesso.azienda.demo ? accesso.azienda.nome : DEMO_NOTICE}
+          {accesso?.azienda.nome}
           {operatore ? ` · ${operatore.nome}${operatore.assistenza ? " (assistenza)" : ""} · ${operatore.dispositivo}` : ""}
         </div>
         {/* Pagamento non riuscito o disdetta agli ultimi giorni: solo per il titolare */}
@@ -465,7 +467,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </p>
         )}
-        {storageFull && (
+        {daInviare && (inRitardo || daInviare.aRischio) && !pagamento && (
+          <p role="status" className="no-print border-b border-warn/40 bg-warn-bg px-4 py-2 text-center text-[14px] text-ink">
+            <b>{daInviare.quante === 1 ? "1 modifica da inviare." : `${daInviare.quante} modifiche da inviare.`}</b>{" "}
+            {daInviare.aRischio
+              ? "La memoria del telefono è piena: non chiudere questa pagina finché non torna la rete."
+              : "Sono al sicuro su questo dispositivo e partono da sole appena torna la rete. Gli altri dispositivi non le vedono ancora."}
+          </p>
+        )}
+        {storageFull && !daInviare && (
           <p role="status" className="no-print border-b border-warn/40 bg-warn-bg px-4 py-2 text-center text-[14px] text-ink">
             <b>Memoria di questo dispositivo piena.</b> Il lavoro si salva sul server dell&apos;azienda: tieni il telefono collegato alla rete.
           </p>
@@ -580,12 +590,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-function RoleSwitch({ role, setRole, ruoli, demo }: { role: Role; setRole: (r: Role) => void; ruoli: Role[]; demo: boolean }) {
-  if (ruoli.length <= 1 && !demo) return null;
+/** Vero quando `da` è passato da più di `ms`. */
+function useInRitardo(da: number | undefined, ms: number): boolean {
+  const [scaduto, setScaduto] = useState<number | undefined>();
+  useEffect(() => {
+    if (da === undefined) return;
+    const t = setTimeout(() => setScaduto(da), Math.max(0, da + ms - Date.now()));
+    return () => clearTimeout(t);
+  }, [da, ms]);
+  return da !== undefined && scaduto === da;
+}
+
+function RoleSwitch({ role, setRole, ruoli }: { role: Role; setRole: (r: Role) => void; ruoli: Role[] }) {
+  if (ruoli.length <= 1) return null;
   return (
     <div className="border-t border-white/20 p-4">
-      {ruoli.length > 1 && (
-        <label className="block">
+      <label className="block">
           <span className="code mb-1 block text-[12px] font-semibold uppercase tracking-[0.14em] text-white/70">Stai usando come</span>
           <select value={role} onChange={(e) => setRole(e.target.value as Role)} className="h-10 w-full rounded border border-white/40 bg-band-deep px-2 text-[15px] font-semibold text-white">
             {ruoli.map((r) => (
@@ -594,16 +614,7 @@ function RoleSwitch({ role, setRole, ruoli, demo }: { role: Role; setRole: (r: R
               </option>
             ))}
           </select>
-        </label>
-      )}
-      {demo && <button
-        onClick={() => {
-          if (confirm("Ripristinare i dati dimostrativi iniziali su tutti i dispositivi collegati? Le modifiche fatte nella demo andranno perse.")) void resetShared();
-        }}
-        className="mt-3 text-[13px] font-semibold text-white/75 underline hover:text-white"
-      >
-        Ripristina dati demo
-      </button>}
+      </label>
     </div>
   );
 }

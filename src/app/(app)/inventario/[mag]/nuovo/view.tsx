@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRef, useState } from "react";
-import { ArrowLeft, Camera, Check, Loader2, Printer, X } from "lucide-react";
+import { ArrowLeft, Camera, Check, Printer, X } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { CONDITIONS, PART_TYPES, sidesFor, typeById } from "@/lib/catalog";
-import { savePhoto, identifyFromPhoto } from "@/lib/services";
+import { CONDITIONS, sidesFor, typeById } from "@/lib/catalog";
+import { savePhoto } from "@/lib/services";
 import { isPila, locLong, locToString, normLoc } from "@/lib/warehouse";
 import { Button, Empty, Field, Notice } from "@/components/ui";
 import type { Condition } from "@/lib/types";
@@ -43,8 +43,6 @@ export default function AggiungiRicambio() {
     }
   });
   const [photos, setPhotos] = useState<string[]>([]);
-  const [guess, setGuess] = useState<{ typeId: string; confidence: number }[] | null>(null);
-  const [guessing, setGuessing] = useState(false);
   const [typeId, setTypeId] = useState("");
   const [side, setSide] = useState("");
   const [misura, setMisura] = useState("");
@@ -75,13 +73,6 @@ export default function AggiungiRicambio() {
     if (!files?.length) return;
     const imgs = await Promise.all(Array.from(files).map((f) => savePhoto(f)));
     setPhotos((p) => [...p, ...imgs]);
-    if (!guess && !typeId) {
-      setGuessing(true);
-      const r = await identifyFromPhoto(w!.categories.length ? PART_TYPES.filter((x) => w!.categories.includes(x.category)).map((x) => x.id) : PART_TYPES.map((x) => x.id));
-      setGuessing(false);
-      setGuess(r);
-      setTypeId(r[0].typeId);
-    }
   }
 
   function pickPratica(number: string) {
@@ -113,12 +104,10 @@ export default function AggiungiRicambio() {
       price: price ? Number(price) : undefined,
       location: loc,
       photos,
-      aiSuggested: guess ? { typeId: guess[0].typeId, confidence: guess[0].confidence, accepted: guess[0].typeId === t.id } : undefined,
     });
     setAdded((xs) => [pid, ...xs]);
     // Pronto per il pezzo successivo: si azzera solo ciò che cambia da pezzo a pezzo
     setPhotos([]);
-    setGuess(null);
     setTypeId("");
     setSide("");
     setSpedibile(false);
@@ -164,7 +153,6 @@ export default function AggiungiRicambio() {
       )}
 
       <div className="space-y-5">
-        {/* Foto: aiuta a capire che pezzo è */}
         <section className="space-y-3">
           <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={(e) => void addPhotos(e.target.files)} />
           {photos.length === 0 ? (
@@ -185,22 +173,6 @@ export default function AggiungiRicambio() {
               <button onClick={() => fileRef.current?.click()} className="grid size-24 shrink-0 place-items-center rounded border border-dashed border-hair text-ink-3" aria-label="Aggiungi foto">
                 <Camera className="size-6" aria-hidden />
               </button>
-            </div>
-          )}
-          {guessing && <p className="flex items-center gap-2 font-semibold text-band"><Loader2 className="size-5 animate-spin" aria-hidden /> Riconosco il pezzo…</p>}
-          {guess && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-sm font-semibold">Sembra:</span>
-              {guess.map((g) => (
-                <button
-                  key={g.typeId}
-                  onClick={() => setTypeId(g.typeId)}
-                  aria-pressed={typeId === g.typeId}
-                  className={`h-10 rounded-full border px-3.5 text-[15px] font-semibold ${typeId === g.typeId ? "border-band bg-band text-white" : "border-hair bg-label"}`}
-                >
-                  {typeById(g.typeId).name} <span className={typeId === g.typeId ? "text-white/80" : "text-ink-3"}>{Math.round(g.confidence * 100)}%</span>
-                </button>
-              ))}
             </div>
           )}
         </section>
@@ -327,7 +299,7 @@ export default function AggiungiRicambio() {
           <Check className="size-6" aria-hidden /> Registra {locOk ? `in ${locToString(loc)}` : "ricambio"}
         </Button>
       </div>
-      <p className="mt-3 text-[13px] text-ink-3">Il pezzo entra in bozza con un codice nuovo; il codice vecchio resta cercabile. Il riconoscimento da foto è simulato nel prototipo.</p>
+      <p className="mt-3 text-[13px] text-ink-3">Il pezzo entra in bozza con un codice nuovo; il codice vecchio resta cercabile.</p>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// L'app Android si scarica solo da chi ha registrato la sua azienda: serve l'accesso, e la demo non basta.
+// L'app Android si scarica solo da chi ha registrato la sua azienda: serve l'accesso.
 // Il file sta in scaricabili/ (non in public/): così nessuno lo prende direttamente dall'indirizzo.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -16,7 +16,6 @@ export async function GET(req: Request) {
   const a = await accessoDaRichiesta(req);
   // Senza accesso: prima si entra (o ci si registra), poi si torna qui e parte lo scarico
   if (a instanceof Response) return a.status === 401 ? vai(req, "/accesso?da=/app/scarica") : vai(req, "/app#solo-aziende");
-  if (a.azienda.demo) return vai(req, "/app#solo-aziende");
   const apk = await readFile(FILE);
   return new Response(new Uint8Array(apk) as BodyInit, {
     headers: {

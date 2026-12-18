@@ -15,17 +15,14 @@ import {
   fascicoloAuto,
   fascicoloVeicolo,
   identOk,
-  nextCertNumber,
   praticaSteps,
   RADIAZIONE,
   serveAttestazione,
-  simulateVisura,
   type CodiceRadiazione,
   type StepState,
 } from "@/lib/pratica";
 import { dateIt } from "@/lib/logic";
 import { scadenzaRadiazione } from "@/lib/radiazioni";
-import { useSessione } from "@/lib/accesso/client";
 import { allegatoValido } from "@/lib/acquisizione";
 
 // Importi ufficiali con i centesimi (es. emolumenti 13,50 €)
@@ -149,7 +146,7 @@ export function PraticaPanel({ v }: { v: Vehicle }) {
             v.visura
               ? v.visura.fonte === "portale"
                 ? `${v.visura.fermo ? "Fermo amministrativo presente" : "Nessun fermo"} · controllato sul portale il ${dateIt(v.visura.at)}`
-                : `${v.visura.fermo ? "Fermo amministrativo presente" : "Nessun fermo"} · intestatario ${v.visura.intestatario} · ${dateIt(v.visura.at)}${v.visura.fonte === "simulata" ? " · simulata" : ""}`
+                : `${v.visura.fermo ? "Fermo amministrativo presente" : "Nessun fermo"} · intestatario ${v.visura.intestatario} · ${dateIt(v.visura.at)}`
               : v.visuraRichiesta
                 ? `Richiesta a Openapi il ${dateIt(v.visuraRichiesta.at)} · ${v.visuraRichiesta.pdf ? "PDF arrivato, esito da registrare" : "in attesa del PDF"}`
                 : "Intestatario, fermi e ipoteche"
@@ -334,7 +331,6 @@ const PORTALE_RVFU = "https://www.ilportaledeltrasporto.it/web/ptr/";
 // Qui: i dati da ricopiare sul portale, poi numero, data e ora del CRD e il PDF da ristampare per il cliente.
 function PresaInCarico({ v }: { v: Vehicle }) {
   const { updateVehicle, vehicles, operatore } = useStore();
-  const { accesso } = useSessione();
   const [numero, setNumero] = useState(v.dossier.number ?? "");
   const [quando, setQuando] = useState(() => oraLocale(new Date()));
   // Il PDF allegato si salva subito sul veicolo: non si perde se la pagina si ricarica o si cambia dispositivo
@@ -443,11 +439,6 @@ function PresaInCarico({ v }: { v: Vehicle }) {
         >
           Registra la presa in carico
         </Button>
-        {accesso?.azienda.demo && !n && (
-          <button type="button" className="min-h-10 text-sm font-semibold text-ink-3 underline-offset-2 hover:underline" onClick={() => setNumero(nextCertNumber(vehicles))}>
-            Numero di prova (demo)
-          </button>
-        )}
       </div>
       <p className="text-[13px] text-ink-3">
         Dal numero e dalla data del CRD partono i 30 giorni per la radiazione. Il CRD si stampa dal portale in due copie: una a chi consegna il veicolo, l&apos;altra firmata da lui resta a te.
@@ -513,7 +504,7 @@ function FermoDalPortale({ v }: { v: Vehicle }) {
 
 // Passo 2: visura PRA. Con Openapi configurato (Impostazioni → Collegamenti) la visura è vera e asincrona:
 // si chiede, il PDF arriva entro 24 ore lavorative, l'ufficio lo legge e registra intestatario e fermo.
-// Senza Openapi resta la visura simulata del prototipo.
+// Senza Openapi resta il controllo gratuito del fermo sul portale (FermoDalPortale).
 const TIPI_PRA = [
   { value: "AUTOVEICOLO", label: "Autoveicolo" },
   { value: "MOTOVEICOLO", label: "Motoveicolo" },
@@ -563,9 +554,9 @@ function VisuraPra({ v }: { v: Vehicle }) {
       .then((d) => {
         const m = String(d.modo);
         setModo(m);
-        if (m !== "Simulato" && rq && !rq.pdf) void controlla();
+        if (m !== "Non collegato" && rq && !rq.pdf) void controlla();
       })
-      .catch(() => setModo("Simulato"));
+      .catch(() => setModo("Non collegato"));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- una volta sola, all'apertura
   }, []);
 
@@ -578,24 +569,8 @@ function VisuraPra({ v }: { v: Vehicle }) {
     </>
   );
 
-  if (modo === "Simulato" && !rq)
-    return (
-      <div className="space-y-2">
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            const r = await simulateVisura(v);
-            setBusy(false);
-            updateVehicle(v.id, { visura: { ...r, fonte: "simulata" } }, "Visura PRA eseguita", `simulata · ${r.fermo ? "fermo amministrativo presente" : "nessun fermo amministrativo"}`);
-          }}
-        >
-          {busy ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Visura in corso…</> : "Esegui la visura (simulata)"}
-        </Button>
-        <p className="text-xs text-ink-3">Per la visura vera collega Openapi in Impostazioni → Collegamenti e scegli &quot;Visura PRA&quot;.</p>
-      </div>
-    );
+  if (modo === "Non collegato" && !rq)
+    return <p className="text-sm text-ink-3">Per avere qui la visura con intestatario e ipoteche collega Openapi in Impostazioni → Collegamenti e scegli &quot;Visura PRA&quot;.</p>;
 
   if (!rq)
     return (
@@ -785,13 +760,13 @@ function InvioRadiazione({ v }: { v: Vehicle }) {
             v.id,
             { radiazione: { ...r, stato: "richiesta", codice, canale, fascicolo: voci.map((d) => d.key), richiestaAt: new Date().toISOString() } },
             reinvio ? "Radiazione: fascicolo integrato e inviato" : "Radiazione richiesta",
-            `${codice} ${canale === "rvfu" ? "nel RVFU" : "tramite agenzia"} (simulato)`,
+            `${codice} ${canale === "rvfu" ? "nel RVFU" : "tramite agenzia"}`,
           )
         }
       >
-        {reinvio ? "Invia di nuovo il fascicolo" : "Invia la pratica di radiazione"}
+        {reinvio ? "Fascicolo inviato di nuovo" : "Pratica inviata"}
       </Button>
-      {!completo && <p className="text-[13px] text-ink-3">Spunta le voci del fascicolo per inviare la pratica.</p>}
+      {!completo && <p className="text-[13px] text-ink-3">Spunta le voci del fascicolo, invia la pratica e poi segna qui che è partita.</p>}
     </div>
   );
 }
@@ -960,7 +935,7 @@ function Distruzione({ v }: { v: Vehicle }) {
       </fieldset>
       <input type="date" className="field h-11" value={data} min={dal} max={oggi} onChange={(e) => setData(e.target.value)} aria-label="Data della distruzione" />
       {!dataOk && data && <p className="text-sm text-danger">La data deve essere tra il {dateIt(daGiorno(dal))} e oggi.</p>}
-      <p className="text-[13px] text-ink-3">Targhe smarrite o rubate: togli la spunta, vale la denuncia ricevuta al passo 1. La data va annotata nel RVFU (simulato).</p>
+      <p className="text-[13px] text-ink-3">Targhe smarrite o rubate: togli la spunta, vale la denuncia ricevuta al passo 1. La data va annotata anche sul portale RVFU.</p>
       <Button
         size="sm"
         disabled={cosa.size === 0 || !dataOk}

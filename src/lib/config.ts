@@ -1,9 +1,6 @@
 export const BRAND = {
   azienda: "Piazzale",
   negozio: "Piazzale Ricambi",
-  sede: "Sede di prova",
-  // Numero dimostrativo: ogni azienda mette il proprio
-  telefono: "+39 000 000 0000",
 } as const;
 
 // Marchio di chi ha realizzato il gestionale
@@ -16,5 +13,3 @@ export const PRODUTTORE = {
   rea: "TO-1333294",
   pec: "lostar.srls@pec.cgn.it",
 } as const;
-
-export const DEMO_NOTICE = "Prototipo · dati dimostrativi";

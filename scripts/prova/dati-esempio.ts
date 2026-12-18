@@ -1,13 +1,13 @@
-import { defaultRule, PART_TYPES, typeById } from "./catalog";
-import { catalogFor, CATALOG_SOURCE } from "./partsdb";
-import { corsiaId, locToString, scaffaleId, warehouseFor } from "./warehouse";
-import { datiRifiuto, itemKg, movesForBonifica, movesForIntake, typicalBonifica } from "./ambiente";
-import { missingFields, monthKey } from "./periodo";
-import { groupKey } from "./annunci";
-import { colorePezzo } from "./colore";
-import { buildAnnuncio } from "./annuncio-build";
-import { isShippable } from "./spedizione";
-import { twinSource, withTwins } from "./seed-twins";
+import { defaultRule, PART_TYPES, typeById } from "@/lib/catalog";
+import { catalogFor, CATALOG_SOURCE } from "./catalogo-esempio";
+import { corsiaId, locToString, scaffaleId, warehouseFor } from "@/lib/warehouse";
+import { datiRifiuto, itemKg, movesForBonifica, movesForIntake, typicalBonifica } from "@/lib/ambiente";
+import { missingFields, monthKey } from "@/lib/periodo";
+import { groupKey } from "@/lib/annunci";
+import { colorePezzo } from "@/lib/colore";
+import { buildAnnuncio } from "@/lib/annuncio-build";
+import { isShippable } from "@/lib/spedizione";
+import { twinSource, withTwins } from "./dati-esempio-gemelli";
 import type {
   Annuncio,
   AuditEvent,
@@ -22,7 +22,7 @@ import type {
   StockRule,
   Vehicle,
   WasteMove,
-} from "./types";
+} from "@/lib/types";
 
 // Tutti i dati qui sono sintetici (targhe, telai, pratiche, prezzi).
 

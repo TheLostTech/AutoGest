@@ -3,7 +3,7 @@
 import { useParams } from "next/navigation";
 import { Printer } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { BRAND } from "@/lib/config";
+import { useSessione } from "@/lib/accesso/client";
 import { DOC_LABEL, splitVat, VAT } from "@/lib/docs";
 import { dateIt, euro } from "@/lib/logic";
 import { moduloDoc } from "@/lib/moduli";
@@ -16,6 +16,8 @@ export default function Documento() {
   const { id } = useParams<{ id: string }>();
   const d = useStore((s) => s.docs.find((x) => x.id === id));
   const orders = useStore((s) => s.orders);
+  const impianto = useStore((s) => s.soggetti.find((x) => x.ruolo === "impianto"));
+  const { accesso } = useSessione();
   const moduli = useModuli();
   if (!d) return <p className="p-8">Documento {id} non trovato.</p>;
   // Pagina di stampa fuori dall'area dell'app: i documenti del banco sono del modulo Vendite
@@ -33,7 +35,7 @@ export default function Documento() {
     <div className="min-h-dvh bg-ground p-4 print:bg-white print:p-0 sm:p-8">
       <style>{receipt ? `@page { size: 80mm auto; margin: 4mm; }` : `@page { size: A4; margin: 16mm; }`}</style>
       <div className={`no-print mx-auto mb-4 flex items-center justify-between gap-3 ${receipt ? "max-w-[80mm]" : "max-w-[210mm]"}`}>
-        <p className="text-sm text-ink-2">Fac-simile dimostrativo</p>
+        <p className="text-sm text-ink-2">Copia per il cliente</p>
         <button onClick={() => window.print()} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-band px-4 font-semibold text-white">
           <Printer className="size-5" aria-hidden /> Stampa
         </button>
@@ -42,8 +44,9 @@ export default function Documento() {
       <article className={`mx-auto rounded-md border border-hair bg-white text-ink print:border-0 print:p-0 ${receipt ? "max-w-[80mm] p-4 text-[13px]" : "max-w-[210mm] p-8 text-[15px]"}`}>
         <header className={`flex justify-between gap-6 border-b-4 border-band pb-4 ${receipt ? "flex-col gap-2 text-center" : "items-start"}`}>
           <div>
-            <p className={`code font-bold uppercase leading-none tracking-wide ${receipt ? "text-[18px]" : "text-[22px]"}`}>{BRAND.azienda}</p>
-            <p className="mt-1 text-sm text-ink-2">{BRAND.sede}</p>
+            <p className={`code font-bold uppercase leading-none tracking-wide ${receipt ? "text-[18px]" : "text-[22px]"}`}>{impianto?.nome ?? accesso?.azienda.nome}</p>
+            {impianto?.sede && <p className="mt-1 text-sm text-ink-2">{impianto.sede}</p>}
+            {impianto?.cf && <p className="text-sm text-ink-2">C.F./P.IVA <span className="code">{impianto.cf}</span></p>}
           </div>
           <div className={receipt ? "" : "text-right"}>
             <p className="text-sm text-ink-3">{DOC_LABEL[d.type]}</p>
@@ -86,9 +89,9 @@ export default function Documento() {
         </dl>
 
         {d.type === "preventivo" && <p className="mt-6 text-ink-2">Validità 15 giorni. Ogni ricambio è identificato dal suo codice e dal veicolo di provenienza; la disponibilità è confermata al momento dell&apos;ordine.</p>}
-        {d.type === "fattura" && <p className="mt-6 text-sm text-ink-2">Fattura elettronica trasmessa al Sistema di Interscambio (simulato). Questa è una copia di cortesia.</p>}
+        {d.type === "fattura" && <p className="mt-6 text-sm text-ink-2">Copia di cortesia. La fattura elettronica valida ai fini fiscali è quella inviata al Sistema di Interscambio.</p>}
 
-        <p className="mt-8 border-t border-hair-soft pt-3 text-[12px] text-ink-3">Documento dimostrativo generato dal prototipo: numerazione, dati fiscali e regime IVA da definire con il commercialista.</p>
+        <p className="mt-8 border-t border-hair-soft pt-3 text-[12px] text-ink-3">{receipt ? "Riepilogo della vendita: non sostituisce lo scontrino del registratore telematico." : "Documento senza valore fiscale."}</p>
       </article>
     </div>
   );

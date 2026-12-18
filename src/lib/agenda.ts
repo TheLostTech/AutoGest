@@ -6,7 +6,7 @@ import { typeById } from "./catalog";
 import { eerByCode, fmtKg, stockByEer } from "./ambiente";
 import { distruzioneDal, identOk, serveAttestazione } from "./pratica";
 import { elencoDaRadiare, richieste } from "./radiazioni";
-import type { Fir, Order, Part, Role, SalesDoc, StockRule, Vehicle, WasteMove } from "./types";
+import type { Fir, Order, Part, Role, SalesDoc, StockRule, Vehicle, WasteMove, Soggetto } from "./types";
 
 export type Urgency = "scaduto" | "oggi" | "settimana" | "quando-puoi";
 
@@ -21,7 +21,7 @@ export interface AgendaItem {
   kind: "veicolo" | "pratica" | "ricambi" | "ordine" | "scorte" | "ambiente";
 }
 
-// Termini dimostrativi, da configurare per impianto e da validare con il consulente.
+// Termini interni di lavoro; quelli di legge stanno in periodo.ts e pratica.ts.
 export const TERMS = {
   verificaIdentita: 1, // giorni dall'ingresso
   registraPratica: 2,
@@ -67,7 +67,8 @@ export function buildAgenda(
     wasteMoves = [],
     firs = [],
     docs = [],
-  }: { vehicles: Vehicle[]; parts: Part[]; orders: Order[]; rules: StockRule[]; activeVehicleId?: string; wasteMoves?: WasteMove[]; firs?: Fir[]; docs?: SalesDoc[] },
+    soggetti = [],
+  }: { vehicles: Vehicle[]; parts: Part[]; orders: Order[]; rules: StockRule[]; activeVehicleId?: string; wasteMoves?: WasteMove[]; firs?: Fir[]; docs?: SalesDoc[]; soggetti?: Soggetto[] },
   role: Role,
 ): AgendaItem[] {
   const items: AgendaItem[] = [];
@@ -389,12 +390,12 @@ export function buildAgenda(
       });
   }
   const pendingFir = new Set(firs.filter((f) => f.status === "da firmare").map((f) => f.eer));
-  for (const st of stockByEer(wasteMoves).filter((x) => x.pct >= 0.8 && x.code !== "16 01 04*" && !pendingFir.has(x.code)))
+  for (const st of stockByEer(wasteMoves, soggetti).filter((x) => x.pct >= 0.8 && x.code !== "16 01 04*" && !pendingFir.has(x.code)))
     items.push({
       id: `limite-${st.code}`,
       kind: "ambiente",
       title: `Programma il ritiro: ${st.short.toLowerCase()} al ${Math.round(st.pct * 100)}% del limite`,
-      detail: `${fmtKg(st.kg)} su ${fmtKg(st.limitKg)} autorizzati · ${st.code}`,
+      detail: `${fmtKg(st.kg)} su ${fmtKg(st.limitKg ?? 0)} autorizzati · ${st.code}`,
       action: "Formulario",
       href: `/ambiente/formulari?eer=${encodeURIComponent(st.code)}`,
       due: addDays(new Date().toISOString(), st.pct >= 0.95 ? 0 : 3),

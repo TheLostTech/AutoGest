@@ -5,7 +5,7 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleCheck, Download, Send } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { EER, eerByCode, fmtKg } from "@/lib/ambiente";
+import { EER, eerByCode, fmtKg, limitiImpianto } from "@/lib/ambiente";
 import { CAUSALE_LABEL, canTransmit, correctedIds, duplicateIds, isDraft, kgText, MISSING_TEXT, missingFields, monthStock, moveIssues, parseKg, periodsOf, rigaRentri, type Period } from "@/lib/periodo";
 import { dateIt } from "@/lib/logic";
 import { Button, Field, Notice, PageTitle, Panel } from "@/components/ui";
@@ -24,7 +24,8 @@ export default function Page() {
 // Il lavoro mensile della consulente: controllare il mese, completare le bozze, rettificare o annullare, trasmettere.
 function Periodo() {
   const sp = useSearchParams();
-  const { wasteMoves, firs, vehicles, transmitPeriod } = useStore();
+  const { wasteMoves, firs, vehicles, soggetti, transmitPeriod } = useStore();
+  const limiti = limitiImpianto(soggetti);
   const periods = periodsOf(wasteMoves, firs);
   // Il mese di serie (il primo da trasmettere) si fissa all'apertura: dopo la trasmissione si resta su quel mese
   const [initial] = useState(() => (periods.find((x) => x.status === "da trasmettere") ?? periods.at(-1))?.key);
@@ -33,7 +34,7 @@ function Periodo() {
   if (!p) return <p className="p-8">Nessuna registrazione nel registro.</p>;
 
   const firById = new Map(firs.map((f) => [f.id, f]));
-  const rows = monthStock(wasteMoves, p.key, EER.map((e) => ({ code: e.code, limitKg: e.limitKg }))).filter((r) => r.carichi || r.scarichi || r.giacenza);
+  const rows = monthStock(wasteMoves, p.key, EER.map((e) => ({ code: e.code, limitKg: limiti[e.code] ?? Infinity }))).filter((r) => r.carichi || r.scarichi || r.giacenza);
   // Prima le bozze, poi le registrazioni in ordine di numero
   const list = [...p.moves].sort((a, b) => Number(!isDraft(a)) - Number(!isDraft(b)) || (a.numero ?? 0) - (b.numero ?? 0));
   const cancelledBy = new Map(wasteMoves.filter((m) => m.annullaDi).map((m) => [m.annullaDi!, m]));
@@ -65,9 +66,9 @@ function Periodo() {
 
       <Stato
         p={p}
-        onTransmit={() => {
-          const r = transmitPeriod(p.key);
-          setMsg(r.ok ? { tone: "ok", text: `Periodo di ${p.label} trasmesso. Ricevuta ${r.value} (trasmissione simulata).` } : { tone: "danger", text: r.error });
+        onTransmit={(ricevuta) => {
+          const r = transmitPeriod(p.key, ricevuta);
+          setMsg(r.ok ? { tone: "ok", text: `Periodo di ${p.label} segnato come trasmesso. Ricevuta ${r.value}.` } : { tone: "danger", text: r.error });
         }}
         onDownload={() => downloadCsv(p, firById, wasteMoves)}
       />
@@ -121,7 +122,7 @@ function Periodo() {
           ))}
         </ul>
       </Panel>
-      <p className="mt-3 text-[13px] text-ink-3">Prototipo: la trasmissione al RENTRI è simulata. Fonti: DM 59/2023 art. 15 (trasmissione mensile), art. 190 D.Lgs. 152/2006 (annotazione entro 2 giorni lavorativi), manuale RENTRI del registro (rettifica e annullamento).</p>
+      <p className="mt-3 text-[13px] text-ink-3">La trasmissione si fa sul portale RENTRI; qui si controlla il mese e si registra la ricevuta. Fonti: DM 59/2023 art. 15 (trasmissione mensile), art. 190 D.Lgs. 152/2006 (annotazione entro 2 giorni lavorativi), manuale RENTRI del registro (rettifica e annullamento).</p>
     </div>
   );
 }
@@ -132,8 +133,9 @@ function StatusDot({ p }: { p: Period }) {
   return <span className={`size-2.5 rounded-full ${p.drafts ? "bg-danger" : "bg-warn"}`} aria-label="da trasmettere" />;
 }
 
-function Stato({ p, onTransmit, onDownload }: { p: Period; onTransmit: () => void; onDownload: () => void }) {
+function Stato({ p, onTransmit, onDownload }: { p: Period; onTransmit: (ricevuta: string) => void; onDownload: () => void }) {
   const [now] = useState(() => Date.now());
+  const [ricevuta, setRicevuta] = useState("");
   const left = new Date(p.deadline).getTime() - now;
   const late = p.status === "da trasmettere" && left < 0;
   const soon = p.status === "da trasmettere" && !late && left < 7 * DAY;
@@ -159,9 +161,20 @@ function Stato({ p, onTransmit, onDownload }: { p: Period; onTransmit: () => voi
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         {p.status === "da trasmettere" && (
-          <Button disabled={!canTransmit(p)} onClick={onTransmit}>
-            <Send className="size-5" aria-hidden /> Trasmetti il periodo al RENTRI
-          </Button>
+          <form
+            className="flex w-full flex-wrap items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              onTransmit(ricevuta);
+            }}
+          >
+            <Field label="Numero della ricevuta RENTRI" hint="Trasmetti il mese sul portale RENTRI, poi copia qui il numero della ricevuta">
+              <input className="field code" value={ricevuta} onChange={(e) => setRicevuta(e.target.value)} autoComplete="off" />
+            </Field>
+            <Button type="submit" disabled={!canTransmit(p) || ricevuta.trim().length < 3}>
+              <Send className="size-5" aria-hidden /> Segna come trasmesso
+            </Button>
+          </form>
         )}
         <Button variant="secondary" onClick={onDownload}>
           <Download className="size-5" aria-hidden /> Scarica riepilogo

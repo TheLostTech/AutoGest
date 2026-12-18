@@ -1,6 +1,6 @@
 // Indirizzi di eBay per ambiente (vero eBay.it o Sandbox di prova) e chiavi dell'applicazione eBay di Piazzale.
 // Le chiavi sono una sola serie per tutte le aziende, nelle variabili del server: il demolitore collega solo
-// il suo account venditore (OAuth). Senza chiavi complete il ponte resta Simulato. Modulo puro.
+// il suo account venditore (OAuth). Senza chiavi complete il ponte resta spento. Modulo puro.
 
 export type AmbienteEbay = "sandbox" | "produzione";
 

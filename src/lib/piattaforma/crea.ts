@@ -1,4 +1,4 @@
-// Creazione di aziende e utenti, per le route del super admin e per l'avvio della piattaforma. Solo server.
+// Creazione di aziende e utenti, per la registrazione e per le route del super admin. Solo server.
 import { randomBytes } from "node:crypto";
 import type { AuthContext } from "better-auth";
 import { ruoliAStringa } from "@/lib/accesso/ruoli";
@@ -12,10 +12,10 @@ export function slugDa(nome: string): string {
 }
 
 /** Crea l'azienda dall'adapter: nessuno diventa membro (né proprietario). */
-export async function creaAzienda(c: AuthContext, nome: string, slug: string, demo: boolean, extra?: Record<string, unknown>): Promise<{ id: string; name: string }> {
+export async function creaAzienda(c: AuthContext, nome: string, slug: string, extra?: Record<string, unknown>): Promise<{ id: string; name: string }> {
   return c.adapter.create<Record<string, unknown>, { id: string; name: string }>({
     model: "organization",
-    data: { name: nome, slug, createdAt: new Date(), metadata: JSON.stringify({ demo, ...extra }) },
+    data: { name: nome, slug, createdAt: new Date(), metadata: JSON.stringify(extra ?? {}) },
   });
 }
 

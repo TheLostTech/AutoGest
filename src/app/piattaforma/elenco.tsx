@@ -8,7 +8,7 @@ import { Button, ButtonLink, Empty, Field, Notice, PageTitle, Panel } from "@/co
 import { etichettaStripe } from "@/lib/stripe/chiavi";
 import { chiama, usePiattaforma } from "./comune";
 
-type Azienda = { id: string; nome: string; demo: boolean; utenti: number; ultimoAccesso: string | null };
+type Azienda = { id: string; nome: string; utenti: number; ultimoAccesso: string | null };
 
 const quando = (iso: string | null) => (iso ? new Date(iso).toLocaleString("it-IT", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "mai");
 
@@ -101,7 +101,6 @@ export default function ElencoAziende() {
                     </Link>
                     <span className="block text-sm text-ink-2">
                       {a.utenti} {a.utenti === 1 ? "utente" : "utenti"} · ultimo accesso: {quando(a.ultimoAccesso)}
-                      {a.demo ? " · dati di prova" : ""}
                     </span>
                   </span>
                   <ButtonLink href={`/piattaforma/aziende/${a.id}`} variant="secondary" size="sm">

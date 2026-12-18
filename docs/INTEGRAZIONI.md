@@ -11,7 +11,7 @@ Ricerca del 16 novembre 2026. Ogni dato ha la sua fonte; **(da confermare)** = t
 
 ## 0. Riepilogo: chi paga cosa e come si entra (17/11/2026)
 
-Tutti i collegamenti nell'app sono oggi **simulati**, tranne Stripe (abbonamento) ed eBay (con le chiavi di Piazzale sul server, vedi sezione eBay). Costi e fonti nelle sezioni 1–5.
+Nell'app sono collegati davvero solo Stripe (abbonamento) ed eBay (con le chiavi di Piazzale sul server, vedi sezione eBay). Costi e fonti nelle sezioni 1–5.
 
 **Come si entra**
 - **SPID titolare**: SPID, CIE o CNS **personale** del titolare o legale rappresentante dell'autodemolizione. Il portale controlla la carica sul Registro Imprese, poi il titolare abilita i collaboratori. Non serve uno SPID intestato alla società.
@@ -53,7 +53,7 @@ Tutti i collegamenti nell'app sono oggi **simulati**, tranne Stripe (abbonamento
 | Google Merchant Center | Negozio online | Schede gratuite; annunci a pagamento | Cliente (account Google e dominio) |
 
 ### D. Solo su contratto o preventivo
-- **Catalogo ricambi e prezzo del nuovo** (oggi "catalogo simulato"): Kromeda, Infocar, TecDoc, DAT. Licenza per uso multi-cliente da negoziare.
+- **Catalogo ricambi e prezzo del nuovo** (oggi assente): Kromeda, Infocar, TecDoc, DAT. Licenza per uso multi-cliente da negoziare.
 - **Altri marketplace**: B-Parts (rete chiusa), RicambiPro, Multibreves.
 - **Dati in blocco**: ACI forniture PRA, MIT Archivio Nazionale Veicoli (contratto e VPN), COBAT.
 - partslink24 (23–29 €/mese) si usa solo a mano: non ha API.
@@ -223,16 +223,15 @@ Esempio con 100 € (IVA inclusa) fissati dall'autodemolizione:
 
 - **Annunci con più pezzi uguali.** I pezzi con stesso tipo, codice verificato, lato, condizione, spedibilità e prezzo stanno in un solo annuncio con una quantità. Il prezzo è unico per annuncio: se lo cambi da un pezzo, il gestionale chiede conferma per tutti.
 - **Negozio online ed eBay leggono la stessa giacenza.** Un pezzo venduto al banco, sul negozio o su eBay scala la quantità ovunque. A zero l'annuncio resta come "esaurito" (sul negozio con il telefono, su eBay nascosto dalle ricerche) e torna online quando rientra un pezzo uguale.
-- **Vendite eBay importate** ogni 5 minuti mentre il gestionale è aperto, con eBay vero o Sandbox e il conto collegato (in Simulato si usa "Simula vendita su eBay"); in ogni modo c'è anche il pulsante "Controlla vendite eBay". Ogni controllo riguarda anche l'ora prima dell'ultimo, così un ordine che eBay mostra in ritardo non si perde; quelli già importati si riconoscono dal numero d'ordine. Se eBay vende un pezzo che da noi non c'è più, l'ordine è segnato "da gestire: manca 1 pezzo" in Vendite e in Da fare, finché non lo segni come gestito.
+- **Vendite eBay importate** ogni 5 minuti mentre il gestionale è aperto, con eBay vero o Sandbox e il conto collegato; c'è anche il pulsante "Controlla vendite eBay". Ogni controllo riguarda anche l'ora prima dell'ultimo, così un ordine che eBay mostra in ritardo non si perde; quelli già importati si riconoscono dal numero d'ordine. Se eBay vende un pezzo che da noi non c'è più, l'ordine è segnato "da gestire: manca 1 pezzo" in Vendite e in Da fare, finché non lo segni come gestito.
 - **Quantità e prezzo si riallineano da soli** ogni minuto (subito dopo un cambiamento), anche se due dispositivi hanno scritto insieme: il gestionale confronta quantità e prezzo di adesso con quelli mandati a eBay. Parte solo dopo che il dispositivo ha letto i dati aggiornati dagli altri.
 - **Categoria eBay.** La sceglie eBay alla prima pubblicazione, dalla parola del tipo di pezzo. Se eBay la rifiuta, o ne vuoi un'altra, scrivi il numero della categoria nell'anteprima o in "Modifica testo" dell'elenco annunci.
 - **Foto rimaste nel telefono non vanno su eBay.** Se il caricamento sul server non è riuscito, la foto resta solo nel telefono: il negozio la mostra, eBay no, e l'annuncio porta l'avviso "foto non ancora caricate sul server". Rifai la foto con la rete per mandarla.
-- **"Ripristina dati demo" non tocca eBay.** Gli annunci già mandati alla sandbox e l'archivio del ponte (`ebay.json` nella cartella dati del server, `.demo-data/` se non indicata: collegamento, politiche, foto, categorie, ordini già letti) restano. Ritira da eBay gli annunci prima del ripristino, o toglili dalla sandbox a mano.
 - **Chiavi di Piazzale, una volta per tutti (dal 15/12/2026).** L'applicazione eBay è una sola, di Lostar srls: le chiavi stanno nelle variabili del server, non nelle impostazioni delle aziende. Il proprietario dell'autodemolizione tocca solo «Collega account eBay» con il suo account venditore professionale.
   - `EBAY_AMBIENTE`: `produzione` (vero eBay.it) o `sandbox` (eBay di prova).
   - `EBAY_APP_ID`, `EBAY_CERT_ID`, `EBAY_RU_NAME`: chiavi e RuName dello stesso ambiente.
   - `EBAY_TOKEN_VERIFICA`: token degli avvisi di cancellazione account (32-80 caratteri: lettere, numeri, `_` e `-`).
-  - Se ne manca una delle prime quattro, il gestionale resta in **modo Simulato**: un eBay finto con la pagina `/ebay-simulato/<annuncio>` e il pulsante "Simula vendita su eBay".
+  - Se ne manca una delle prime quattro, eBay resta **spento**: nessun annuncio parte.
 - **Modo Sandbox** (anteprime): le API vere dell'eBay di prova. Al collegamento il gestionale crea sul conto di prova politiche e magazzino di esempio.
 - **Modo Produzione** (miopiazzale.it): sul conto vero il gestionale **non crea niente di inventato**. Usa le regole di vendita che il venditore ha su eBay (se mancano, la scheda lo dice); se il conto non ha un magazzino, la scheda chiede città, CAP e provincia della sede e lo crea con quelle.
 - **Acquirenti.** Delle vendite eBay il gestionale tiene solo il numero d'ordine, non il nome: nome e indirizzo per spedire restano su eBay.
@@ -242,7 +241,7 @@ Esempio con 100 € (IVA inclusa) fissati dall'autodemolizione:
 **Chiavi di produzione (guida per Alessandro)**
 
 1. Su https://developer.ebay.com, in "Application Keys", crea le chiavi **Production** dell'applicazione Piazzale.
-2. Su Vercel, solo per Production, metti **solo** `EBAY_TOKEN_VERIFICA` e rifai il deploy. Le altre quattro variabili ancora no: con le chiavi non ancora attive ogni azienda passerebbe dal modo Simulato a un eBay vero che non funziona.
+2. Su Vercel, solo per Production, metti **solo** `EBAY_TOKEN_VERIFICA` e rifai il deploy. Le altre quattro variabili ancora no: con le chiavi non ancora attive ogni azienda passerebbe da eBay spento a un eBay vero che non funziona.
 3. In "Alerts & Notifications" → "Marketplace Account Deletion" scrivi l'indirizzo `https://miopiazzale.it/api/ebay/cancellazione` (esattamente questo, senza `www`) e lo stesso token, poi salva: eBay fa subito la prova dell'indirizzo. Poi tocca "Send Test Notification": deve risultare ricevuta. Senza questo passo eBay non attiva le chiavi di produzione.
 4. In "User Tokens" delle chiavi Production crea il **RuName**: indirizzo di accettazione `https://miopiazzale.it/api/ebay/ritorno`, informativa privacy `https://miopiazzale.it/privacy`, nome mostrato "Piazzale".
 5. Su Vercel, solo per Production, aggiungi `EBAY_AMBIENTE=produzione`, `EBAY_APP_ID`, `EBAY_CERT_ID` ed `EBAY_RU_NAME` e rifai il deploy.

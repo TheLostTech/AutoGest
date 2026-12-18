@@ -126,7 +126,7 @@ function Vendite() {
     if (payNow) {
       s.payOrder(r.value, true);
       const doc = s.issueDoc(r.value, docType, who(), prices, listino?.name);
-      setMsg({ tone: "ok", text: <>Ordine <b className="code">{r.value}</b> incassato: pezzi venduti. {docType === "fattura" ? "Fattura" : "Scontrino"} {docLink(doc)}{docType === "fattura" ? " inviata allo SdI (simulato)" : ""}.</> });
+      setMsg({ tone: "ok", text: <>Ordine <b className="code">{r.value}</b> incassato: pezzi venduti. Riepilogo {docLink(doc)} pronto: {docType === "fattura" ? "ora emetti la fattura elettronica dal tuo programma" : "ora batti lo scontrino al registratore"}.</> });
     } else setMsg({ tone: "ok", text: <>Ordine <b className="code">{r.value}</b> creato: pezzi riservati in attesa di pagamento.</> });
     setCart([]);
     chiudiScan();
@@ -290,7 +290,7 @@ function Vendite() {
                 <Button disabled={blocked || !taxOk || (needTax && !customer.trim())} onClick={() => checkout(true)}>Incassa e vendi</Button>
               </div>
             </div>
-            <p className="text-[13px] text-ink-3">Scontrino e fattura sono simulati: registratore telematico, invio allo SdI e regime IVA da definire con il commercialista.</p>
+            <p className="text-[13px] text-ink-3">Qui si prepara il riepilogo della vendita. Lo scontrino si batte al registratore telematico e la fattura elettronica si invia dal tuo programma di fatturazione.</p>
           </div>
         </Panel>
 

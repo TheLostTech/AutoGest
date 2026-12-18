@@ -85,7 +85,7 @@ export async function riallinea(force = false): Promise<void> {
   }
   inCorso = true;
   try {
-    // Impronta dell'eBay di adesso: gli annunci mandati a un altro (il finto, la Sandbox) si rimandano a questo
+    // Impronta dell'eBay di adesso: gli annunci mandati a un altro (la Sandbox, un conto cambiato) si rimandano a questo
     const conto = (await statoPonte())?.conto;
     const tentati = new Set<string>();
     for (;;) {
@@ -167,23 +167,6 @@ export async function controllaVendite(): Promise<{ ok: boolean; nuove: number; 
   } catch {
     return { ok: false, nuove: 0, errore: "eBay non risponde" };
   }
-}
-
-/** Una vendita di prova, come se arrivasse da eBay: serve per vedere cosa succede senza un conto vero. */
-export function simulateEbaySale(annuncioId: string, quantita: number): { ok: true; value: string } | { ok: false; error: string } {
-  const st = useStore.getState();
-  const a = st.annunci.find((x) => x.id === annuncioId);
-  if (!a) return { ok: false, error: "Annuncio non trovato" };
-  if (!Number.isInteger(quantita) || quantita < 1) return { ok: false, error: "Scrivi quanti pezzi" };
-  const at = new Date().toISOString();
-  return st.importEbaySale({
-    orderId: `SIM-ORD-${Date.now().toString(36).toUpperCase()}`,
-    sku: annuncioId,
-    quantita,
-    prezzoUnitario: onlinePrice(a.price) ?? a.price,
-    acquirente: "Acquirente eBay (prova)",
-    at,
-  });
 }
 
 /**

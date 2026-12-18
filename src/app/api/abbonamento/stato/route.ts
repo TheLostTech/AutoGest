@@ -18,7 +18,7 @@ export async function GET(req: Request) {
   if (a instanceof Response) return a;
   const modalita = modalitaStripe();
   const registrata = a.azienda.registrata;
-  // Le aziende senza `registrata` (demo, create dal super admin) non hanno abbonamento: restano con gli interruttori
+  // Le aziende senza `registrata` (create dal super admin) non hanno abbonamento: restano con gli interruttori
   if (!registrata) return Response.json({ abbonamento: null, registrata, modalita, conto: null, orologioPronto: null }, { headers: NOSTORE });
 
   // Abbonamento non leggibile adesso (database o rete): 503, mai "nessun abbonamento"

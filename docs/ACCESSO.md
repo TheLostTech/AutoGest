@@ -9,11 +9,9 @@
 | `CHIAVE_COLLEGAMENTI` | 64 caratteri esadecimali (`openssl rand -hex 32`) che cifrano i segreti dei collegamenti. Obbligatoria con Supabase; sostituisce il file `.chiave-collegamenti`. |
 | `DATI_DIR` | Cartella dei dati. Di serie `.demo-data` nel progetto; sul server dell'azienda una cartella a scelta (es. `D:\AutoGest\dati`). Per il backup basta copiarla. |
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD`, `SUPERADMIN_NOME` | Primo super admin (vedi sotto). La password è di almeno 8 caratteri. |
-| `NEGOZIO_AZIENDA` | Id dell'azienda che vende dal negozio pubblico. Se manca, è l'azienda demo. |
+| `NEGOZIO_AZIENDA` | Id dell'azienda che vende dal negozio pubblico. Se manca, il negozio è vuoto. |
 | `NEGOZIO_PROVA` | `1` solo per prove e presentazioni (mai in produzione, dove si ignora): il negozio è quello dell'ultima azienda registrata, con il pagamento simulato. Vince su `NEGOZIO_AZIENDA`. |
-| `DEMO_UTENTI` | Con `NODE_ENV=production` gli utenti demo si creano solo se vale `1`. |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_LIVE` | Chiave di Stripe (di prova `sk_test_…`), segreto degli avvisi e consenso alle chiavi vere. Senza chiave Stripe è spento. Dettagli in `docs/PAGAMENTI.md`. |
-| `DEMO_PUBBLICA` | Solo per la vetrina online (Vercel): con `1` "Apri la demo" (`/demo`) entra senza credenziali nell'azienda demo come la responsabile, e chi non ha una sessione ci rientra da solo. Il login vero resta su `/accesso?manuale=1`. Va con `DEMO_UTENTI=1` e `DATI_DIR` in una cartella scrivibile (su Vercel `/tmp/...`, che si azzera da sola). Mai sul server di un'azienda. |
 | `PIAZZALE_SENZA_BOTID` | Con `1` la registrazione in produzione fuori da Vercel salta BotID (resta il limite di 3 all'ora per indirizzo); senza, fuori da Vercel in produzione ogni registrazione è rifiutata. Solo per i server sul Mac (`scripts/piazzale-test.sh`, `scripts/presentazione.sh`). |
 | `BETTER_AUTH_URL` | Indirizzo pubblico del gestionale (es. `https://app.miopiazzale.it`), per Better Auth e per i link nelle email. **Obbligatoria in produzione fuori da Vercel**: senza, l'email di conferma della registrazione non parte (la registrazione resta e risponde `inviata: false`), perché in produzione il link non si costruisce mai dall'host della richiesta, che lo può scegliere chi la manda. Su Vercel, se manca, vale l'indirizzo di produzione del progetto (o del ramo, nelle anteprime). In locale (`next dev`) si deduce dalla richiesta. |
 | `CRON_SECRET` | Almeno 16 caratteri. Vercel lo manda come `Authorization: Bearer` al giro giornaliero degli avvisi di fine prova (`/api/pianificato/prova`, ogni giorno alle 09:00 Europe/Rome, da `vercel.json`); senza il segreto giusto la route risponde 401. |
@@ -25,11 +23,9 @@
 All'avvio il server (file `src/instrumentation.ts`, funzione `avviaPiattaforma`) fa da solo:
 
 1. crea le tabelle di `piattaforma.sqlite` (utenti, aziende, sessioni, dispositivi, PIN);
-2. se non esiste nessuna azienda, crea **Autodemolizione demo** con i suoi utenti di prova (nomi e ruoli in `src/lib/accesso/demo-utenti.ts`; password e PIN sono generati a caso e scritti solo in `DATI_DIR/credenziali-demo.json`, leggibile dal solo proprietario: non si ripetono né nell'interfaccia né nei log). In produzione gli utenti demo si creano solo con `DEMO_UTENTI=1`;
-3. nella stessa prima preparazione **copia** nell'azienda demo i dati di prima (`state.json`, `foto/`, `visure/`, `collegamenti.json`, `ebay.json` della cartella dati). Gli originali restano dove sono, come copia di sicurezza. Se non ci sono dati di prima, l'archivio demo lo scrive il server stesso;
-4. se `SUPERADMIN_EMAIL` è impostata e non c'è ancora un super admin, lo crea.
+2. se `SUPERADMIN_EMAIL` è impostata e non c'è ancora un super admin, lo crea.
 
-La preparazione dell'azienda demo avviene una sola volta (un marcatore nell'azienda e il file `.passaggio-fatto` nella sua cartella): agli avvii dopo nulla viene ricreato né ricopiato, quindi un utente o una foto tolti non tornano.
+Nessuna azienda nasce da sola. Per provare in locale con dati di esempio, su una cartella nuova: `DATI_DIR=/tmp/dati-prova node --import ./scripts/alias-ts.mjs scripts/prova/azienda-prova.ts` (accessi in `credenziali-prova.json` nella stessa cartella).
 Se l'avvio non riesce, il server resta acceso, scrive il motivo nel suo registro e le API rispondono 503 ("il gestionale non è pronto") finché non si risolve e si riavvia.
 
 ## Super admin
@@ -58,7 +54,7 @@ Dal browser si raggiungono solo gli endpoint di Better Auth che l'app usa (elenc
 
 ## Più schede e cambio di azienda
 
-Ogni scheda della gestione resta dell'azienda con cui è partita e lo dice al server a ogni chiamata (intestazione `x-azienda`). Se nel frattempo la sessione è passata a un'altra azienda (il super admin entra per assistenza in un'altra azienda da un'altra scheda), il server rifiuta con 409 e la scheda vecchia smette di leggere e scrivere: le modifiche non ancora inviate restano in sospeso per la sua azienda e la scheda si ricarica (o mostra "Azienda cambiata" con il pulsante Ricarica). All'ingresso in un'azienda il browser toglie le copie locali delle altre aziende (restano solo le loro modifiche in sospeso, scartate dopo 24 ore).
+Ogni scheda della gestione resta dell'azienda con cui è partita e lo dice al server a ogni chiamata (intestazione `x-azienda`). Se nel frattempo la sessione è passata a un'altra azienda (il super admin entra per assistenza in un'altra azienda da un'altra scheda), il server rifiuta con 409 e la scheda vecchia smette di leggere e scrivere: le modifiche non ancora inviate restano in sospeso per la sua azienda e la scheda si ricarica (o mostra "Azienda cambiata" con il pulsante Ricarica). All'ingresso in un'azienda il browser toglie le copie locali delle altre aziende (restano solo le loro modifiche in sospeso, che partono al prossimo accesso).
 
 Uscire dall'account (menu, Piattaforma, registrazione di un dispositivo, sessione scaduta) durante un ingresso di assistenza chiude l'ingresso e lascia "Uscita assistenza" nel registro dell'azienda, come il pulsante della fascia.
 
@@ -71,5 +67,5 @@ Con le variabili di Supabase impostate tutto sta su Supabase (tabelle e spazio p
 
 ## Limite noto
 
-**Ruoli:** Il server controlla l'accesso, la separazione tra aziende e, per ruolo, alcune azioni delicate (collegamenti, collegamento e politiche eBay, richiesta della visura PRA, ripristino dei dati, gestione dei dispositivi, Piattaforma); tutto il resto è limitato per ruolo solo nelle schermate fino al database dei dati (A1).
-Il pagamento simulato del negozio vale solo nel negozio dell'azienda demo; in ogni altra azienda un ordine senza pagamento attivo viene rifiutato.
+**Ruoli:** Il server controlla l'accesso, la separazione tra aziende e, per ruolo, alcune azioni delicate (collegamenti, collegamento e politiche eBay, richiesta della visura PRA, gestione dei dispositivi, Piattaforma); tutto il resto è limitato per ruolo solo nelle schermate fino al database dei dati (A1).
+Il pagamento simulato del negozio vale solo con `NEGOZIO_PROVA=1`, mai in produzione; altrimenti un ordine senza pagamento attivo viene rifiutato.

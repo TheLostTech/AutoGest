@@ -1,7 +1,7 @@
 import type { Location, Part } from "./types";
 import type { Piantina } from "./piantina";
 
-// Struttura fisica del magazzino (demo). Formato come il gestionale attuale del cliente:
+// Struttura fisica del magazzino: questa è quella di partenza, ogni impianto la cambia da Magazzini.
 // Mag/Corsia 3/T03 · Scaffale 104 · Ripiano B · Contenitore 1
 export interface Warehouse {
   id: string;

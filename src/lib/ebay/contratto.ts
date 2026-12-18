@@ -1,7 +1,7 @@
 // Contratto tra l'app e il ponte eBay sul server. Solo tipi.
 import type { Condition, Gpsr, StatoEbay, VeicoloCompat } from "../types";
 
-export type ModoEbay = "Simulato" | "Sandbox" | "Produzione";
+export type ModoEbay = "Non attivo" | "Sandbox" | "Produzione";
 export type SpedizioneEbay = "corriere" | "voluminoso" | "ritiro";
 export interface RichiestaAllinea {
   sku: string; attivo: boolean; quantita: number; prezzo: number;
@@ -13,5 +13,5 @@ export interface EsitoAllinea { stato: StatoEbay; listingId?: string; url?: stri
   /** eBay ha rifiutato la categoria usata: l'app dimentica quella proposta da eBay */
   categoriaRifiutata?: boolean }
 export interface VenditaEbay { orderId: string; sku: string; quantita: number; prezzoUnitario: number; acquirente: string; at: string }
-export interface StatoPonte { modo: ModoEbay; collegato: boolean; /** Impronta dell'eBay a cui vanno gli annunci (cambia passando dal finto alla Sandbox o al vero eBay.it) */ conto?: string; esauritoAttivo?: boolean; politiche?: Record<"pagamento" | "reso" | SpedizioneEbay, { id: string; nome: string } | undefined>; errore?: string }
+export interface StatoPonte { modo: ModoEbay; collegato: boolean; /** Impronta dell'eBay a cui vanno gli annunci (cambia passando dalla Sandbox al vero eBay.it) */ conto?: string; esauritoAttivo?: boolean; politiche?: Record<"pagamento" | "reso" | SpedizioneEbay, { id: string; nome: string } | undefined>; errore?: string }
 export interface Ponte { allinea(r: RichiestaAllinea): Promise<EsitoAllinea>; vendite(da: string): Promise<VenditaEbay[]>; stato(): Promise<StatoPonte> }

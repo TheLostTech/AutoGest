@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   if (no) return no;
   if (altroSito(req)) return json({ error: "Richiesta da un altro sito" }, 403);
   const cred = credenzialiEbay(a.azienda.id);
-  if (!cred) return json({ error: "eBay è in modo Simulato: non c'è un magazzino da creare." }, 409);
+  if (!cred) return json({ error: "eBay non è attivo su questo server." }, 409);
   const testo = await req.text().catch(() => "");
   if (testo.length > 1024) return json({ error: "Richiesta troppo grande" }, 413);
   let corpo: unknown;

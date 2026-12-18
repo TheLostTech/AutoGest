@@ -103,7 +103,7 @@ export const SERVIZI: Servizio[] = [
       { key: "unita", label: "Numero di iscrizione dell'unità locale", tipo: "testo" },
       { key: "certificato", label: "Certificato di interoperabilità", tipo: "file", accept: ".p12,.pfx", hint: "File .p12 o .pfx." },
       { key: "passwordCertificato", label: "Password del certificato", tipo: "segreto" },
-      AMBIENTE("Demo RENTRI"),
+      AMBIENTE("Ambiente di prova RENTRI"),
     ],
   },
   {
