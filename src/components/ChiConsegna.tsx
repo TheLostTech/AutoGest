@@ -24,7 +24,7 @@ import {
 } from "@/lib/documenti-identita";
 import { conSpunte, documentiDaFoto, FOTO, fotoInfo, SEZIONI, fotoValida } from "@/lib/acquisizione";
 import type { LetturaFoto } from "@/lib/lettore-documenti";
-import { confrontoTarga, confrontoTelaio, type LetturaLibretto } from "@/lib/libretto";
+import { confrontoTarga, confrontoTelaio, unisciLibretto, type LetturaLibretto } from "@/lib/libretto";
 import { VIN_RE } from "@/lib/services";
 import { fotoDocumentoLeggera } from "@/lib/foto-documento";
 import { FotocameraCornice } from "./FotocameraCornice";
@@ -35,7 +35,8 @@ import { Button } from "./ui";
 type Campo =
   | "nome" | "cf" | "docTipo" | "numero" | "scadenza" | "rilasciatoDa" | "intestatario" // chi consegna
   | "pNome" | "pCf" | "pDocTipo" | "pNumero" | "pScadenza" | "pRilasciatoDa" // proprietario
-  | "motore" | "cilindrata" | "potenza" | "alimentazione" | "massa" | "immatricolazione" | "telaio"; // libretto
+  | "motore" | "tipoVariante" | "cilindrata" | "potenza" | "alimentazione" | "massa" | "immatricolazione" | "telaio"; // libretto
+const CAMPO_LIBRETTO: Partial<Record<keyof LetturaLibretto, Campo>> = { codiceMotore: "motore", tipoVariante: "tipoVariante", cilindrataCc: "cilindrata", potenzaKw: "potenza", alimentazione: "alimentazione", massaKg: "massa", primaImmatricolazione: "immatricolazione" };
 type Letture = Partial<Record<CosaFoto, LetturaFoto>>;
 type Foto = { cosa: CosaFoto; at: string; url?: string; anteprima: string; dati?: string; lettura?: "in corso" | "fatta" | "errore"; messaggio?: string; avviso?: boolean };
 
@@ -44,7 +45,7 @@ const ALIMENTAZIONI = ["Benzina", "Diesel", "GPL", "Metano", "Ibrida", "Elettric
 const SICURE: Fonte[] = ["barre", "mrz"];
 const soloCifre = (x: string) => x.replace(/\D/g, "");
 const codice = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
-const PULISCI: Partial<Record<Campo, (x: string) => string>> = { motore: codice, telaio: codice, cilindrata: soloCifre, potenza: soloCifre, massa: soloCifre };
+const PULISCI: Partial<Record<Campo, (x: string) => string>> = { motore: codice, tipoVariante: (x) => x.toUpperCase().replace(/[^A-Z0-9 /.-]/g, ""), telaio: codice, cilindrata: soloCifre, potenza: soloCifre, massa: soloCifre };
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toUpperCase();
 const daFoto = (f: FotoDocumento): Foto => ({ ...f, anteprima: f.url });
 
@@ -67,6 +68,7 @@ function iniziali(v: Vehicle): Record<Campo, string> {
     pScadenza: p?.doc?.scadenza ?? "",
     pRilasciatoDa: p?.doc?.rilasciatoDa ?? "",
     motore: v.codiceMotore ?? "",
+    tipoVariante: v.tipoVariante ?? "",
     cilindrata: v.cilindrataCc ? String(v.cilindrataCc) : "",
     potenza: v.potenzaKw ? String(v.potenzaKw) : "",
     alimentazione: v.fuel ?? "",
@@ -87,12 +89,6 @@ function documentoDa(tipo: string, numero: string, scadenza: string, rilasciatoD
     ...(intestatario?.trim() ? { intestatario: intestatario.trim() } : {}),
   };
 }
-
-// Due fotografie dello stesso libretto (i due lati): il primo valore letto vince
-const unisciLibretto = (...l: (LetturaLibretto | undefined)[]): LetturaLibretto | undefined => {
-  const pieni = l.filter((x): x is LetturaLibretto => !!x);
-  return pieni.length ? Object.assign({}, ...pieni.reverse()) : undefined;
-};
 
 async function caricaFoto(dati: string) {
   const r = await fetchAzienda("/api/allegati", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: dati }) });
@@ -161,6 +157,7 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
           ] as [Campo, { valore: string; fonte: Fonte } | undefined][])
         : []),
       ["motore", dalLibretto(lib?.codiceMotore)],
+      ["tipoVariante", dalLibretto(lib?.tipoVariante)],
       ["cilindrata", dalLibretto(lib?.cilindrataCc)],
       ["potenza", dalLibretto(lib?.potenzaKw)],
       ["alimentazione", dalLibretto(lib?.alimentazione)],
@@ -171,13 +168,20 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
     const nuovi = { ...ora };
     const nuoviLetti = { ...giaLetti };
     const nuoviDiversi: typeof diversi = {};
+    // Letti in modi diversi: non entrano da soli, si propongono sotto il campo con «Usa questo»
+    const inDubbio = new Set((lib?.incerti ?? []).map((k) => CAMPO_LIBRETTO[k]));
     for (const [k, prop] of voci) {
       if (!prop) continue;
-      if (!ora[k].trim() || giaLetti[k]) {
+      if (inDubbio.has(k)) {
+        if (norm(ora[k]) !== norm(prop.valore)) nuoviDiversi[k] = prop;
+      } else if (!ora[k].trim() || giaLetti[k]) {
         nuovi[k] = prop.valore;
         nuoviLetti[k] = prop.fonte;
       } else if (norm(ora[k]) !== norm(prop.valore)) nuoviDiversi[k] = prop;
     }
+    // Telaio letto in modi diversi: non entra da solo, si propone con «Usa questo» da confrontare con il libretto
+    const incerto = lib?.telaioIncerto;
+    if (!vinValido && !lib?.telaio && incerto && VIN_RE.test(incerto) && norm(nuovi.telaio) !== incerto) nuoviDiversi.telaio = { valore: incerto, fonte: "libretto" };
     setCampi(nuovi);
     setLetti(nuoviLetti);
     setDiversi(nuoviDiversi);
@@ -265,6 +269,7 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
   const patchVeicolo: Partial<Vehicle> = {};
   const num = (x: string) => (x ? Number(x) : undefined);
   if (campi.motore && campi.motore !== (v.codiceMotore ?? "")) patchVeicolo.codiceMotore = campi.motore;
+  if (campi.tipoVariante.trim() && campi.tipoVariante.trim() !== (v.tipoVariante ?? "")) patchVeicolo.tipoVariante = campi.tipoVariante.trim();
   if (num(campi.cilindrata) && num(campi.cilindrata) !== v.cilindrataCc) patchVeicolo.cilindrataCc = num(campi.cilindrata);
   if (num(campi.potenza) && num(campi.potenza) !== v.potenzaKw) patchVeicolo.potenzaKw = num(campi.potenza);
   if (campi.alimentazione && campi.alimentazione !== v.fuel) patchVeicolo.fuel = campi.alimentazione;
@@ -486,6 +491,12 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
               input("motore", { maxLength: 12, placeholder: "Es. 188A7000", autoComplete: "off", className: "code uppercase tracking-wide" }),
               <span className="text-[13px] text-ink-3">Lo ereditano tutti i pezzi: si cerca e va sulle etichette e negli annunci.</span>,
             )}
+            {campo(
+              "tipoVariante",
+              "Tipo, variante, versione (D.2)",
+              input("tipoVariante", { maxLength: 32, placeholder: "Es. 188BXA1A 01B", autoComplete: "off", className: "code uppercase" }),
+              <span className="text-[13px] text-ink-3">Nei libretti vecchi è in D.1, dopo il nome del costruttore.</span>,
+            )}
             {!vinValido &&
               campo(
                 "telaio",
@@ -573,8 +584,22 @@ function riassunto(cosa: CosaFoto, l: LetturaFoto, v: Vehicle): { testo: string;
   }
   if (cosa === "libretto" || cosa === "libretto-retro") {
     const b = l.libretto ?? {};
-    const letti = [b.codiceMotore && "codice motore", (b.telaio || b.telaioIncerto) && "telaio", b.targa && "targa", (b.cilindrataCc || b.potenzaKw) && "motore", b.alimentazione && "alimentazione", b.massaKg && "massa"].filter(Boolean);
-    return letti.length ? { testo: `Letto: ${letti.join(", ")}` } : cosa === "libretto" ? niente : { testo: "Da salvare come allegato" };
+    const voci: [string, keyof LetturaLibretto][] = [
+      ["telaio", "telaio"],
+      ["codice motore", "codiceMotore"],
+      ["tipo", "tipoVariante"],
+      ["cilindrata", "cilindrataCc"],
+      ["potenza", "potenzaKw"],
+      ["alimentazione", "alimentazione"],
+    ];
+    const daConfermare = (k: keyof LetturaLibretto) => !!b.incerti?.includes(k) || (k === "telaio" && VIN_RE.test(b.telaioIncerto ?? ""));
+    const letti = voci.filter(([, k]) => b[k] !== undefined && !daConfermare(k)).map(([n]) => n);
+    const dubbi = voci.filter(([, k]) => daConfermare(k)).map(([n]) => n);
+    // L'altro lato (intestatario, note) non ha questi dati: si salva e basta
+    if (!letti.length && !dubbi.length) return cosa === "libretto" ? niente : { testo: "Da salvare come allegato" };
+    const mancano = voci.filter(([, k]) => b[k] === undefined && !daConfermare(k)).map(([n]) => n);
+    const frasi = [letti.length && `Letto: ${letti.join(", ")}`, dubbi.length && `Da confermare sotto: ${dubbi.join(", ")}`, mancano.length && `Non letto, rifai la foto o scrivi a mano: ${mancano.join(", ")}`];
+    return { testo: frasi.filter(Boolean).join(". "), avviso: cosa === "libretto" && (dubbi.length > 0 || mancano.length > 0) };
   }
   const trovati = [
     (l.cf || l.testo?.cf) && "codice fiscale",

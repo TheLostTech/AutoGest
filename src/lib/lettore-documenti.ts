@@ -5,7 +5,8 @@
 //   scripts/copia-lettori.mjs). La prima volta il telefono scarica circa 5 MB, poi li tiene in memoria.
 // I risultati sono proposte: la pratica li fa confermare all'operatore (documenti-identita.ts).
 import { cfDaTesto, leggiMrz, leggiTestoDocumento, type LetturaMrz, type LetturaTesto } from "./documenti-identita";
-import { leggiLibretto, targaNelTesto, telaioNelTesto, type LetturaLibretto } from "./libretto";
+import { concorda, leggiLibretto, letturaSicura, targaNelTesto, telaioNelTesto, type LetturaLibretto } from "./libretto";
+import { senzaSfondo } from "./pulisci-foto";
 import type { CosaFoto } from "./types";
 
 export interface LetturaFoto {
@@ -50,6 +51,25 @@ function ritaglia(src: HTMLCanvasElement, x: number, y: number, w: number, h: nu
   g.imageSmoothingQuality = "high";
   g.filter = "grayscale(1) contrast(1.4)";
   g.drawImage(src, x, y, w, h, 0, 0, c.width, c.height);
+  return c;
+}
+
+/** Foto del libretto in nero su bianco, senza la trama del fondo, alla misura giusta per il lettore (2600 px). */
+function sfondoTolto(src: HTMLCanvasElement, leviga: number, soglia: number) {
+  const scala = 2600 / Math.max(src.width, src.height);
+  const c = document.createElement("canvas");
+  c.width = Math.round(src.width * scala);
+  c.height = Math.round(src.height * scala);
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(src, 0, 0, c.width, c.height);
+  const dati = g.getImageData(0, 0, c.width, c.height);
+  const px = dati.data;
+  const grigi = new Uint8Array(c.width * c.height);
+  for (let i = 0; i < grigi.length; i++) grigi[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  const puliti = senzaSfondo(grigi, c.width, c.height, leviga, soglia);
+  for (let i = 0; i < puliti.length; i++) px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = puliti[i];
+  g.putImageData(dati, 0, 0);
   return c;
 }
 
@@ -173,10 +193,17 @@ export async function leggiFoto(file: Blob, cosa: CosaFoto, onAvanza?: Avanzamen
   const libretto = cosa === "libretto" || cosa === "libretto-retro";
   // Libretto e certificato hanno caratteri piccoli: si leggono più grandi
   const img = await caricaImmagine(file, libretto || cosa === "proprieta" ? 2600 : 2000);
-  // A colori: provato sul libretto vero, in bianco e nero il lettore perde «(P.5)» e il disegno di sicurezza sporca la targa
   if (libretto) {
-    const { grezzo } = await leggiTesto(img, false, onAvanza);
-    return { libretto: leggiLibretto(grezzo) };
+    // Il fondo a trama confonde il lettore: prima si legge con lo sfondo tolto in due modi, poi la foto com'è.
+    // Ogni dato vale se torna in più letture (libretto.ts, concorda); quando i principali sono sicuri ci si ferma.
+    const prove = [() => sfondoTolto(img, 1, 0.72), () => sfondoTolto(img, 2, 0.75), () => sfondoTolto(img, 1, 0.78), () => img];
+    const letture: LetturaLibretto[] = [];
+    for (const [i, prova] of prove.entries()) {
+      const { grezzo } = await leggiTesto(prova(), false, (m) => onAvanza?.(i ? `${m} (controllo ${i})` : m));
+      letture.push(leggiLibretto(grezzo));
+      if (letturaSicura(letture)) break;
+    }
+    return { libretto: concorda(letture) };
   }
   if (cosa === "targa-ant" || cosa === "targa-post") {
     const { grezzo } = await leggiTesto(img, false, onAvanza);

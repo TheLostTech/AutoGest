@@ -7,21 +7,29 @@ import { ArrowLeft, CircleCheck, Wrench } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { BONIFICA, fmtKg, itemKg, typicalBonifica } from "@/lib/ambiente";
 import { pesoDiverso } from "@/lib/stime";
+import { numeroQuantita, quantitaInCampo, testoQuantita } from "@/lib/quantita";
 import { dateIt } from "@/lib/logic";
 import { ButtonLink, Button, Empty, Notice, Plate } from "@/components/ui";
-import type { BonificaItem } from "@/lib/types";
+import type { BonificaItem, Vehicle } from "@/lib/types";
 import { bonificaRegistrabile } from "@/lib/dati-registro";
 
 export default function BonificaVeicolo() {
   const { id } = useParams<{ id: string }>();
   const v = useStore((s) => s.vehicles.find((x) => x.id === id));
+  // Il modulo parte solo quando il veicolo c'è: aprendo la pagina da zero i dati arrivano un attimo dopo,
+  // e materiali e peso resterebbero vuoti
+  return v ? <Modulo key={v.id} v={v} /> : <Empty title={`Veicolo ${id} non trovato`} />;
+}
+
+function Modulo({ v }: { v: Vehicle }) {
   const saveBonifica = useStore((s) => s.saveBonifica);
   // Una bonifica segnata senza Ambiente non ha materiali: si riparte dal modello tipico del veicolo
-  const [items, setItems] = useState<BonificaItem[]>(() => (v ? (v.bonifica && !bonificaRegistrabile(v.bonifica) ? v.bonifica.items : typicalBonifica(v)) : []));
-  const [weight, setWeight] = useState(v?.weightKg ? String(v.weightKg) : "");
+  const [items, setItems] = useState<BonificaItem[]>(() => (v.bonifica && !bonificaRegistrabile(v.bonifica) ? v.bonifica.items : typicalBonifica(v)));
+  // Il campo che si sta scrivendo: resta testo finché non si esce, così la virgola non si perde
+  const [scrivendo, setScrivendo] = useState<{ key: string; testo: string } | null>(null);
+  const [weight, setWeight] = useState(v.weightKg ? String(v.weightKg) : "");
   const [saved, setSaved] = useState<number | null>(null);
 
-  if (!v) return <Empty title={`Veicolo ${id} non trovato`} />;
   const done = !bonificaRegistrabile(v.bonifica);
   // Data che decide il codice delle batterie di trazione: quella della bonifica registrata, altrimenti oggi
   const oggi = done && v.bonifica ? v.bonifica.at : new Date().toISOString();
@@ -114,9 +122,14 @@ export default function BonificaVeicolo() {
                 <input
                   className="field code h-11 w-20 text-right text-[18px] font-semibold"
                   inputMode="decimal"
-                  value={String(it.qty).replace(".", ",")}
+                  value={scrivendo?.key === b.key ? scrivendo.testo : quantitaInCampo(it.qty)}
                   disabled={done || !it.done}
-                  onChange={(e) => set(b.key, { qty: Number(e.target.value.replace(",", ".").replace(/[^0-9.]/g, "")) || 0 })}
+                  onChange={(e) => {
+                    const testo = testoQuantita(e.target.value);
+                    setScrivendo({ key: b.key, testo });
+                    set(b.key, { qty: numeroQuantita(testo) });
+                  }}
+                  onBlur={() => setScrivendo(null)}
                   aria-label={`${b.label}, quantità in ${b.unit}`}
                 />
                 <span className="w-6 text-sm text-ink-3">{b.unit}</span>

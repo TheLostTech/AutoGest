@@ -3,7 +3,7 @@
 // Si eseguono con: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alimentazioneDa, campiLibretto, confrontoTarga, confrontoTelaio, leggiLibretto, quasiUguali, targaDa, targaNelTesto, telaioDa, telaioNelTesto } from "./libretto.ts";
+import { alimentazioneDa, campiLibretto, concorda, confrontoTarga, confrontoTelaio, leggiLibretto, letturaSicura, quasiUguali, targaDa, unisciLibretto, targaNelTesto, telaioDa, telaioNelTesto } from "./libretto.ts";
 
 const VECCHIO = [
   "(D.1) FIAT AUTO SPA 188BXG1A 14",
@@ -40,6 +40,7 @@ test("libretto vecchio: marca e modello, codice motore (P.5), cilindrata, potenz
     telaio: "ZFA18800000123456",
     marca: "Fiat",
     modello: "Punto",
+    tipoVariante: "188BXG1A 14",
     codiceMotore: "188A7000",
     cilindrataCc: 1910,
     potenzaKw: 63,
@@ -129,4 +130,71 @@ test("libretto letto in bianco e nero: «(P_5)» vale come (P.5), la targa sporc
   assert.equal(l.cilindrataCc, 1910);
   assert.equal(l.targa, "HD853PZ");
   assert.equal(l.telaio, "ZFA18800004572925");
+});
+
+// Sigle storpiate come escono da una foto vera con il fondo a trama (dati inventati)
+const SPORCO = [
+  "CD. 1) FIAT AUTO SPA 188BXG1A O1B FIA!",
+  "PUNTO",
+  "(D.2)",
+  "(DD. 3)",
+  "CE) ZFA18800000123456 ARA",
+  "CF.1)",
+  "(T.2) 1385  (F.3) 2385 (6)",
+  "CI) 19.04.2001 |",
+  "(CJ. 1) AUTOVETTURA PER TRASPORTO DI",
+  "PERSONE -USO PROPRIO",
+  "(J.2) AB CDUE VOLUMI)",
+  "co. 1) 1000 (0.2)",
+  "(P. 1) 1242 (P.2) ‘44,00 (P.3) BENZ",
+  "(P.5) 188A9000",
+  "<a) (35.1) 5 ($.2)",
+].join("\n");
+
+test("sigle sporcate dal fondo a trama: i dati accanto si leggono lo stesso", () => {
+  assert.deepEqual(leggiLibretto(SPORCO), {
+    telaio: "ZFA18800000123456",
+    marca: "Fiat",
+    modello: "Punto",
+    tipoVariante: "188BXG1A 01B",
+    codiceMotore: "188A9000",
+    cilindrataCc: 1242,
+    potenzaKw: 44,
+    alimentazione: "Benzina",
+  });
+  assert.equal(leggiLibretto("A SAVONA (SV)\nAB (DUE VOLUMI)").telaio, undefined);
+});
+
+test("tipo, variante, versione: (D.2) se c'è, altrimenti da (D.1)", () => {
+  assert.equal(leggiLibretto("(D.1) VOLKSWAGEN, VW\n(D.2) 1K/AXX/CAXCA\n(D.3) GOLF").tipoVariante, "1K/AXX/CAXCA");
+  assert.equal(leggiLibretto("(D.1) VOLKSWAGEN, VW\n(D.2)\n(E) WVWZZZ1KZCW208519").tipoVariante, undefined, "vuoto: niente dalla riga sotto");
+});
+
+test("una cifra persa non entra: 242 cc su un'auto no, su una moto sì", () => {
+  assert.equal(leggiLibretto("(J) M1\n(P.1) 242").cilindrataCc, undefined);
+  assert.equal(leggiLibretto("(J) L3E\n(P.1) 124,00").cilindrataCc, 124);
+  assert.equal(leggiLibretto("(P.1)\n1385 2385").cilindrataCc, undefined, "un numero della riga sotto non è la cilindrata");
+});
+
+test("più letture: vince il valore che torna, un codice letto una volta sola resta da confermare", () => {
+  const a = { telaio: "ZFA18800000123456", codiceMotore: "188A9000", cilindrataCc: 1242 };
+  const b = { telaio: "ZFA18800000123456", codiceMotore: "188A9009", cilindrataCc: 1242, potenzaKw: 44 };
+  const due = concorda([a, b]);
+  assert.equal(due.telaio, "ZFA18800000123456");
+  assert.equal(due.cilindrataCc, 1242);
+  assert.equal(due.potenzaKw, 44);
+  assert.deepEqual(due.incerti, ["codiceMotore"]);
+  const tre = concorda([b, a, { codiceMotore: "188A9000" }]);
+  assert.equal(tre.codiceMotore, "188A9000");
+  assert.equal(tre.incerti, undefined);
+  const uno = concorda([{ telaio: "ZFA18800000123456" }, {}]);
+  assert.equal(uno.telaio, undefined, "un telaio letto una volta sola non entra da solo");
+  assert.equal(uno.telaioIncerto, "ZFA18800000123456");
+  assert.equal(letturaSicura([a, a]), false, "manca la potenza");
+});
+
+test("due foto dello stesso libretto: il dato sicuro batte quello incerto", () => {
+  const u = unisciLibretto({ codiceMotore: "188A9009", incerti: ["codiceMotore"], cilindrataCc: 1242 }, { codiceMotore: "188A9000", cilindrataCc: 1300, potenzaKw: 44 })!;
+  assert.deepEqual(u, { codiceMotore: "188A9000", cilindrataCc: 1242, potenzaKw: 44 });
+  assert.equal(unisciLibretto(undefined, undefined), undefined);
 });

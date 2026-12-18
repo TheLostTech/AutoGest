@@ -27,7 +27,15 @@ import { hrefOrdine, ordineBancoDaLiberare } from "@/lib/moduli";
 import { useModuli } from "@/lib/use-moduli";
 import { Button, Empty, ListingChip, Notice, Panel, PartImage, Plate, StatusChip } from "@/components/ui";
 
+// Il pezzo può arrivare un attimo dopo (appena inserito da un altro telefono): la scheda riparte quando c'è,
+// altrimenti prezzo e posizione resterebbero vuoti
 export default function SchedaRicambio() {
+  const { id } = useParams<{ id: string }>();
+  const arrivato = useStore((s) => s.parts.some((x) => x.id === id));
+  return <Scheda key={`${id}-${arrivato}`} />;
+}
+
+function Scheda() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const s = useStore();

@@ -21,7 +21,7 @@ export const FOTO: { cosa: CosaFoto; sezione: Sezione; label: string; aiuto: str
   { cosa: "retro", sezione: "consegna", label: "Documento d'identità, retro", aiuto: "Con le righe di caratteri <<<, se ci sono", spunta: "identita" },
   { cosa: "prop-fronte", sezione: "proprietario", label: "Documento del proprietario, fronte", aiuto: "Carta d'identità, patente o passaporto" },
   { cosa: "prop-retro", sezione: "proprietario", label: "Documento del proprietario, retro", aiuto: "Con le righe <<< o il codice fiscale" },
-  { cosa: "libretto", sezione: "veicolo", label: "Carta di circolazione o DU", aiuto: "Il lato con le sigle: codice motore (P.5), telaio (E)", spunta: "libretto" },
+  { cosa: "libretto", sezione: "veicolo", label: "Carta di circolazione o DU", aiuto: "Da vicino, solo la pagina con le sigle: codice motore (P.5), telaio (E)", spunta: "libretto" },
   { cosa: "libretto-retro", sezione: "veicolo", label: "Carta di circolazione, altro lato", aiuto: "Facoltativo", spunta: "libretto" },
   { cosa: "proprieta", sezione: "veicolo", label: "Certificato di proprietà", aiuto: "O foglio complementare", spunta: "proprieta" },
   { cosa: "targa-ant", sezione: "veicolo", label: "Targa anteriore", aiuto: "Staccata dal veicolo", spunta: "targa-ant" },
