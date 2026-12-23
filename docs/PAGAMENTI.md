@@ -63,6 +63,14 @@ Conto **Lostar srls** (`acct_1TT0kgAq3HCB9mJS`), pagamenti e payout attivi. Prep
 - Profilo del conto (era nato per Futuwork): voce sull'estratto conto `MIOPIAZZALE` (abbreviata `PIAZZALE`), sito `https://miopiazzale.it`, descrizione del prodotto su Piazzale (14/12).
 - Recupero dei ricavi: Smart Retries fino a 8 volte in 2 settimane, poi abbonamento annullato; email di Stripe per carta rifiutata e carta in scadenza (pagina di Stripe).
 
+## Prezzo concordato con un cliente
+
+Il Checkout accetta i codici promozionali di Stripe. Per un forfait con tutti i moduli non si cambia il listino: si crea in Stripe un coupon a importo fisso in euro, durata «per sempre», e un suo codice promozionale con un solo utilizzo e ordine minimo uguale al totale dei quattro moduli mensili (così vale solo con tutti i moduli).
+
+- 270 € + IVA al mese: totale di listino 419,60 €, coupon di 149,60 €; con l'IVA il cliente paga 329,40 €.
+- Limite: riquadro di pagamento e pagina Abbonamento mostrano ancora il prezzo di listino; l'importo vero è nel Checkout e nelle fatture di Stripe.
+- Se il cliente toglie un modulo, lo sconto resta di 149,60 €: il forfait va rivisto a mano.
+
 ## Avvisi (webhook) in locale
 
 Il tunnel rapido (`scripts/presentazione.sh`, trycloudflare.com) cambia indirizzo a ogni avvio: non esiste un endpoint fisso da registrare in dashboard. In locale si usa Stripe CLI:

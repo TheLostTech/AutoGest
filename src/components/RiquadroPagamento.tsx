@@ -247,6 +247,7 @@ export function SceltaModuli({ abbonamento, modalita, negata }: { abbonamento: A
           </span>
         </div>
         <p className="text-[14px] text-ink-3">IVA esclusa{periodo === "anno" && risparmio > 0 ? ` · risparmi ${euro(risparmio)} rispetto al mensile` : ""}</p>
+        <p className="mt-1 text-[14px] text-ink-3">Hai un codice sconto? Lo inserisci nella pagina di Stripe, prima di pagare.</p>
       </div>
 
       {negata ? (

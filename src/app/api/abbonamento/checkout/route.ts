@@ -79,6 +79,8 @@ async function crea(req: Request, a: Accesso, scelta: NonNullable<ReturnType<typ
         tax_id_collection: { enabled: true, required: "if_supported" },
         custom_fields: CAMPI_FATTURA,
         custom_text: { submit: { message: TESTO_FATTURA } },
+        // Codici promozionali creati in Stripe per un accordo con un cliente (docs/PAGAMENTI.md, "Prezzo concordato")
+        allow_promotion_codes: true,
         billing_address_collection: "required",
         customer_update: { name: "auto", address: "auto" },
         locale: "it",
