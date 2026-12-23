@@ -22,15 +22,9 @@ export async function GET(req: Request) {
     const ultima = ids.length
       ? await c.adapter.findMany<{ createdAt: unknown }>({ model: "session", where: [{ field: "userId", operator: "in", value: ids }], sortBy: { field: "createdAt", direction: "desc" }, limit: 1 })
       : [];
-    let demo = false;
-    try {
-      const m = typeof a.metadata === "string" ? JSON.parse(a.metadata) : a.metadata;
-      demo = (m as { demo?: unknown } | null)?.demo === true;
-    } catch {}
     righe.push({
       id: a.id,
       nome: a.name,
-      demo,
       utenti: ids.length,
       ultimoAccesso: ultima[0] ? new Date(ultima[0].createdAt as string | number | Date).toISOString() : null,
     });
@@ -47,8 +41,8 @@ export async function POST(req: Request) {
   const nome = testo(corpo?.nome, 2, 80);
   if (!nome) return errore(400, "Scrivi il nome dell'azienda (da 2 a 80 caratteri).");
   const c = await contesto();
-  const org = await creaAzienda(c, nome, slugDa(nome), false);
-  // Archivio vuoto: tutte le liste a zero, nessun dato demo
+  const org = await creaAzienda(c, nome, slugDa(nome));
+  // Archivio vuoto: tutte le liste a zero
   await creaStatoAzienda(org.id, statoVuoto({ listini: DEFAULT_LISTINI, warehouses: WAREHOUSES }));
   const scritto = await registra(org.id, g.utente.nome, { entity: "sistema", entityId: org.id, action: "Azienda creata", detail: nome });
   return ok({ id: org.id, nome: org.name, ...(scritto ? {} : { avviso: AVVISO_REGISTRO }) }, 201);

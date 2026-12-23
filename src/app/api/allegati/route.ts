@@ -28,8 +28,6 @@ export async function POST(req: Request) {
   const { data } = (await req.json().catch(() => ({}))) as { data?: unknown };
   const est = typeof data === "string" ? (Object.keys(TIPI) as (keyof typeof TIPI)[]).find((k) => data.startsWith(TIPI[k].prefisso)) : undefined;
   if (!est || typeof data !== "string") return Response.json({ error: "Serve un file PDF o una foto JPEG" }, { status: 400 });
-  // L'azienda demo è aperta a tutti i visitatori della vetrina: lì le foto dei documenti d'identità non si salvano
-  if (est === "jpg" && acc.azienda.demo) return Response.json({ error: "Nella demo le foto dei documenti non si salvano." }, { status: 403 });
   const prefisso = TIPI[est].prefisso;
   // Prima di decodificare: una stringa enorme non deve diventare un buffer enorme
   if (data.length - prefisso.length > Math.ceil((MAX_FILE_BYTES * 4) / 3) + 4) return Response.json({ error: MESSAGGIO_TROPPO_GRANDE }, { status: 413 });

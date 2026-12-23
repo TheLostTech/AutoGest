@@ -95,6 +95,29 @@ const statoDaSalvare = (s: StatoAccount): StatoSalvato => ({
 const statoLetto = (s: StatoSalvato | null): StatoAccount | undefined =>
   s ? { errori: s.errori, bloccatoFino: s.bloccatoFino, inVolo: new Map(Object.entries(s.inVolo ?? {})) } : undefined;
 
+// Prima di riscrivere l'archivio se ne mette da parte la versione com'era, al massimo una ogni 15 minuti. Tutto dentro il
+// database (i dati non viaggiano) e nella stessa transazione del salvataggio.
+export const SQL_STORICO = `insert into documento_storico (azienda_id, tipo, dati)
+select azienda_id, tipo, dati from documento d
+where azienda_id = $1 and tipo = $2 and jsonb_typeof(dati) = 'object'
+  and not exists (select 1 from documento_storico s where s.azienda_id = d.azienda_id and s.tipo = d.tipo and s.salvato > now() - interval '15 minutes')
+on conflict do nothing`;
+
+// Ogni notte: tutte le versioni degli ultimi 2 giorni, poi l'ultima di ogni giorno per 90 giorni, poi l'ultima di ogni mese
+// per 2 anni.
+export const SQL_SFOLTISCI_STORICO = `delete from documento_storico s using (
+  select azienda_id, tipo, salvato,
+    row_number() over (partition by azienda_id, tipo, date_trunc('day', salvato) order by salvato desc) as nel_giorno,
+    row_number() over (partition by azienda_id, tipo, date_trunc('month', salvato) order by salvato desc) as nel_mese
+  from documento_storico
+) v
+where v.azienda_id = s.azienda_id and v.tipo = s.tipo and v.salvato = s.salvato
+  and not (
+    s.salvato > now() - interval '2 days'
+    or (s.salvato > now() - interval '90 days' and v.nel_giorno = 1)
+    or (s.salvato > now() - interval '2 years' and v.nel_mese = 1)
+  )`;
+
 /** Documenti e conti in Postgres, file in `spazio`. */
 export function creaDepositoPostgres(p: Pool, spazio: SpazioFile): Deposito {
   return {
@@ -112,6 +135,17 @@ export function creaDepositoPostgres(p: Pool, spazio: SpazioFile): Deposito {
         const r = await c.query("select dati from documento where azienda_id = $1 and tipo = $2 for update", chiave);
         const m = await fn(r.rows[0]?.dati ?? null);
         if (m.nonScrivere) return { risultato: m.risultato, conferma: false };
+        if (tipo === "archivio") {
+          // La copia storica è una sicurezza in più: se non riesce, il salvataggio deve andare avanti lo stesso
+          await c.query("savepoint storico");
+          try {
+            await c.query(SQL_STORICO, chiave);
+            await c.query("release savepoint storico");
+          } catch (e) {
+            await c.query("rollback to savepoint storico");
+            console.error("Copia storica dell'archivio non riuscita", e instanceof Error ? e.message : "errore");
+          }
+        }
         await c.query("update documento set dati = $3::jsonb, aggiornato = now() where azienda_id = $1 and tipo = $2", [
           ...chiave,
           json(m.dati),
@@ -142,8 +176,13 @@ export function creaDepositoPostgres(p: Pool, spazio: SpazioFile): Deposito {
 
     async togliAzienda(aziendaId) {
       azienda(aziendaId);
+      await p.query("delete from documento_storico where azienda_id = $1", [aziendaId]);
       await p.query("delete from documento where azienda_id = $1", [aziendaId]);
       for (const cartella of CARTELLE) await spazio.togliSotto(`${aziendaId}/${cartella}`);
+    },
+
+    async sfoltisciStorico() {
+      await p.query(SQL_SFOLTISCI_STORICO);
     },
 
     async aggiornaContoAccount(chiave, fn) {

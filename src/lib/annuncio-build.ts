@@ -1,4 +1,4 @@
-// Costruzione di un annuncio a partire dai suoi pezzi: usata dallo store e dai dati demo.
+// Costruzione di un annuncio a partire dai suoi pezzi: usata dallo store.
 import { CONDITIONS, typeById } from "./catalog.ts";
 import { groupKey, negozioStato, nextToShip, partsOf } from "./annunci.ts";
 import { aspectsFor, generateText, gpsrFor } from "./annuncio-testo.ts";

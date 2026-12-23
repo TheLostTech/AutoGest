@@ -24,7 +24,7 @@ export default function StampaEtichetta() {
       <style>{`@page { size: 100mm 50mm; margin: 0; }`}</style>
       <PartLabel part={p} vehicle={v} size="print" />
       <div className="no-print max-w-sm text-center text-ink-2">
-        <p>Formato 100 × 50 mm. Stampante etichette da definire (Bluetooth, Wi-Fi o USB).</p>
+        <p>Etichetta da 100 × 50 mm. Nella finestra di stampa scegli la stampante delle etichette, margini «Nessuno» e scala 100%. Con un rotolo continuo da 62 mm imposta la lunghezza a 100 mm.</p>
         <QrAddressNote className="mt-2" />
         <button onClick={() => window.print()} className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-md bg-band px-5 font-semibold text-white">
           <Printer className="size-5" aria-hidden /> Stampa di nuovo

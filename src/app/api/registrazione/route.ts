@@ -122,7 +122,7 @@ export async function POST(req: Request) {
     console.info("Registrazione mai confermata sostituita da una nuova con la stessa email", daTogliere);
   }
 
-  const org = await creaAzienda(c, d.azienda, slugDa(d.azienda), false, { registrata: true });
+  const org = await creaAzienda(c, d.azienda, slugDa(d.azienda), { registrata: true });
   let userId: string | null = null;
   try {
     await creaStatoAzienda(org.id, statoVuoto({ listini: DEFAULT_LISTINI, warehouses: WAREHOUSES }));

@@ -5,7 +5,7 @@ import { ArchivioIlleggibile } from "@/lib/archivio-file";
 import { deposito } from "@/lib/deposito";
 import { DocumentoIlleggibile } from "@/lib/deposito/tipi";
 import { STORE_SCHEMA } from "@/lib/schema";
-import type { Rec, Stored } from "@/lib/archivio-unione";
+import { righePerse, type Rec, type Stored } from "@/lib/archivio-unione";
 
 // Archivio assente: state null, versione 0
 const VUOTO: Stored = { schema: "", version: 0, state: null };
@@ -29,7 +29,13 @@ export async function leggiStato(aziendaId: string): Promise<Stored> {
 export async function aggiornaStato<T>(aziendaId: string, fn: (s: Stored) => { stored: Stored; risultato: T; nonScrivere?: boolean }): Promise<T> {
   try {
     return await deposito().aggiornaDocumento<Stored, T>(aziendaId, "archivio", (prima) => {
-      const { stored, risultato, nonScrivere } = fn(controlla(aziendaId, prima) ?? VUOTO);
+      const cur = controlla(aziendaId, prima) ?? VUOTO;
+      const { stored, risultato, nonScrivere } = fn(cur);
+      // Vale per ogni scrittura (dispositivi, negozio, eBay): se sparisse anche una sola riga non si scrive nulla
+      if (!nonScrivere) {
+        const perse = righePerse(cur.state, stored.state);
+        if (perse.length) throw new Error(`Scrittura rifiutata: dall'archivio sparirebbero ${perse.length} righe (${perse.slice(0, 3).join(", ")})`);
+      }
       return { dati: stored, risultato, nonScrivere };
     });
   } catch (e) {

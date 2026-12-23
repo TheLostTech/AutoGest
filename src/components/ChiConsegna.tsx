@@ -28,7 +28,6 @@ import { confrontoTarga, confrontoTelaio, type LetturaLibretto } from "@/lib/lib
 import { VIN_RE } from "@/lib/services";
 import { fotoDocumentoLeggera } from "@/lib/foto-documento";
 import { FotocameraCornice } from "./FotocameraCornice";
-import { useSessione } from "@/lib/accesso/client";
 import { fetchAzienda } from "@/lib/accesso/azienda-client";
 import type { ConferenteTipo, CosaFoto, DocumentoIdentita, FotoDocumento, TipoDocumento, Vehicle } from "@/lib/types";
 import { Button } from "./ui";
@@ -104,8 +103,6 @@ async function caricaFoto(dati: string) {
 
 export function ChiConsegna({ v }: { v: Vehicle }) {
   const { updateVehicle, vehicles } = useStore();
-  const { accesso } = useSessione();
-  const demo = !!accesso?.azienda.demo;
   const c = v.conferente;
   const [tipo, setTipo] = useState<ConferenteTipo>(c?.tipo ?? "privato");
   const [campi, setCampi] = useState(() => iniziali(v));
@@ -303,11 +300,11 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
     setErrore("");
     setSalvo(true);
     try {
-      // Le foto nuove vanno sul server solo adesso: niente copie orfane se la pratica non si salva. Nella demo non si salvano.
+      // Le foto nuove vanno sul server solo adesso: niente copie orfane se la pratica non si salva.
       const salvate: FotoDocumento[] = [];
       for (const f of foto) {
         if (f.url) salvate.push({ cosa: f.cosa, url: f.url, at: f.at });
-        else if (f.dati && !demo) {
+        else if (f.dati) {
           const url = await caricaFoto(f.dati);
           salvate.push({ cosa: f.cosa, url, at: f.at });
           setFoto((prev) => prev.map((x) => (x === f ? { ...x, url, dati: undefined } : x)));
@@ -431,9 +428,7 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
             </section>
           ))}
           <p className="text-[13px] text-ink-3">
-            {demo
-              ? "Demo: i documenti si leggono ma le foto non si salvano. Usa documenti di prova, non quelli di una persona vera."
-              : "La lettura si fa su questo dispositivo: nessuna foto va a servizi esterni. Le foto restano nella pratica al posto delle fotocopie e le vede solo l'ufficio."}
+            {"La lettura si fa su questo dispositivo: nessuna foto va a servizi esterni. Le foto restano nella pratica al posto delle fotocopie e le vede solo l'ufficio."}
           </p>
         </div>
       )}
@@ -545,7 +540,7 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
             )}
             {nuove.length > 0 && (
               <p className="text-sm text-ink-2">
-                {demo ? "Demo: le foto non si salvano." : `${nuove.length === 1 ? "1 foto nuova diventa" : `${nuove.length} foto nuove diventano`} allegati della pratica (presa in carico e fascicolo della radiazione).`}
+                {`${nuove.length === 1 ? "1 foto nuova diventa" : `${nuove.length} foto nuove diventano`} allegati della pratica (presa in carico e fascicolo della radiazione).`}
               </p>
             )}
             <Button className="justify-self-start" disabled={bloccato} onClick={() => void salva()}>

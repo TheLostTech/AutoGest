@@ -107,8 +107,8 @@ export function OrdiniPanel({ canali, className = "" }: { canali: "online" | "tu
                 {o.status === "pagato" && <Button size="sm" onClick={() => s.shipOrder(o.id)}>{o.channel === "banco" || o.delivery === "ritiro" ? "Consegnato" : "Spedito"}</Button>}
                 {paidStates.includes(o.status) && !hasDoc(o.id) && (
                   <>
-                    <Button size="sm" variant="secondary" onClick={() => setMsg({ tone: "ok", text: <>Scontrino {docLink(s.issueDoc(o.id, "documento commerciale", { name: o.customer }))} emesso per {o.id}.</> })}>
-                      Emetti scontrino
+                    <Button size="sm" variant="secondary" onClick={() => setMsg({ tone: "ok", text: <>Riepilogo {docLink(s.issueDoc(o.id, "documento commerciale", { name: o.customer }))} pronto per {o.id}: ora batti lo scontrino al registratore.</> })}>
+                      Prepara scontrino
                     </Button>
                     <Button
                       size="sm"
@@ -117,10 +117,10 @@ export function OrdiniPanel({ canali, className = "" }: { canali: "online" | "tu
                         const tax = prompt(`Partita IVA o codice fiscale di ${o.customer}:`)?.replace(/\s/g, "").toUpperCase();
                         if (!tax) return;
                         if (!/^(IT)?\d{11}$|^[A-Z0-9]{16}$/.test(tax)) return setMsg({ tone: "danger", text: "Partita IVA (11 cifre) o codice fiscale (16 caratteri) non valido." });
-                        setMsg({ tone: "ok", text: <>Fattura {docLink(s.issueDoc(o.id, "fattura", { name: o.customer, taxId: tax }))} per {o.id} inviata allo SdI (simulato).</> });
+                        setMsg({ tone: "ok", text: <>Fattura {docLink(s.issueDoc(o.id, "fattura", { name: o.customer, taxId: tax }))} pronta per {o.id}: ora emetti la fattura elettronica dal tuo programma.</> });
                       }}
                     >
-                      Emetti fattura
+                      Prepara fattura
                     </Button>
                   </>
                 )}

@@ -149,7 +149,7 @@ function Formulari() {
           );
         })}
       </ul>
-      <p className="mt-3 text-[13px] text-ink-3">Prototipo: i dati del formulario si ricopiano a mano. Con il collegamento al RENTRI si potranno scaricare dal numero del formulario.</p>
+      <p className="mt-3 text-[13px] text-ink-3">I dati del formulario si ricopiano dalla copia cartacea o digitale lasciata da chi ritira.</p>
     </div>
   );
 }

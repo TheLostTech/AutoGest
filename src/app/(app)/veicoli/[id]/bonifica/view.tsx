@@ -148,7 +148,7 @@ export default function BonificaVeicolo() {
         )}
       </div>
       <p className="mt-3 text-[13px] text-ink-3">
-        Quantità e pesi stimati per questo modello (massa da libretto, alimentazione, anno): spunta solo cosa hai tolto, non serve pesare. Il peso vero arriva con la pesata del contenitore quando parte col formulario, e la differenza si registra da sola. Stime dimostrative: nel prodotto arriveranno dai dati tecnici del veicolo.
+        Quantità e pesi stimati per questo modello (massa da libretto, alimentazione, anno): spunta solo cosa hai tolto, non serve pesare. Il peso vero arriva con la pesata del contenitore quando parte col formulario, e la differenza si registra da sola. Se una quantità non ti torna, correggila prima di confermare.
       </p>
     </div>
   );

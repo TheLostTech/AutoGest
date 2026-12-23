@@ -7,7 +7,7 @@ import { politicheConScelte, salvaScelte } from "@/lib/ebay/ponte";
 import { credenzialiEbay, messaggioPerUtente } from "@/lib/ebay/server";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-const SIMULATO = "eBay è in modo Simulato: non ci sono politiche da scegliere.";
+const NON_ATTIVO = "eBay non è attivo su questo server.";
 
 export async function GET(req: Request) {
   await connection();
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   if (a instanceof Response) return a;
   if (altroSito(req)) return json({ error: "Richiesta da un altro sito" }, 403);
   const cred = credenzialiEbay(a.azienda.id);
-  if (!cred) return json({ error: SIMULATO }, 409);
+  if (!cred) return json({ error: NON_ATTIVO }, 409);
   try {
     return json(await politicheConScelte(cred));
   } catch (e) {
@@ -31,7 +31,7 @@ export async function PUT(req: Request) {
   if (no) return no;
   if (altroSito(req)) return json({ error: "Richiesta da un altro sito" }, 403);
   const cred = credenzialiEbay(a.azienda.id);
-  if (!cred) return json({ error: SIMULATO }, 409);
+  if (!cred) return json({ error: NON_ATTIVO }, 409);
   const testo = await req.text().catch(() => "");
   if (testo.length > 4096) return json({ error: "Richiesta troppo grande" }, 413);
   let corpo: unknown;

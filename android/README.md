@@ -9,7 +9,7 @@ zsh scripts/piazzale-test.sh
 ```
 
 - Server sulla porta 3215 con i suoi dati in `.dati-test/`, separati da `.demo-data/`.
-- **Accesso unico**: l'app entra da sola come «Collaudo», senza credenziali, con tutti e sei i ruoli e tutti i moduli (in alto, «Stai usando come»). Anche «Esci» fa rientrare da solo.
+- Azienda di prova con dati di esempio: accessi in `.dati-test/credenziali-prova.json`.
 - Alla fine lo script stampa l'indirizzo e il QR. Il Mac resta sveglio finché il collegamento è aperto (non chiudere il coperchio).
 - Dopo una modifica al codice: `zsh scripts/piazzale-test.sh aggiorna`. Per spegnere tutto: `zsh scripts/piazzale-test.sh chiudi` (i dati restano).
 
@@ -59,7 +59,7 @@ cd android && ./gradlew assembleRelease -Ppiazzale.indirizzo=https://miopiazzale
 ```
 
 - Prima alza `versionCode` e `versionName` in `app/build.gradle.kts`, poi aggiorna versione e peso in `src/app/app/page.tsx`.
-- Il file sta in `scaricabili/`, non in `public/`: lo consegna `/app/scarica` solo a chi è entrato con un'azienda registrata (non la demo); gli altri vanno all'accesso.
+- Il file sta in `scaricabili/`, non in `public/`: lo consegna `/app/scarica` solo a chi è entrato con un'azienda registrata; gli altri vanno all'accesso.
 - Dentro l'app restano il nostro sito e il pagamento di Stripe (`checkout.stripe.com`, `billing.stripe.com`); tutto il resto va nel browser.
 - I link `https://miopiazzale.it/conferma…` delle email si aprono nell'app: Android lo verifica con `public/.well-known/assetlinks.json`, che contiene l'impronta della chiave.
 - Chi ha l'APK di prova (chiave di debug) deve disinstallarla prima: le firme sono diverse.

@@ -1,4 +1,4 @@
-// "Piattaforma non pronta": se l'avvio (tabelle, azienda demo, super admin) fallisce, il server resta acceso
+// "Piattaforma non pronta": se l'avvio (tabelle, super admin) fallisce, il server resta acceso
 // ma le API della gestione, della piattaforma e del negozio rispondono 503 con un messaggio chiaro. Solo server.
 // Su Vercel la stessa istanza resta accesa a lungo: l'avvio si riprova da qui, alla prima richiesta che trova la
 // piattaforma non pronta, al massimo una volta ogni 30 secondi per istanza e un solo tentativo per volta (le richieste

@@ -3,14 +3,12 @@
 // registrazione lo usa prima dell'accesso, quindi non va mandato alla pagina di accesso.
 const PUBBLICI = [
   "/accesso",
-  "/demo",
   "/registrati",
   // Conferma dell'email del titolare: si apre dal link dell'email, prima di poter entrare
   "/conferma",
   "/condizioni",
   "/privacy",
   "/negozio",
-  "/ebay-simulato",
   "/scopri",
   "/gestionale-autodemolizioni",
   "/news",
@@ -55,7 +53,7 @@ export function percorsoPiattaforma(percorso: string): boolean {
   return percorso === "/piattaforma" || percorso.startsWith("/piattaforma/");
 }
 
-// Negozio online ed eBay simulato: leggono il catalogo pubblico dal server, mai l'archivio dell'azienda.
+// Negozio online: legge il catalogo pubblico dal server, mai l'archivio dell'azienda.
 export function percorsoNegozio(percorso: string): boolean {
-  return ["/negozio", "/ebay-simulato"].some((p) => percorso === p || percorso.startsWith(p + "/"));
+  return percorso === "/negozio" || percorso.startsWith("/negozio/");
 }

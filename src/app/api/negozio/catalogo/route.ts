@@ -13,7 +13,7 @@ export async function GET() {
   if (!(await negozioAttivo(negozio.id))) return risposta({ chiuso: true, annunci: [], parts: [], vehicles: [], pezzi: [], pagamentoAttivo: false });
   try {
     const s = await leggiStato(negozio.id);
-    return risposta({ ...catalogoPubblico((s.state ?? {}) as Parameters<typeof catalogoPubblico>[0]), pagamentoAttivo: negozio.demo });
+    return risposta({ ...catalogoPubblico((s.state ?? {}) as Parameters<typeof catalogoPubblico>[0]), pagamentoAttivo: negozio.pagamentoDiProva });
   } catch (e) {
     console.error("Catalogo del negozio non leggibile", e);
     return risposta({ error: "Il catalogo non è disponibile in questo momento." }, 503);

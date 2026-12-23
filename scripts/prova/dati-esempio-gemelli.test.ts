@@ -1,9 +1,9 @@
 // Pezzi gemelli dei dati demo: un annuncio con più pezzi uguali deve esserci sempre. Si eseguono con: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { twinSource, withTwins, type TwinCatalog } from "./seed-twins.ts";
-import { groupKey } from "./annunci.ts";
-import type { Part } from "./types.ts";
+import { twinSource, withTwins, type TwinCatalog } from "./dati-esempio-gemelli.ts";
+import { groupKey } from "@/lib/annunci.ts";
+import type { Part } from "@/lib/types.ts";
 
 let n = 0;
 function part(over: Partial<Part> = {}): Part {

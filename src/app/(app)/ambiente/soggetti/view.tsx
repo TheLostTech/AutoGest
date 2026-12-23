@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Button, Field, Notice, PageTitle, Panel } from "@/components/ui";
+import { EER } from "@/lib/ambiente";
 import type { RuoloSoggetto, Soggetto } from "@/lib/types";
 
 const RUOLI: { id: RuoloSoggetto; label: string; hint: string }[] = [
@@ -110,6 +111,31 @@ function Modulo({ s, onSave, onCancel }: { s: Soggetto; onSave: (s: Soggetto) =>
           <Field label="Iscrizione all'Albo gestori ambientali">
             <input className="field code uppercase" value={f.albo ?? ""} onChange={(e) => set({ albo: e.target.value.toUpperCase() || undefined })} placeholder="TO/000000" />
           </Field>
+        )}
+        {f.ruolo === "impianto" && (
+          <details className="rounded-md border border-hair sm:col-span-2" open={!!f.limiti && Object.keys(f.limiti).length > 0}>
+            <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">Limiti di deposito dell&apos;autorizzazione (kg per codice)</summary>
+            <p className="px-4 pb-2 text-sm text-ink-3">Scrivi solo quelli indicati nella tua autorizzazione: il gestionale avvisa quando la giacenza si avvicina al limite.</p>
+            <div className="grid gap-x-6 gap-y-2 px-4 pb-4 sm:grid-cols-2">
+              {EER.map((e) => (
+                <label key={e.code} className="flex min-h-11 items-center justify-between gap-3 text-[15px]">
+                  <span><span className="code font-semibold">{e.code}</span> {e.short}</span>
+                  <input
+                    className="field code w-28 text-right"
+                    inputMode="numeric"
+                    value={f.limiti?.[e.code] ?? ""}
+                    onChange={(ev) => {
+                      const kg = Number(ev.target.value.replace(/[^0-9]/g, ""));
+                      const limiti = { ...f.limiti };
+                      if (kg > 0) limiti[e.code] = kg;
+                      else delete limiti[e.code];
+                      set({ limiti });
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          </details>
         )}
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <Button disabled={!valid} onClick={() => onSave({ ...f, nome: f.nome.trim() })}>Salva</Button>

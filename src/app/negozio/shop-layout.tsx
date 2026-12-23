@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { ShoppingBag } from "lucide-react";
 import { useCart } from "@/lib/cart";
 import { useStore } from "@/lib/store";
-import { BRAND, DEMO_NOTICE } from "@/lib/config";
+import { BRAND } from "@/lib/config";
 import { LostarCredit } from "@/components/Lostar";
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
@@ -17,7 +17,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="min-h-dvh bg-ground">
       <div className="bg-ink px-4 py-1.5 text-center text-[12px] font-semibold uppercase tracking-[0.14em] text-white/80 code">
-        {DEMO_NOTICE} · negozio online · <Link href="/" className="underline">torna al gestionale</Link>
+        Negozio online · <Link href="/" className="underline">torna al gestionale</Link>
       </div>
       <header className="sticky top-0 z-30 border-b border-hair bg-label">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
@@ -34,7 +34,7 @@ export default function ShopLayout({ children }: { children: React.ReactNode }) 
       </header>
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-6">{children}</main>
       <footer className="border-t border-hair bg-label px-4 py-6 text-center text-sm text-ink-3">
-        {BRAND.azienda} · {BRAND.sede} · Ogni ricambio ha un codice univoco e la provenienza dal veicolo d&apos;origine.
+        {BRAND.azienda} · Ogni ricambio ha un codice univoco e la provenienza dal veicolo d&apos;origine.
         <div className="mt-3">
           <LostarCredit className="text-ink-3 hover:text-ink" />
         </div>

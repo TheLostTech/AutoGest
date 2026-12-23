@@ -112,5 +112,5 @@ function categoriaDopo(prev: AnnuncioEbay, esito: EsitoAllinea): AnnuncioEbay["c
 
 /** Le vendite si chiedono solo a un eBay con un conto vero dietro (eBay.it o Sandbox), già collegato. */
 export function venditeDaControllare(p: Pick<StatoPonte, "modo" | "collegato"> | undefined): boolean {
-  return !!p && p.modo !== "Simulato" && p.collegato;
+  return !!p && p.modo !== "Non attivo" && p.collegato;
 }

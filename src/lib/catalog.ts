@@ -51,7 +51,7 @@ const POLLICI_FERRO = ["13\"", "14\"", "15\"", "16\""];
 const POLLICI_LEGA = ["14\"", "15\"", "16\"", "17\"", "18\"", "19\""];
 const AMPERORA = ["35 Ah", "40 Ah", "44 Ah", "45 Ah", "50 Ah", "53 Ah", "60 Ah", "62 Ah", "70 Ah", "72 Ah", "74 Ah", "80 Ah", "92 Ah", "95 Ah"];
 
-// Tassonomia demo. In produzione: categorie concordate col cliente.
+// Tipi di pezzo e categorie. basePrice è un riferimento interno, mai mostrato come prezzo di mercato.
 export const PART_TYPES: PartType[] = [
   { id: "motore", name: "Motore completo", category: "Motore", sided: false, shippable: false, basePrice: 650, render: "/renders/motore.png", value: 5 },
   { id: "cambio", name: "Cambio manuale", category: "Trasmissione", sided: false, shippable: false, basePrice: 320, render: "/renders/cambio.png", value: 5 },
@@ -360,7 +360,7 @@ export interface Platform {
   years: string;
 }
 
-// Piattaforme demo: in produzione la compatibilità arriva da codici OEM / cataloghi licenziati.
+// Modelli riconosciuti per confrontare scorte e compatibilità.
 export const PLATFORMS: Platform[] = [
   { id: "fiat-panda-319", make: "Fiat", model: "Panda", label: "Fiat Panda (319)", years: "2012–" },
   { id: "fiat-punto-199", make: "Fiat", model: "Punto Evo", label: "Fiat Punto Evo (199)", years: "2009–2012" },
@@ -372,7 +372,7 @@ export const PLATFORMS: Platform[] = [
   { id: "toyota-yaris-2", make: "Toyota", model: "Yaris", label: "Toyota Yaris II", years: "2005–2011" },
   { id: "alfa-giulietta-940", make: "Alfa Romeo", model: "Giulietta", label: "Alfa Romeo Giulietta (940)", years: "2010–2020" },
   { id: "peugeot-208", make: "Peugeot", model: "208", label: "Peugeot 208", years: "2012–2019" },
-  // piattaforme senza veicoli in demo, servono per le compatibilità
+  // servono per le compatibilità
   { id: "fiat-500-312", make: "Fiat", model: "500", label: "Fiat 500 (312)", years: "2007–" },
   { id: "ford-ka-2", make: "Ford", model: "Ka", label: "Ford Ka (RU8)", years: "2008–2016" },
   { id: "fiat-grande-punto-199", make: "Fiat", model: "Grande Punto", label: "Fiat Grande Punto (199)", years: "2005–2009" },

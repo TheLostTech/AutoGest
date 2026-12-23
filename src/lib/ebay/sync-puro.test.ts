@@ -35,7 +35,7 @@ test("un ritiro fallito resta un ritiro", () => {
 test("esito buono azzera errore e segno, e salva quantità e prezzo inviati", () => {
   const e = applyEsito(
     ann("A-1", { daRiallineare: true, stato: "errore", errore: "vecchio", listingId: "L0" }),
-    { stato: "online", listingId: "SIM-A-1", url: "/ebay-simulato/A-1", categoria: { id: "1", nome: "Fari" }, avvisi: [] },
+    { stato: "online", listingId: "SIM-A-1", url: "https://www.ebay.it/itm/1", categoria: { id: "1", nome: "Fari" }, avvisi: [] },
     { quantita: 2, prezzo: 102.6 },
     "2026-02-01T00:00:00Z",
   );
@@ -138,11 +138,11 @@ test("se l'annuncio è cambiato durante la richiesta resta da riallineare", () =
   assert.equal(e.stato, "online");
 });
 
-test("venditeDaControllare: eBay vero e Sandbox collegati sì, Simulato o non collegato no", () => {
+test("venditeDaControllare: eBay vero e Sandbox collegati sì, spento o non collegato no", () => {
   assert.equal(venditeDaControllare({ modo: "Produzione", collegato: true }), true);
   assert.equal(venditeDaControllare({ modo: "Sandbox", collegato: true }), true);
   assert.equal(venditeDaControllare({ modo: "Produzione", collegato: false }), false);
-  assert.equal(venditeDaControllare({ modo: "Simulato", collegato: true }), false);
+  assert.equal(venditeDaControllare({ modo: "Non attivo", collegato: true }), false);
   assert.equal(venditeDaControllare(undefined), false);
 });
 

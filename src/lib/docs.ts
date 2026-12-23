@@ -7,7 +7,7 @@ export const DOC_LABEL: Record<DocType, string> = {
   "nota di credito": "Nota di credito",
 };
 
-// Prezzi IVA inclusa: scorporo dimostrativo al 22%, regime IVA da validare con il commercialista
+// Prezzi IVA inclusa: scorporo al 22%, regime IVA da validare con il commercialista
 export const VAT = 0.22;
 export const splitVat = (gross: number) => {
   const net = Math.round((gross / (1 + VAT)) * 100) / 100;

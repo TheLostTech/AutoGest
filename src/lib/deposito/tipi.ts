@@ -1,5 +1,5 @@
 // Il deposito è l'unico punto da cui il resto dell'app legge e scrive documenti e file delle aziende.
-// Ha due realizzazioni: su disco (prototipo, prove) e su Supabase. Le prove di contratto sono le stesse per entrambe.
+// Ha due realizzazioni: su disco (sviluppo, prove) e su Supabase. Le prove di contratto sono le stesse per entrambe.
 import type { StatoAccount } from "../accesso/tentativi-account";
 
 export type TipoDocumento = "archivio" | "abbonamento" | "collegamenti" | "ebay" | "richieste" | "registrazione";
@@ -47,6 +47,8 @@ export interface Deposito {
   eliminaFile(aziendaId: string, cartella: CartellaFile, nome: string): Promise<void>;
   /** Toglie documenti e file dell'azienda. */
   togliAzienda(aziendaId: string): Promise<void>;
+  /** Solo nel cloud: toglie le versioni precedenti dell'archivio che non servono più (giro della notte). */
+  sfoltisciStorico?(): Promise<void>;
   aggiornaContoAccount<R>(
     chiave: string,
     fn: (prima: StatoAccount | undefined) => { stato: StatoAccount; risultato: R },

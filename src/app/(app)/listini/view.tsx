@@ -3,10 +3,8 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { listPrice, USED_SHARE, type Listino } from "@/lib/pricing";
-import { CONDITIONS } from "@/lib/catalog";
+import { listPrice, type Listino } from "@/lib/pricing";
 import { Button, Notice, PageTitle, Panel } from "@/components/ui";
-import type { Condition } from "@/lib/types";
 
 export default function Listini() {
   const { listini, saveListini } = useStore();
@@ -79,20 +77,6 @@ export default function Listini() {
         </div>
       </Panel>
 
-      <Panel title="Prezzo suggerito dell'usato" className="mt-6">
-        <div className="p-4">
-          <p className="text-[15px] text-ink-2">Durante la catalogazione il prezzo base viene proposto come quota del prezzo del ricambio nuovo, secondo le condizioni. Se la tipologia è già oltre la scorta massima, la proposta scende del 10%.</p>
-          <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {(Object.keys(USED_SHARE) as Condition[]).map((c) => (
-              <div key={c} className="rounded border border-hair-soft bg-carton px-3 py-2">
-                <dt className="text-sm text-ink-2"><b className="code">{c}</b> {CONDITIONS[c].label}</dt>
-                <dd className="code text-[22px] font-bold">{Math.round(USED_SHARE[c] * 100)}%</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-[13px] text-ink-3">Quote dimostrative: il prezzo del nuovo arriverà dalla banca dati ricambi scelta.</p>
-        </div>
-      </Panel>
     </div>
   );
 }

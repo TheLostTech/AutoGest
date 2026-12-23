@@ -17,7 +17,7 @@ export interface Vehicle {
   make: string;
   model: string;
   version: string;
-  platform: string; // chiave compatibilità (demo)
+  platform: string; // chiave compatibilità
   year: number;
   fuel: string;
   km?: number;
@@ -55,7 +55,7 @@ export interface Vehicle {
   fotoDocumenti?: FotoDocumento[];
   documenti?: string[]; // chiavi dei documenti ricevuti (vedi pratica.ts)
   // Esito della visura: con Openapi lo registra l'ufficio leggendo il PDF (pdf = indirizzo del file sul server)
-  visura?: { at: string; fermo: boolean; intestatario: string; pdf?: string; fonte?: "simulata" | "openapi" | "portale" }; // portale: solo il fermo, guardato a mano sul portale del RVFU
+  visura?: { at: string; fermo: boolean; intestatario: string; pdf?: string; fonte?: "openapi" | "portale" }; // portale: solo il fermo, guardato a mano sul portale del RVFU
   // Visura chiesta a Openapi e non ancora registrata: il PDF arriva entro 24 ore lavorative
   visuraRichiesta?: { id: string; at: string; stato: string; modo: string; pdf?: string };
   // Presa in carico fatta sul portale del RVFU: il numero del certificato (CRD) è in dossier.number,
@@ -176,6 +176,7 @@ export interface Soggetto {
   autorizzazione?: string;
   albo?: string; // iscrizione all'Albo gestori ambientali
   operazione?: string; // per i destinatari, es. R13
+  limiti?: Record<string, number>; // solo impianto: kg massimi in deposito per codice rifiuto, dall'autorizzazione
 }
 
 export type FirStatus = "da firmare" | "firmato" | "accettato"; // la trasmissione al RENTRI la fa chi emette il formulario
@@ -329,7 +330,6 @@ export interface Part {
   // Scartato: tolto dallo scaffale e messo nell'area rottami, in attesa del ritiro a peso
   scrap?: ScrapInfo;
   photos: string[];
-  aiSuggested?: { typeId: string; confidence: number; accepted: boolean };
   labelPrints: number;
   annuncioId?: string; // annuncio a cui appartiene il pezzo (A-000001)
   createdAt: string;

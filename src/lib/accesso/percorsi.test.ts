@@ -24,10 +24,10 @@ test("percorsoDaSicuro: il risultato non è mai un indirizzo con due barre inizi
 });
 
 test("percorsoPubblico", () => {
-  for (const p of ["/accesso", "/conferma", "/demo", "/negozio", "/negozio/carrello", "/ebay-simulato/x", "/scopri", "/gestionale-autodemolizioni", "/news/1", "/registrati", "/condizioni", "/privacy", "/app", "/app/scarica", "/robots.txt", "/sitemap.xml", "/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/a-4-a/x"]) {
+  for (const p of ["/accesso", "/conferma", "/negozio", "/negozio/carrello", "/scopri", "/gestionale-autodemolizioni", "/news/1", "/registrati", "/condizioni", "/privacy", "/app", "/app/scarica", "/robots.txt", "/sitemap.xml", "/149e9513-01fa-4fb0-aad4-566afd725d1b/2d206a39-8ed7-437e-a3be-862e0f06eea3/a-4-a/x"]) {
     assert.equal(percorsoPubblico(p), true, p);
   }
-  for (const p of ["/", "/ricambi", "/piazzale.apk", "/negozio-finto", "/accessorio", "/registratix", "/confermax", "/condizionix", "/privacyx", "/149e9513", "/149e9513-01fa-4fb0-aad4-566afd725d1b", "/149e9513-01fa-4fb0-aad4-566afd725d1b/altro", "/etichetta/X", "/api/demo-state"]) {
+  for (const p of ["/", "/ricambi", "/piazzale.apk", "/negozio-finto", "/accessorio", "/registratix", "/confermax", "/condizionix", "/privacyx", "/149e9513", "/149e9513-01fa-4fb0-aad4-566afd725d1b", "/149e9513-01fa-4fb0-aad4-566afd725d1b/altro", "/etichetta/X", "/api/archivio"]) {
     assert.equal(percorsoPubblico(p), false, p);
   }
 });
@@ -48,8 +48,8 @@ test("percorsoPiattaforma riconosce solo l'area del super admin, che non è pubb
   for (const p of ["/piattaformax", "/", "/api/piattaforma/aziende"]) assert.equal(percorsoPiattaforma(p), false, p);
 });
 
-test("percorsoNegozio: negozio ed eBay simulato sì, le altre pagine pubbliche e la gestione no", async () => {
+test("percorsoNegozio: negozio sì, le altre pagine pubbliche e la gestione no", async () => {
   const { percorsoNegozio } = await import("./percorsi.ts");
-  for (const p of ["/negozio", "/negozio/A-000001", "/negozio/carrello", "/ebay-simulato/A-000001"]) assert.equal(percorsoNegozio(p), true, p);
+  for (const p of ["/negozio", "/negozio/A-000001", "/negozio/carrello"]) assert.equal(percorsoNegozio(p), true, p);
   for (const p of ["/", "/scopri", "/news", "/accesso", "/negozi", "/negozio-x", "/vendite"]) assert.equal(percorsoNegozio(p), false, p);
 });

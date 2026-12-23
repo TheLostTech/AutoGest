@@ -23,8 +23,8 @@ before(async () => {
   await avvio.avviaPiattaforma();
   c = await auth.auth.$context;
   utenteId = (await c.internalAdapter.createUser({ name: "Super Prova", email: "super@prova.invalid", emailVerified: true, role: "superadmin" }, { method: "admin" })).id;
-  aziendaId = (await (await import("./crea.ts")).creaAzienda(c, "Azienda Prova", "azienda-prova", false)).id;
-  altraId = (await (await import("./crea.ts")).creaAzienda(c, "Altra Prova", "altra-prova", false)).id;
+  aziendaId = (await (await import("./crea.ts")).creaAzienda(c, "Azienda Prova", "azienda-prova")).id;
+  altraId = (await (await import("./crea.ts")).creaAzienda(c, "Altra Prova", "altra-prova")).id;
 });
 
 test("creaInvito dà un codice a gruppi e verificaInvito lo accetta in qualunque forma", async () => {

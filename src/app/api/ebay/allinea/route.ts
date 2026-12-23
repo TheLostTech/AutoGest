@@ -1,4 +1,4 @@
-// Allinea un annuncio con eBay (o con il ponte simulato). Le credenziali restano sul server.
+// Allinea un annuncio con eBay. Le credenziali restano sul server.
 import { connection } from "next/server";
 import { accessoDaRichiesta } from "@/lib/accesso/server";
 import { altroSito } from "@/lib/collegamenti-server";

@@ -1,13 +1,13 @@
 // Ambiente: codici rifiuto, modello di bonifica, limiti dell'autorizzazione e giacenze.
-// Limiti, destinatari e quantità tipiche sono DIMOSTRATIVI: vanno configurati per impianto e validati con il
-// consulente ambientale prima dell'uso reale.
+// I limiti di stoccaggio sono quelli dell'autorizzazione dell'impianto (Ambiente → Soggetti); senza, non si inventano.
+// Le quantità tipiche della bonifica sono stime: il peso vero lo dà la pesata del contenitore.
 // Codici e campi verificati il 25/11/2026 su: elenco europeo dei rifiuti (Decisione 2000/532/CE), MUD 2026
 // (DPCM 30/01/2026, Allegato 3, Scheda AUT), specifiche API RENTRI dati-registri e formulari, DD MASE 251/2023.
 // Le classi di pericolo (HP) le attribuisce il produttore del rifiuto: quelle qui sotto sono PROPOSTE da far
 // confermare alla consulente. Nel formulario sono obbligatorie per ogni codice pericoloso (con l'asterisco).
 // Le più incerte: 14 06 01* (HP03 se il gas è infiammabile, come l'R1234yf), 16 01 21* (dipende dal componente),
 // 16 06 07* (batterie al litio, da rivedere con il nuovo codice).
-import type { BonificaItem, Provenienza, StatoFisico, Vehicle, WasteMove } from "./types";
+import type { BonificaItem, Provenienza, Soggetto, StatoFisico, Vehicle, WasteMove } from "./types";
 import { monthKey, monthStock } from "./periodo";
 import { stimaComponenti, type Voce } from "./stime";
 
@@ -15,8 +15,6 @@ export interface Eer {
   code: string;
   label: string;
   short: string; // nome breve per liste e grafici
-  limitKg: number; // stoccaggio massimo da autorizzazione (demo)
-  destinatario: string; // destinatario abituale
   stato: StatoFisico; // stato fisico per il registro
   hp: string[]; // classi di pericolo proposte (da confermare con la consulente); vuote per i non pericolosi
   dal?: string; // codice valido da questa data (AAAA-MM-GG)
@@ -28,36 +26,36 @@ export interface Eer {
 export const NUOVI_CODICI_BATTERIE = "2026-12-09";
 
 export const EER: Eer[] = [
-  { code: "16 01 04*", label: "Veicoli fuori uso", short: "Veicoli da bonificare", limitKg: 30000, destinatario: "—", stato: "S", hp: ["HP14"] },
-  { code: "16 01 06", label: "Veicoli fuori uso privi di liquidi e componenti pericolose", short: "Carcasse bonificate", limitKg: 6000, destinatario: "Frantumazione Demo Srl", stato: "S", hp: [] },
-  { code: "13 07 01*", label: "Olio combustibile e carburante diesel", short: "Gasolio", limitKg: 600, destinatario: "Recupero Oli Demo", stato: "L", hp: ["HP03", "HP07", "HP14"] },
+  { code: "16 01 04*", label: "Veicoli fuori uso", short: "Veicoli da bonificare", stato: "S", hp: ["HP14"] },
+  { code: "16 01 06", label: "Veicoli fuori uso privi di liquidi e componenti pericolose", short: "Carcasse bonificate", stato: "S", hp: [] },
+  { code: "13 07 01*", label: "Olio combustibile e carburante diesel", short: "Gasolio", stato: "L", hp: ["HP03", "HP07", "HP14"] },
   // 13 07 02* non è tra i codici stampati nella Scheda AUT del MUD 2026 (che ha 13 07 01 e 13 07 03): da chiarire con la consulente
-  { code: "13 07 02*", label: "Benzina", short: "Benzina", limitKg: 600, destinatario: "Recupero Oli Demo", stato: "L", hp: ["HP03", "HP05", "HP07", "HP11", "HP14"] },
-  { code: "13 07 03*", label: "Altri carburanti (comprese le miscele)", short: "Altri carburanti", limitKg: 300, destinatario: "Recupero Oli Demo", stato: "L", hp: ["HP03", "HP07", "HP14"] },
-  { code: "13 02 08*", label: "Altri oli per motori, ingranaggi e lubrificazione", short: "Oli motore e cambio", limitKg: 1500, destinatario: "Recupero Oli Demo", stato: "L", hp: ["HP07", "HP14"] },
-  { code: "16 01 13*", label: "Liquidi per freni", short: "Liquido freni", limitKg: 200, destinatario: "Smaltimenti Speciali Demo", stato: "L", hp: ["HP06", "HP10"] },
-  { code: "16 01 14*", label: "Liquidi antigelo contenenti sostanze pericolose", short: "Antigelo", limitKg: 500, destinatario: "Smaltimenti Speciali Demo", stato: "L", hp: ["HP05", "HP06"] },
-  { code: "16 01 15", label: "Liquidi antigelo diversi da quelli di cui alla voce 16 01 14", short: "Antigelo non pericoloso", limitKg: 300, destinatario: "Smaltimenti Speciali Demo", stato: "L", hp: [] },
-  { code: "14 06 01*", label: "Clorofluorocarburi, HCFC, HFC", short: "Gas climatizzatore", limitKg: 60, destinatario: "Smaltimenti Speciali Demo", stato: "L", hp: ["HP14"] },
-  { code: "16 06 01*", label: "Batterie al piombo-acido", short: "Batterie", limitKg: 3000, destinatario: "Raccolta Batterie Demo", stato: "S", hp: ["HP08", "HP10", "HP14"] },
-  { code: "16 06 05", label: "Altre batterie e accumulatori", short: "Batterie di trazione", limitKg: 2000, destinatario: "Raccolta Batterie Demo", stato: "S", hp: [], al: "2026-12-08" },
-  { code: "16 06 07*", label: "Rifiuti di batterie al litio", short: "Batterie al litio", limitKg: 2000, destinatario: "Raccolta Batterie Demo", stato: "S", hp: ["HP03", "HP08", "HP14"], dal: NUOVI_CODICI_BATTERIE },
-  { code: "16 01 07*", label: "Filtri dell'olio", short: "Filtri olio", limitKg: 200, destinatario: "Smaltimenti Speciali Demo", stato: "S", hp: ["HP07", "HP14"] },
-  { code: "16 01 08*", label: "Componenti contenenti mercurio", short: "Componenti con mercurio", limitKg: 20, destinatario: "Smaltimenti Speciali Demo", stato: "S", hp: ["HP06", "HP10", "HP14"] },
-  { code: "16 01 09*", label: "Componenti contenenti PCB", short: "Componenti con PCB", limitKg: 20, destinatario: "Smaltimenti Speciali Demo", stato: "S", hp: ["HP05", "HP14"] },
-  { code: "16 01 10*", label: "Componenti esplosivi (es. air bag)", short: "Airbag", limitKg: 150, destinatario: "Smaltimenti Speciali Demo", stato: "S", hp: ["HP01"] },
-  { code: "16 01 11*", label: "Pastiglie per freni, contenenti amianto", short: "Pastiglie con amianto", limitKg: 50, destinatario: "Smaltimenti Speciali Demo", stato: "S", hp: ["HP05", "HP07"] },
-  { code: "16 01 12", label: "Pastiglie per freni, diverse da quelle di cui alla voce 16 01 11", short: "Pastiglie freni", limitKg: 300, destinatario: "Recupero Metalli Demo", stato: "S", hp: [] },
-  { code: "16 01 16", label: "Serbatoi per gas liquido", short: "Serbatoi del gas", limitKg: 1500, destinatario: "Recupero Metalli Demo", stato: "S", hp: [] },
-  { code: "16 01 17", label: "Metalli ferrosi", short: "Ferro", limitKg: 10000, destinatario: "Recupero Metalli Demo", stato: "S", hp: [] },
-  { code: "16 01 18", label: "Metalli non ferrosi", short: "Metalli non ferrosi", limitKg: 3000, destinatario: "Recupero Metalli Demo", stato: "S", hp: [] },
-  { code: "16 01 19", label: "Plastica", short: "Plastica", limitKg: 3000, destinatario: "Recupero Plastica Demo", stato: "S", hp: [] },
-  { code: "16 01 20", label: "Vetro", short: "Vetro", limitKg: 3000, destinatario: "Recupero Vetro Demo", stato: "S", hp: [] },
-  { code: "16 01 21*", label: "Componenti pericolosi diversi da quelli di cui alle voci da 16 01 07 a 16 01 11 e 16 01 13 e 16 01 14", short: "Componenti pericolosi", limitKg: 200, destinatario: "Smaltimenti Speciali Demo", stato: "S", hp: ["HP14"] },
-  { code: "16 01 22", label: "Componenti non specificati altrimenti", short: "Altri componenti", limitKg: 2000, destinatario: "Recupero Metalli Demo", stato: "S", hp: [] },
-  { code: "16 08 01", label: "Catalizzatori esauriti contenenti oro, argento, renio, rodio, palladio, iridio o platino (tranne 16 08 07)", short: "Catalizzatori", limitKg: 300, destinatario: "Recupero Catalizzatori Demo", stato: "S", hp: [] },
-  { code: "16 08 07*", label: "Catalizzatori esauriti contaminati da sostanze pericolose", short: "Catalizzatori contaminati", limitKg: 100, destinatario: "Recupero Catalizzatori Demo", stato: "S", hp: ["HP07", "HP14"] },
-  { code: "16 01 03", label: "Pneumatici fuori uso", short: "Pneumatici", limitKg: 2000, destinatario: "Recupero Pneumatici Demo", stato: "S", hp: [] },
+  { code: "13 07 02*", label: "Benzina", short: "Benzina", stato: "L", hp: ["HP03", "HP05", "HP07", "HP11", "HP14"] },
+  { code: "13 07 03*", label: "Altri carburanti (comprese le miscele)", short: "Altri carburanti", stato: "L", hp: ["HP03", "HP07", "HP14"] },
+  { code: "13 02 08*", label: "Altri oli per motori, ingranaggi e lubrificazione", short: "Oli motore e cambio", stato: "L", hp: ["HP07", "HP14"] },
+  { code: "16 01 13*", label: "Liquidi per freni", short: "Liquido freni", stato: "L", hp: ["HP06", "HP10"] },
+  { code: "16 01 14*", label: "Liquidi antigelo contenenti sostanze pericolose", short: "Antigelo", stato: "L", hp: ["HP05", "HP06"] },
+  { code: "16 01 15", label: "Liquidi antigelo diversi da quelli di cui alla voce 16 01 14", short: "Antigelo non pericoloso", stato: "L", hp: [] },
+  { code: "14 06 01*", label: "Clorofluorocarburi, HCFC, HFC", short: "Gas climatizzatore", stato: "L", hp: ["HP14"] },
+  { code: "16 06 01*", label: "Batterie al piombo-acido", short: "Batterie", stato: "S", hp: ["HP08", "HP10", "HP14"] },
+  { code: "16 06 05", label: "Altre batterie e accumulatori", short: "Batterie di trazione", stato: "S", hp: [], al: "2026-12-08" },
+  { code: "16 06 07*", label: "Rifiuti di batterie al litio", short: "Batterie al litio", stato: "S", hp: ["HP03", "HP08", "HP14"], dal: NUOVI_CODICI_BATTERIE },
+  { code: "16 01 07*", label: "Filtri dell'olio", short: "Filtri olio", stato: "S", hp: ["HP07", "HP14"] },
+  { code: "16 01 08*", label: "Componenti contenenti mercurio", short: "Componenti con mercurio", stato: "S", hp: ["HP06", "HP10", "HP14"] },
+  { code: "16 01 09*", label: "Componenti contenenti PCB", short: "Componenti con PCB", stato: "S", hp: ["HP05", "HP14"] },
+  { code: "16 01 10*", label: "Componenti esplosivi (es. air bag)", short: "Airbag", stato: "S", hp: ["HP01"] },
+  { code: "16 01 11*", label: "Pastiglie per freni, contenenti amianto", short: "Pastiglie con amianto", stato: "S", hp: ["HP05", "HP07"] },
+  { code: "16 01 12", label: "Pastiglie per freni, diverse da quelle di cui alla voce 16 01 11", short: "Pastiglie freni", stato: "S", hp: [] },
+  { code: "16 01 16", label: "Serbatoi per gas liquido", short: "Serbatoi del gas", stato: "S", hp: [] },
+  { code: "16 01 17", label: "Metalli ferrosi", short: "Ferro", stato: "S", hp: [] },
+  { code: "16 01 18", label: "Metalli non ferrosi", short: "Metalli non ferrosi", stato: "S", hp: [] },
+  { code: "16 01 19", label: "Plastica", short: "Plastica", stato: "S", hp: [] },
+  { code: "16 01 20", label: "Vetro", short: "Vetro", stato: "S", hp: [] },
+  { code: "16 01 21*", label: "Componenti pericolosi diversi da quelli di cui alle voci da 16 01 07 a 16 01 11 e 16 01 13 e 16 01 14", short: "Componenti pericolosi", stato: "S", hp: ["HP14"] },
+  { code: "16 01 22", label: "Componenti non specificati altrimenti", short: "Altri componenti", stato: "S", hp: [] },
+  { code: "16 08 01", label: "Catalizzatori esauriti contenenti oro, argento, renio, rodio, palladio, iridio o platino (tranne 16 08 07)", short: "Catalizzatori", stato: "S", hp: [] },
+  { code: "16 08 07*", label: "Catalizzatori esauriti contaminati da sostanze pericolose", short: "Catalizzatori contaminati", stato: "S", hp: ["HP07", "HP14"] },
+  { code: "16 01 03", label: "Pneumatici fuori uso", short: "Pneumatici", stato: "S", hp: [] },
 ];
 
 // Rifiuto pericoloso: codice con l'asterisco
@@ -73,9 +71,6 @@ export const eerValido = (e: Eer, at: string) => {
 export const eerBatteriaTrazione = (at: string) => (at.slice(0, 10) >= NUOVI_CODICI_BATTERIE ? "16 06 07*" : "16 06 05");
 
 export const eerByCode = (code: string) => EER.find((e) => e.code === code);
-
-export const TRASPORTATORI = ["Trasporti Demo Snc", "Autotrasporti Esempio Srl", "Mezzo proprio dell'impianto"];
-export const DESTINATARI = [...new Set(EER.map((e) => e.destinatario).filter((d) => d !== "—"))];
 
 export interface BonificaVoice {
   key: string;
@@ -189,8 +184,13 @@ export function movesForBonifica(v: Vehicle, items: BonificaItem[], at: string, 
 }
 
 // Giacenza attuale per codice: solo registrazioni numerate, con rettifiche e annullamenti applicati
-export function stockByEer(moves: WasteMove[]) {
-  const rows = monthStock(moves, monthKey(new Date().toISOString()), EER.map((e) => ({ code: e.code, limitKg: e.limitKg })));
-  return EER.map((e, i) => ({ ...e, kg: Math.max(0, rows[i].giacenza), pct: Math.max(0, rows[i].giacenza) / e.limitKg }));
+export function stockByEer(moves: WasteMove[], soggetti: Soggetto[] = []) {
+  const limiti = limitiImpianto(soggetti);
+  const rows = monthStock(moves, monthKey(new Date().toISOString()), EER.map((e) => ({ code: e.code, limitKg: limiti[e.code] ?? Infinity })));
+  // limitKg assente: l'impianto non ha scritto il limite di quel codice, nessun avviso
+  return EER.map((e, i) => ({ ...e, kg: Math.max(0, rows[i].giacenza), limitKg: limiti[e.code] as number | undefined, pct: Math.max(0, rows[i].giacenza) / rows[i].limitKg }));
 }
+
+/** Limiti di stoccaggio (kg per codice) scritti nell'anagrafica dell'impianto. */
+export const limitiImpianto = (soggetti: Soggetto[]): Record<string, number> => soggetti.find((s) => s.ruolo === "impianto")?.limiti ?? {};
 

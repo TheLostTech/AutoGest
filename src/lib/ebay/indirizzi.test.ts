@@ -27,7 +27,7 @@ test("sandbox: indirizzi dell'eBay di prova", () => {
 
 const tutte = { EBAY_AMBIENTE: " sandbox ", EBAY_APP_ID: " app ", EBAY_CERT_ID: "cert ", EBAY_RU_NAME: " ru" };
 
-test("chiaviDalServer: senza variabili niente chiavi (modo Simulato)", () => {
+test("chiaviDalServer: senza variabili niente chiavi (eBay spento)", () => {
   assert.equal(chiaviDalServer({}), undefined);
 });
 

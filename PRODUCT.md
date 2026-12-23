@@ -39,7 +39,7 @@ Flow: vehicle intake → preliminary recovery analysis vs stock → dismantling 
 - The same part can never be sold twice.
 - AI/OCR suggestions always require operator confirmation; nothing is declared certain without verification.
 - No destructive deletion; history preserved.
-- Undecided (prototype simulates): plate OCR provider, VIN/vehicle database, OEM catalogues, label printers, payment provider, couriers, marketplaces, fiscal documents.
+- Not connected yet (done by hand or on the official portals): plate OCR provider, VIN/vehicle database, OEM catalogues, label printers, payment provider, couriers, marketplaces, fiscal documents.
 
 ## Brand Commitments
 

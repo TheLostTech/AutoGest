@@ -171,11 +171,6 @@ export function PartDetailSheet({
               <Row k="Negozio online"><ListingChip listing={listingOf(p, s.annunci)} /></Row>
               <Row k="Etichette">{p.labelPrints === 0 ? "non stampata" : p.labelPrints === 1 ? "stampata 1 volta" : `stampata ${p.labelPrints} volte`}</Row>
               <Row k="Catalogato">{dateIt(p.createdAt, true)} · {p.createdBy}</Row>
-              {p.aiSuggested && (
-                <Row k="Riconoscimento foto">
-                  {typeById(p.aiSuggested.typeId).name} ({Math.round(p.aiSuggested.confidence * 100)}%) · {p.aiSuggested.accepted ? "accettato" : "corretto dall'operatore"}
-                </Row>
-              )}
               {order && <Row k="Ordine"><span className="code font-semibold">{order.id}</span> · {order.channel} · {order.status}</Row>}
             </Section>
 

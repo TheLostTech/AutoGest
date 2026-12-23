@@ -131,7 +131,7 @@ export function AnnuncioPreview({ part, ebayDefault = false, onDone, onCancel }:
               <input type="checkbox" className="size-5" checked={ebay} onChange={(e) => setEbay(e.target.checked)} />
               eBay
             </label>
-            <p className="text-sm text-ink-3">Collegamento eBay: simulato finché non lo attivi in Collegamenti</p>
+            <p className="text-sm text-ink-3">Il negozio online non è ancora aperto al pubblico. Per vendere su eBay collega il tuo account in Impostazioni → Collegamenti.</p>
           </div>
 
           {motivo && <Notice tone="warn">{motivo}</Notice>}

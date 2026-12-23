@@ -7,9 +7,7 @@ import { BarraScorrevole } from "./BarraScorrevole";
 
 // Testata, piede e dati comuni delle pagine pubbliche (presentazione, news, app): la fascia blu della scatola.
 
-// Demo pubblica: entra senza credenziali dove DEMO_PUBBLICA=1, altrimenti porta all'accesso normale.
-export const DEMO = "/demo";
-// Dove si parte: la registrazione dell'azienda (prova di 15 giorni). La demo resta raggiungibile a /demo ma nessun pulsante pubblico la usa.
+// Dove si parte: la registrazione dell'azienda (prova di 15 giorni).
 export const REGISTRAZIONE = "/registrati";
 
 // Indirizzo pubblico del sito, per canonical, sitemap e condivisioni. SITO_PUBBLICO lo cambia (per esempio in prova).

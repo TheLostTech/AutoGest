@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { percorsoApi, percorsoPubblico } from "./lib/accesso/percorsi";
-import { demoPubblica } from "./lib/accesso/demo-pubblica";
 
 // Controllo ottimistico: guarda solo se c'è il cookie di sessione. La decisione vera (azienda, ruoli, scadenze)
 // la prende ogni route con accessoDaRichiesta; le API senza cookie rispondono 401 da sole.
@@ -12,12 +11,15 @@ export function proxy(req: NextRequest) {
   const url = req.nextUrl.clone();
   // Chi apre miopiazzale.it senza accesso vede la presentazione (anche Google), non la pagina di accesso.
   // Dall'app installata sulla schermata Home (start_url /?app=1, vedi app/manifest.ts) si va invece all'accesso.
-  if (pathname === "/" && !demoPubblica() && !req.nextUrl.searchParams.has("app")) {
+  // 308 permanente, così Google mette in indice la presentazione e non la radice (con il 307 teneva «/»).
+  // no-store: il browser non deve ricordarsi il rimando, perché chi poi accede apre «/» e deve trovare il gestionale.
+  if (pathname === "/" && !req.nextUrl.searchParams.has("app")) {
     url.pathname = "/gestionale-autodemolizioni";
-    return NextResponse.redirect(url);
+    const risposta = NextResponse.redirect(url, 308);
+    risposta.headers.set("Cache-Control", "no-store");
+    return risposta;
   }
-  // Vetrina online: senza sessione si entra (o si rientra) nella demo, senza passare dalla pagina di accesso
-  url.pathname = demoPubblica() ? "/demo" : "/accesso";
+  url.pathname = "/accesso";
   url.search = "";
   url.searchParams.set("da", pathname + search);
   return NextResponse.redirect(url);

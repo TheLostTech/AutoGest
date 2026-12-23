@@ -1,6 +1,6 @@
 // Collega il conto eBay (Sandbox): porta alla pagina di consenso di eBay. DELETE scollega.
 // Il ritorno arriva su /api/ebay/ritorno, l'indirizzo collegato al RuName nel portale eBay Developers
-// (deve essere l'indirizzo HTTPS del tunnel del prototipo: eBay non accetta http né localhost).
+// (deve essere un indirizzo HTTPS: eBay non accetta http né localhost).
 import { connection } from "next/server";
 import { accessoDaRichiesta, soloRuoli } from "@/lib/accesso/server";
 import { altroSito } from "@/lib/collegamenti-server";

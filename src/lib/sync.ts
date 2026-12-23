@@ -1,36 +1,39 @@
 "use client";
 
-// Sincronizzazione della demo tra dispositivi (telefono, computer) tramite /api/demo-state.
+// Sincronizzazione tra i dispositivi dell'azienda (telefoni, computer) tramite /api/archivio.
 // Ruolo e veicolo attivo restano propri di ogni dispositivo; tutto il resto è condiviso.
+// Ogni modifica entra subito nel diario del dispositivo (sync-in-sospeso.ts) e ne esce solo quando il server l'ha
+// scritta. Finché il diario non è vuoto non si applica mai uno stato letto dal server: cancellerebbe il lavoro non inviato.
 import { useSyncExternalStore } from "react";
 import { abilitaSalvataggioLocale, STORE_SCHEMA, useStore } from "./store";
-import { devePubblicareStatoLocale } from "./sync-regole";
 import { normalizzaMovimenti } from "./periodo";
 import { percorsoPubblico } from "./accesso/percorsi";
 import { intestazioniPassive } from "./accesso/attivita";
-import { aggiungiInSospeso, corpoDaRiprendere } from "./sync-in-sospeso";
+import { contatoriAlmeno, mappaCompleta, maxCounters, rinomina, uguali, type Rinominati } from "./archivio-unione";
+import { leggiGrande, scriviGrande, togliGrande } from "./diario-grande";
+import { aggiungiInSospeso, applicaCoda, fotoCaricata, idDi, leggiCoda, primaFoto, prossimoInvio, quante, segnaPartite, SEGNO_FOTO, sostituisci, togliInviate, vuota, type CodaInSospeso, type Modifica } from "./sync-in-sospeso";
 import { aziendaFissata, fetchAzienda, segnalaAziendaCambiata, suAziendaCambiata } from "./accesso/azienda-client";
 import { MOTIVO_AZIENDA_CAMBIATA } from "./accesso/regole";
 import { riprendeDopoPagamento } from "./abbonamento";
 
 const PREPEND = ["vehicles", "parts", "annunci", "orders", "docs", "firs"] as const;
-const APPEND = ["audit", "wasteMoves", "inventory"] as const;
+const APPEND = ["audit", "wasteMoves", "inventory", "rules", "soggetti", "warehouses"] as const;
 const LISTS = [...PREPEND, ...APPEND] as const;
-const WHOLE = ["rules", "listini", "warehouses", "soggetti", "moduli"] as const;
+const WHOLE = ["listini", "moduli"] as const;
 const SHARED = [...LISTS, ...WHOLE, "counters"] as const;
 
 type S = ReturnType<typeof useStore.getState>;
 type Rec = { id?: string; typeId?: string };
 
 let version = 0;
-let demoAzienda = false; // aggiornato a ogni lettura: solo l'azienda demo può avere lo stato intero scritto dal browser
 let applying = false;
-let dirty = false;
-let pushing = 0; // scritture in corso (a pezzi o intere): un contatore, così la fine di una non sblocca l'altra
+let inviando: Promise<void> | null = null; // un invio per volta
+let leggendo: Promise<void> | null = null; // una lettura per volta
+let invii = 0; // invii finiti: una lettura partita prima di un invio ha dati vecchi e si butta
 let timer: ReturnType<typeof setTimeout> | undefined;
-let synced: Partial<S> = {}; // ultimo stato condiviso noto (riferimenti), per calcolare cosa è cambiato
+let synced: Partial<S> = {}; // ultimo stato già nel diario o sul server (riferimenti), per calcolare cosa è cambiato
 
-// Primo allineamento vero con il server (lettura riuscita o stato intero scritto). Il riallineamento eBay e
+// Primo allineamento vero con il server (lettura riuscita). Il riallineamento eBay e
 // l'import delle vendite lo aspettano: con dati vecchi del dispositivo manderebbero a eBay quantità sbagliate.
 let allineato = false;
 let segnaAllineato: () => void = () => undefined;
@@ -40,7 +43,7 @@ const primoAllineamento = new Promise<void>((r) => {
     r();
   };
 });
-/** Si risolve dopo la prima lettura riuscita dal server (o la prima scrittura dello stato intero). Il timeout di avvio non conta. */
+/** Si risolve dopo la prima lettura riuscita dal server. Il timeout di avvio non conta. */
 export const syncPronto = (): Promise<void> => primoAllineamento;
 export const syncAllineato = (): boolean => allineato;
 
@@ -52,8 +55,7 @@ let fermata = false;
 let inUscita = false; // uscita in corso (blocco per inattività, "Esci"): chi esce porta già all'accesso
 
 // Il server ha rifiutato una scrittura con 402 (abbonamento non pagato). Finché resta così non si scrive: le letture
-// continuano, le modifiche si aggiungono alla coda in sospeso con `pagamento: true` (non scade dopo 24 ore) e partono
-// quando una lettura dice che l'azienda non è più bloccata.
+// continuano, le modifiche restano nel diario e partono quando una lettura dice che l'azienda non è più bloccata.
 // Non si azzera al cambio di azienda perché la pagina non cambia mai azienda senza ricaricarsi (fissaAzienda, Hydrator).
 let attesaPagamento = false;
 /** Le modifiche di questo dispositivo aspettano il pagamento dell'abbonamento (le legge il riquadro di pagamento). */
@@ -76,16 +78,17 @@ export const useSyncAvviso = (): AvvisoSync | null =>
   );
 
 class ErroreApi extends Error {
-  constructor(
-    readonly stato: number,
-    readonly motivo?: string,
-  ) {
-    super(`demo-state ${stato}`);
+  readonly stato: number;
+  readonly motivo?: string;
+  constructor(stato: number, motivo?: string) {
+    super(`archivio ${stato}`);
+    this.stato = stato;
+    this.motivo = motivo;
   }
 }
 
 // La sessione è passata a un'altra azienda (altra scheda): questa scheda smette subito di leggere e scrivere.
-// Le modifiche non ancora inviate restano nella coda in sospeso di QUESTA azienda (la chiave dello store è la sua) e
+// Le modifiche non ancora inviate restano nel diario di QUESTA azienda (la chiave dello store è la sua) e
 // partono al prossimo ingresso in questa azienda; il salvataggio nel browser si spegne, così la copia locale di questa
 // azienda non viene riscritta mentre un'altra scheda lavora su un'altra.
 function fermaPerAziendaCambiata() {
@@ -93,10 +96,7 @@ function fermaPerAziendaCambiata() {
   const giaFermata = fermata;
   fermata = true;
   clearTimeout(timer);
-  if (allineato && !giaFermata) {
-    const d = differenze(useStore.getState());
-    if (d) salvaInSospeso(d);
-  }
+  if (!giaFermata) annota();
   abilitaSalvataggioLocale(false);
   mostraAvviso(
     "Azienda cambiata.",
@@ -107,16 +107,11 @@ function fermaPerAziendaCambiata() {
 suAziendaCambiata(fermaPerAziendaCambiata);
 
 // 401: la sessione non vale più, si torna all'accesso (tranne sulle pagine pubbliche). 403/409: ci si ferma con un avviso.
-// 402: abbonamento non pagato, le modifiche aspettano il pagamento nella coda in sospeso.
+// 402: abbonamento non pagato, le modifiche aspettano il pagamento. In ogni caso il diario resta com'è: niente si butta.
 function gestisciRifiuto(e: unknown): boolean {
   if (!(e instanceof ErroreApi)) return false;
   if (e.stato === 402 && e.motivo === "abbonamento") {
     attesaPagamento = true;
-    // Solo dopo il primo allineamento: prima non si sa cosa è davvero nuovo
-    if (allineato) {
-      const d = differenze(useStore.getState());
-      if (d) salvaInSospeso(d, { pagamento: true });
-    }
     return true;
   }
   if (e.stato === 409 && e.motivo === MOTIVO_AZIENDA_CAMBIATA) {
@@ -125,12 +120,6 @@ function gestisciRifiuto(e: unknown): boolean {
   }
   if (e.stato === 401) {
     fermata = true;
-    // Sessione finita (per esempio scaduta sul server prima del blocco sullo schermo): le modifiche non inviate
-    // restano per il prossimo accesso. Solo dopo il primo allineamento: prima non si sa cosa è davvero nuovo.
-    if (allineato && !inUscita) {
-      const d = differenze(useStore.getState());
-      if (d) salvaInSospeso(d);
-    }
     if (typeof window !== "undefined" && !inUscita && !percorsoPubblico(window.location.pathname)) {
       window.location.assign(`/accesso?da=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     }
@@ -140,7 +129,6 @@ function gestisciRifiuto(e: unknown): boolean {
     fermaConAvviso("L'archivio dell'azienda ha una versione diversa da quella di questo dispositivo: i dati non vengono più sincronizzati. Contatta l'assistenza.");
     return true;
   }
-  if (e.stato === 403 && e.motivo === "ruolo") return true; // operazione non permessa a questo ruolo: nulla è stato scritto
   if (e.stato === 403) {
     fermaConAvviso("Non hai più accesso a questa azienda: i dati non vengono più sincronizzati. Accedi di nuovo.", "Accesso cambiato.");
     return true;
@@ -169,15 +157,18 @@ function sanitize(raw: unknown): Partial<S> | null {
   }
   return out as Partial<S>;
 }
-const keyOf = (r: Rec) => r.id ?? r.typeId ?? "";
+// Una richiesta che non risponde mai non deve bloccare le successive. Ripetere un invio non crea doppioni.
+const entro = (secondi: number) => (typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(secondi * 1000) : undefined);
 
 async function api(method: "GET" | "PUT", body?: unknown) {
-  const r = await fetchAzienda("/api/demo-state", {
+  // `da`: se la versione è ancora quella che abbiamo il server non rimanda tutto l'archivio
+  const r = await fetchAzienda(method === "GET" && version ? `/api/archivio?da=${version}` : "/api/archivio", {
     method,
     cache: "no-store",
     // Le letture partono da sole ogni 2,5 s: non sono attività della persona (le scritture sì)
     headers: body ? { "Content-Type": "application/json" } : method === "GET" ? intestazioniPassive() : undefined,
     body: body ? JSON.stringify(body) : undefined,
+    signal: entro(method === "GET" ? 30 : 60),
   });
   if (!r.ok) {
     const j = (await r.json().catch(() => ({}))) as { motivo?: string };
@@ -186,111 +177,321 @@ async function api(method: "GET" | "PUT", body?: unknown) {
   return r.json();
 }
 
-// Scrive lo stato intero. Intanto `pushing` ferma le letture (un pull in corso non riapplica lo stato vecchio)
-// e una scrittura a pezzi in attesa si annulla: lo stato intero la comprende già.
-async function pushAll() {
-  if (fermata || !demoAzienda || attesaPagamento) return; // lo stato intero si manda solo per l'azienda demo
-  pushing++;
-  clearTimeout(timer);
+// ——— Diario delle modifiche ———
+// Accanto alla copia locale della stessa azienda (la chiave dello store contiene l'id dell'azienda).
+const chiaveDiario = () => `${useStore.persist.getOptions().name}:in-sospeso`;
+const CAMPI_DIARIO = { liste: LISTS, interi: WHOLE };
+// Solo se il browser non lascia scrivere niente: il diario vive in memoria e l'avviso dice di non chiudere la pagina.
+let inMemoria: CodaInSospeso | null = null;
+// Foto che non stanno in localStorage: nel diario c'è un segno, la foto è in IndexedDB (e qui, finché la pagina è aperta)
+const fotoDi = new Map<string, string>(); // segno → foto
+const fotoDaScrivere = new Set<string>(); // segni non ancora sul disco
+const RE_SEGNO = new RegExp(`${SEGNO_FOTO}[a-z0-9-]+`, "g");
+
+// Cosa vede l'utente: quante modifiche aspettano, da quando, e se stanno solo in memoria (chiudendo la pagina si perderebbero)
+export type DaInviare = { quante: number; da: number; aRischio: boolean };
+let daInviare: DaInviare | null = null;
+const ascoltatoriDiario = new Set<() => void>();
+function aggiornaDaInviare(c: CodaInSospeso | null) {
+  const n = quante(c);
+  const nuovo = n ? { quante: n, da: daInviare?.da ?? Date.now(), aRischio: inMemoria !== null || fotoDaScrivere.size > 0 } : null;
+  if (JSON.stringify(nuovo) === JSON.stringify(daInviare)) return;
+  daInviare = nuovo;
+  ascoltatoriDiario.forEach((f) => f());
+}
+export const useDaInviare = (): DaInviare | null =>
+  useSyncExternalStore(
+    (f) => (ascoltatoriDiario.add(f), () => void ascoltatoriDiario.delete(f)),
+    () => daInviare,
+    () => null,
+  );
+
+const conSegni = (t: string) => {
+  let out = t;
+  for (const [segno, foto] of fotoDi) out = out.replaceAll(`"${foto}"`, `"${segno}"`);
+  return out;
+};
+
+function leggiDiario(): CodaInSospeso | null {
+  if (inMemoria) return inMemoria;
   try {
-    const s = useStore.getState();
-    const res = await api("PUT", { schema: STORE_SCHEMA, replace: true, state: pick(s) });
-    version = res.version;
-    synced = pick(s);
-    segnaAllineato();
-  } catch (e) {
-    // Archivio demo da aggiornare (vuoto o di una versione vecchia): lo può sostituire solo il responsabile.
-    // Riprovare ogni 2,5 secondi non serve: ci si ferma finché un responsabile non apre il gestionale.
-    if (e instanceof ErroreApi && e.stato === 403 && e.motivo === "ruolo") {
-      fermaConAvviso("Serve il responsabile per aggiornare l'archivio demo: finché non lo apre, questo dispositivo non sincronizza i dati.", "Archivio demo da aggiornare.", true);
+    const t = localStorage.getItem(chiaveDiario());
+    if (!t) return null;
+    return leggiCoda(JSON.parse(t, (_k, v) => (typeof v === "string" && v.startsWith(SEGNO_FOTO) ? (fotoDi.get(v) ?? v) : v)), STORE_SCHEMA, CAMPI_DIARIO);
+  } catch {
+    return null;
+  }
+}
+
+function scriviDiario(c: CodaInSospeso | null) {
+  const k = chiaveDiario();
+  let testo = vuota(c) ? null : conSegni(JSON.stringify(c));
+  let scritto = scriviPiccolo(k, testo);
+  if (!scritto && testo) {
+    // Non ci sta: una foto alla volta va in IndexedDB, finché il resto si scrive subito qui. Prima quelle nuove: quelle
+    // già al sicuro in questa memoria restano dove sono.
+    let salvato = "";
+    try {
+      salvato = localStorage.getItem(k) ?? "";
+    } catch {}
+    const foto = [...new Set([...testo.matchAll(/"(data:image\/jpeg;base64,[^"]*)"/g)].map((m) => m[1]))];
+    for (const f of [...foto.filter((x) => !salvato.includes(x)), ...foto.filter((x) => salvato.includes(x)).reverse()]) {
+      const segno = `${SEGNO_FOTO}${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+      fotoDi.set(segno, f);
+      fotoDaScrivere.add(segno);
+      testo = testo.replaceAll(`"${f}"`, `"${segno}"`);
+      scritto = scriviPiccolo(k, testo);
+      if (scritto) break;
+    }
+  }
+  inMemoria = scritto ? null : c;
+  if (scritto) {
+    const servono = new Set(testo?.match(RE_SEGNO) ?? []);
+    for (const segno of [...fotoDi.keys()]) {
+      if (servono.has(segno)) continue;
+      fotoDi.delete(segno);
+      fotoDaScrivere.delete(segno);
+      void togliGrande(segno).catch(() => undefined);
+    }
+  }
+  for (const segno of fotoDaScrivere) {
+    void scriviGrande(segno, fotoDi.get(segno)!).then(
+      () => {
+        if (fotoDaScrivere.delete(segno)) aggiornaDaInviare(leggiDiario());
+      },
+      () => undefined, // resta da scrivere: si riprova alla prossima modifica e l'avviso dice di non chiudere la pagina
+    );
+  }
+  aggiornaDaInviare(c);
+}
+
+function scriviPiccolo(k: string, testo: string | null): boolean {
+  try {
+    if (testo === null) localStorage.removeItem(k);
+    else {
+      try {
+        localStorage.setItem(k, testo);
+      } catch {
+        // Memoria piena: la copia locale si può rileggere dal server, il diario no
+        localStorage.removeItem(useStore.persist.getOptions().name!);
+        localStorage.setItem(k, testo);
+      }
+    }
+    return true;
+  } catch {
+    return testo === null;
+  }
+}
+
+/** Riprende dal disco le foto di cui nel diario c'è solo il segno (app riaperta, o scattate in un'altra scheda). */
+async function riprendiFoto(): Promise<boolean> {
+  let trovate = false;
+  let segni: string[] = [];
+  try {
+    segni = [...new Set(localStorage.getItem(chiaveDiario())?.match(RE_SEGNO) ?? [])].filter((s) => !fotoDi.has(s));
+  } catch {}
+  for (const segno of segni) {
+    const foto = await leggiGrande(segno).catch(() => undefined);
+    if (foto === null && Date.now() - parseInt(segno.slice(SEGNO_FOTO.length), 36) > 60_000) {
+      // App chiusa prima che la foto finisse sul disco: non c'è più. Il resto del record non deve restare ad aspettarla.
+      const testo = localStorage.getItem(chiaveDiario())?.replaceAll(`"${segno}",`, "").replaceAll(`,"${segno}"`, "").replaceAll(`["${segno}"]`, "[]").replaceAll(`"${segno}"`, '""');
+      if (testo) scriviPiccolo(chiaveDiario(), testo);
+      continue;
+    }
+    if (!foto) continue; // non ancora scritta dall'altra scheda, o disco che non risponde: il segno resta e si riprova
+    fotoDi.set(segno, foto);
+    trovate = true;
+  }
+  return trovate;
+}
+
+/**
+ * Cambia lo stato senza che risulti una modifica della persona. I contatori restano sempre almeno al numero più alto che si
+ * vede: un veicolo nuovo non deve mai prendere il numero di uno che c'è già.
+ */
+function imposta(patch: Partial<S>) {
+  applying = true;
+  useStore.setState(patch);
+  const s = useStore.getState();
+  const counters = contatoriAlmeno(s as unknown as Record<string, unknown>) as S["counters"];
+  if (!uguali(counters, s.counters)) useStore.setState({ counters });
+  applying = false;
+  synced = pick(useStore.getState());
+}
+
+/** Le modifiche del diario tornano sullo schermo: la copia locale può essere vecchia, mancante o di un'altra scheda. */
+function mostraDiario() {
+  const patch = applicaCoda(pick(useStore.getState()) as Record<string, unknown>, leggiDiario());
+  if (Object.keys(patch).length) imposta(patch as Partial<S>);
+}
+
+/** Scrive nel diario quello che è cambiato dall'ultima volta. Si chiama a ogni modifica, prima di qualunque rete. */
+function annota() {
+  const s = useStore.getState();
+  const modifiche: Modifica[] = [];
+  for (const k of LISTS) {
+    if (s[k] === synced[k]) continue;
+    const prima = new Map(((synced[k] as Rec[] | undefined) ?? []).map((r) => [idDi(r as Record<string, unknown>), r]));
+    for (const r of s[k] as Rec[]) {
+      const p = prima.get(idDi(r as Record<string, unknown>));
+      if (p !== r) modifiche.push({ k, r: r as Record<string, unknown>, prima: p as Record<string, unknown> | undefined });
+    }
+  }
+  const interi = Object.fromEntries(WHOLE.filter((k) => s[k] !== synced[k]).map((k) => [k, s[k]]));
+  const interiPrima = Object.fromEntries(Object.keys(interi).map((k) => [k, synced[k as "listini"]]));
+  const contatori = s.counters !== synced.counters;
+  synced = pick(s);
+  if (!modifiche.length && !Object.keys(interi).length && !contatori) return;
+  scriviDiario(aggiungiInSospeso(leggiDiario(), STORE_SCHEMA, CAMPI_DIARIO, { modifiche, interi, interiPrima, counters: s.counters }, Date.now()));
+}
+
+// Il server ha dato un numero nuovo a un record creato qui (quello scelto era già di un altro dispositivo): i dati di
+// questo dispositivo lo seguono subito, così le modifiche successive non finiscono sul record dell'altro. Anche i contatori:
+// il prossimo veicolo non deve prendere un numero appena assegnato.
+function applicaRinominati(mappa: Rinominati, contatori?: unknown) {
+  const s = useStore.getState();
+  const nuovo = rinomina(pick(s), mappa);
+  const cambia = Object.keys(mappa).length > 0;
+  const counters = maxCounters(cambia ? contatoriAlmeno(nuovo as Record<string, unknown>) : nuovo.counters, contatori) as S["counters"];
+  if (!cambia && uguali(counters, s.counters)) return;
+  imposta(cambia ? { ...nuovo, counters, activeVehicleId: rinomina(s.activeVehicleId, mappa) } : { counters });
+  if (!cambia) return;
+  version = 0; // la prossima lettura porta l'archivio intero, con anche il record dell'altro dispositivo
+  mostraAvviso("Numero già usato da un altro dispositivo.", `${Object.entries(mappa).map(([a, b]) => `${a} è diventato ${b}`).join(", ")}. Non si è perso niente. Se avevi già stampato l'etichetta, ristampala.`);
+  // Pagina aperta sul vecchio numero: adesso è di un altro
+  const qui = window.location.pathname + window.location.search;
+  const nuova = rinomina(qui, mappa);
+  if (nuova !== qui) window.location.replace(nuova);
+}
+const chiaveNumeri = () => `${chiaveDiario()}:numeri`; // dice i numeri cambiati alle altre schede di questo browser
+
+const idLocali = () => {
+  const s = useStore.getState();
+  const c = leggiDiario();
+  return [...LISTS.flatMap((k) => (s[k] as Rec[]).map((r) => idDi(r as Record<string, unknown>))), ...(c?.voci.map((v) => idDi(v.r)) ?? [])].filter((x): x is string => !!x);
+};
+
+// Foto scattate senza rete: si caricano una a una, poi nel veicolo o nel pezzo resta solo l'indirizzo. Se una non si carica
+// il resto parte lo stesso e la foto si riprova dopo.
+const fotoRifiutate = new Set<string>(); // il server non le accetta: restano nel telefono
+const RIPROVA_FOTO_MS = 30_000;
+let riprovaFoto = 0;
+const fotoDaCaricare = () => Date.now() >= riprovaFoto && primaFoto(leggiDiario(), fotoRifiutate) !== null;
+async function caricaFotoDelDiario() {
+  if (!fotoDaCaricare()) return;
+  const salta = new Set(fotoRifiutate);
+  for (;;) {
+    const foto = primaFoto(leggiDiario(), salta);
+    if (!foto) return;
+    let r: Response;
+    try {
+      r = await fetchAzienda("/api/foto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: foto }), signal: entro(60) });
+    } catch {
+      riprovaFoto = Date.now() + RIPROVA_FOTO_MS; // rete assente o lenta: intanto si provano i dati, che pesano poco
       return;
     }
-    if (!gestisciRifiuto(e)) throw e;
-  } finally {
-    pushing--;
+    if ([401, 402, 403, 409].includes(r.status)) throw new ErroreApi(r.status, ((await r.json().catch(() => ({}))) as { motivo?: string }).motivo);
+    const url = r.ok ? ((await r.json().catch(() => ({}))) as { url?: string }).url : undefined;
+    if (!url) {
+      salta.add(foto);
+      if (r.status === 400 || r.status === 413) fotoRifiutate.add(foto);
+      else riprovaFoto = Date.now() + RIPROVA_FOTO_MS;
+      continue;
+    }
+    annota();
+    scriviDiario(fotoCaricata(leggiDiario(), foto, url));
+    imposta(sostituisci(pick(useStore.getState()), foto, url));
   }
 }
 
-// Cosa è cambiato in questo dispositivo rispetto all'ultimo stato condiviso noto (null: niente).
-function differenze(s: S) {
-  const changes: Record<string, Rec[]> = {};
-  for (const k of LISTS) {
-    const before = new Map(((synced[k] as Rec[] | undefined) ?? []).map((r) => [keyOf(r), r]));
-    const changed = (s[k] as Rec[]).filter((r) => before.get(keyOf(r)) !== r);
-    if (changed.length) changes[k] = changed;
-  }
-  // Regole, listini, magazzini e soggetti si mandano interi: solo dopo il primo allineamento con il server, mai
-  // valori locali (copia vecchia o archivio vuoto di partenza) prima di aver letto quelli dell'azienda.
-  const whole = allineato ? Object.fromEntries(WHOLE.filter((k) => s[k] !== synced[k]).map((k) => [k, s[k]])) : {};
-  const vuote = Object.keys(changes).length === 0 && Object.keys(whole).length === 0 && s.counters === synced.counters;
-  return vuote ? null : { schema: STORE_SCHEMA, changes, whole, counters: s.counters };
-}
-
-async function pushChanges() {
-  if (pushing || fermata) return;
-  if (attesaPagamento) {
-    // In attesa del pagamento non si scrive: quello che è cambiato si aggiunge alla coda, così non va perso
-    dirty = false;
-    const d = allineato ? differenze(useStore.getState()) : null;
-    if (d) salvaInSospeso(d, { pagamento: true });
-    return;
-  }
-  pushing++;
-  dirty = false;
-  try {
-    const s = useStore.getState();
-    const res = await api("PUT", differenze(s) ?? { schema: STORE_SCHEMA, changes: {}, whole: {}, counters: s.counters });
-    synced = pick(s);
+/** Manda il diario al server, un invio dopo l'altro. Lancia se un invio non riesce: il diario resta com'è. */
+async function inviaDiario() {
+  await caricaFotoDelDiario();
+  for (;;) {
+    const invio = prossimoInvio(leggiDiario());
+    if (!invio) return;
+    // Prima di partire si segna che questi record il server potrebbe averli, anche se la risposta non arriva
+    const segnato = segnaPartite(leggiDiario(), invio);
+    if (invio.corpo.nuovi) scriviDiario(segnato);
+    const res = (await api("PUT", invio.corpo)) as { version: number; rinominati?: Rinominati; counters?: unknown };
+    invii++;
     // Se nel frattempo altri hanno scritto, al prossimo giro si scarica la versione fusa
     if (res.version === version + 1) version = res.version;
-  } catch (e) {
-    // Rifiutato (401/403/409): non si riprova. Altrimenti rete assente: riprova al prossimo giro
-    dirty = !gestisciRifiuto(e);
-  } finally {
-    pushing--;
+    annota(); // modifiche fatte durante l'invio: nel diario con i numeri di adesso, poi si rinominano insieme
+    // Solo i numeri di record che qui aspettano ancora: gli altri li ha già cambiati un'altra scheda
+    const attesi = new Set(leggiDiario()?.voci.filter((v) => v.uid && v.uid === (invio.corpo.nuovi as Record<string, Record<string, string>> | undefined)?.[v.k]?.[idDi(v.r)!]).map((v) => idDi(v.r)));
+    const mappa = mappaCompleta(Object.fromEntries(Object.entries(res.rinominati ?? {}).filter(([da]) => attesi.has(da))), idLocali());
+    if (Object.keys(mappa).length) {
+      try {
+        localStorage.setItem(chiaveNumeri(), JSON.stringify({ mappa, at: Date.now() }));
+      } catch {}
+    }
+    scriviDiario(rinomina(togliInviate(leggiDiario(), invio), mappa));
+    applicaRinominati(mappa, res.counters);
   }
 }
 
-async function pull() {
-  if (dirty || pushing || fermata) return;
+// Due schede dello stesso browser hanno lo stesso diario: lo manda una per volta. Se l'altra resta bloccata si va avanti.
+let attese = 0;
+async function conTurno(f: () => Promise<void>): Promise<void> {
+  if (typeof navigator === "undefined" || !navigator.locks) return f();
+  return navigator.locks.request(chiaveDiario(), { ifAvailable: true }, async (turno) => {
+    if (!turno && ++attese < 30) return; // più del minuto che un invio può durare
+    attese = 0;
+    await f();
+  });
+}
+
+function pushChanges(): Promise<void> {
+  if (inviando) return inviando;
+  if (fermata || attesaPagamento) return Promise.resolve();
+  inviando = conTurno(inviaDiario)
+    .catch((e) => void gestisciRifiuto(e)) // rete assente o rifiuto: il diario resta, si riprova al prossimo giro
+    .finally(() => {
+      inviando = null;
+    });
+  return inviando;
+}
+
+const daMandare = () => !vuota(leggiDiario());
+/** C'è qualcosa che può partire adesso. Una foto in attesa di riprovare non conta: intanto si continua a leggere. */
+const daFare = () => prossimoInvio(leggiDiario()) !== null || fotoDaCaricare();
+
+function pull(): Promise<void> {
+  leggendo ??= leggi().finally(() => {
+    leggendo = null;
+  });
+  return leggendo;
+}
+
+async function leggi() {
+  if (inviando || fermata || (daFare() && !attesaPagamento)) return;
   try {
+    const prima = invii;
     const res = await api("GET");
+    if (invii !== prima) return; // letta prima dell'ultimo invio: non ha il lavoro appena salvato
     // Risposta di un'altra azienda (la sessione è cambiata): mai applicarla a questa scheda
     if (typeof res.aziendaId === "string" && aziendaFissata() && res.aziendaId !== aziendaFissata()) return segnalaAziendaCambiata();
-    demoAzienda = res.demo === true;
     if (attesaPagamento && riprendeDopoPagamento(res.abbonamento, Date.now())) {
-      // Pagato (o ancora in prova): partono le modifiche rimaste in attesa, poi il giro normale manda quelle ancora da inviare.
-      // Se l'invio non riesce (rete, di nuovo 402) attesaPagamento torna vero e il giro normale non parte.
-      // La risposta di adesso non contiene le modifiche appena inviate: la prossima lettura scarica l'archivio unito.
-      attesaPagamento = false;
-      pushing++;
-      try {
-        await inviaSalvateInSospeso();
-      } finally {
-        pushing--;
-      }
-      if (!attesaPagamento && differenze(useStore.getState())) dirty = true;
-      return;
+      attesaPagamento = false; // pagato (o ancora in prova): parte il diario
+      if (daFare()) return void (await pushChanges());
     }
-    if (devePubblicareStatoLocale({ state: res.state, schema: res.schema, demo: demoAzienda }, STORE_SCHEMA)) return await pushAll();
-    if (!res.state || res.schema !== STORE_SCHEMA) {
-      // Azienda vera con archivio vuoto o di un'altra versione: il browser non lo riempie e non lo sovrascrive.
-      if (res.state) fermaConAvviso("L'archivio dell'azienda ha una versione diversa da quella di questo dispositivo: i dati non vengono più sincronizzati. Contatta l'assistenza.");
+    if (res.schema !== STORE_SCHEMA) {
+      // Archivio vuoto o di un'altra versione: il browser non lo riempie e non lo sovrascrive.
+      if (res.version) fermaConAvviso("L'archivio dell'azienda ha una versione diversa da quella di questo dispositivo: i dati non vengono più sincronizzati. Contatta l'assistenza.");
       return segnaAllineato();
     }
-    if (dirty || pushing) return; // cambiato qualcosa durante la lettura: si riprova al prossimo giro
-    if (res.version > version) {
+    if (inviando || prossimoInvio(leggiDiario())) return; // c'è lavoro non inviato: prima parte quello, poi si legge
+    if (res.state && res.version !== version) {
       const clean = sanitize(res.state);
       if (!clean) return; // archivio non valido: si resta sui dati locali
-      applying = true;
-      useStore.setState(clean);
-      applying = false;
+      // Le foto ancora solo su questo telefono restano sullo schermo, sopra i dati degli altri
+      imposta({ ...clean, ...(applicaCoda(clean as Record<string, unknown>, leggiDiario()) as Partial<S>) });
       version = res.version;
-      synced = pick(useStore.getState());
-    } else if (res.abbonamento != null) {
+    } else if (res.abbonamento != null && res.moduli) {
       // Aziende registrate: i moduli li decide l'abbonamento, che cambia senza una versione nuova dell'archivio
       // (modulo aggiunto o tolto da Abbonamento, scadenza): si allineano anche a versione invariata.
-      const moduli = sanitize({ moduli: res.state.moduli })?.moduli;
+      const moduli = sanitize({ moduli: res.moduli })?.moduli;
       if (moduli && JSON.stringify(moduli) !== JSON.stringify(useStore.getState().moduli)) {
         applying = true;
         useStore.setState({ moduli });
@@ -304,106 +505,19 @@ async function pull() {
   }
 }
 
-// Modifiche rimaste da inviare all'uscita: si salvano accanto alla copia locale della stessa azienda
-// (la chiave dello store contiene l'id dell'azienda) e partono al prossimo accesso su questo dispositivo.
-const chiaveInSospeso = () => `${useStore.persist.getOptions().name}:in-sospeso`;
-
-function salvaInSospeso(diff: { changes: Record<string, Rec[]>; counters?: unknown }, opzioni?: { pagamento?: boolean }) {
-  try {
-    const prima = JSON.parse(localStorage.getItem(chiaveInSospeso()) ?? "null") as unknown;
-    // Solo record con id e contatori: gli interi (regole, listini, ...) non si rimandano più tardi
-    const coda = aggiungiInSospeso(prima, STORE_SCHEMA, diff.changes, diff.counters, Date.now(), LISTS, opzioni);
-    localStorage.setItem(chiaveInSospeso(), JSON.stringify(coda));
-  } catch {
-    // memoria piena o non disponibile: resta solo la copia locale
-  }
-}
-
-function togliInSospeso() {
-  try {
-    localStorage.removeItem(chiaveInSospeso());
-  } catch {}
-}
-
-async function inviaSalvateInSospeso() {
-  let raw: unknown = null;
-  try {
-    raw = JSON.parse(localStorage.getItem(chiaveInSospeso()) ?? "null");
-  } catch {
-    raw = null;
-  }
-  if (raw === null) return;
-  // Ricostruito campo per campo: mai l'oggetto salvato così com'è, mai whole né replace, niente più vecchio di 24 ore
-  // (tranne se la coda aspetta il pagamento)
-  const corpo = corpoDaRiprendere(raw, STORE_SCHEMA, Date.now(), LISTS);
-  if (!corpo) return togliInSospeso();
-  try {
-    await api("PUT", corpo);
-    togliInSospeso();
-  } catch (e) {
-    if (!(e instanceof ErroreApi) || e.stato === 401) {
-      // Rete assente o accesso perso: restano per la prossima volta. Una coda che aspettava il pagamento (senza
-      // scadenza) va consegnata prima di ogni altra scrittura: altrimenti resterebbe nel browser dopo che il giro
-      // normale ha già mandato copie più nuove, e al prossimo avvio le sovrascriverebbe. Si resta in attesa: la
-      // prossima lettura riuscita la rimanda (vedi pull).
-      if ((raw as { pagamento?: unknown }).pagamento === true) attesaPagamento = true;
-      return;
-    }
-    // Abbonamento non pagato: la coda resta dov'è e da adesso non scade più; parte dopo il pagamento
-    if (e.stato === 402 && e.motivo === "abbonamento") {
-      attesaPagamento = true;
-      return salvaInSospeso({ changes: {} }, { pagamento: true });
-    }
-    // Sessione passata a un'altra azienda: le modifiche restano in coda per la prossima volta in questa azienda
-    if (e.stato === 409 && e.motivo === MOTIVO_AZIENDA_CAMBIATA) return void gestisciRifiuto(e);
-    // Rifiutate dal server: riprovarle non serve, ma chi lavora deve saperlo
-    togliInSospeso();
-    if (e.stato === 403 || e.stato === 409) {
-      gestisciRifiuto(e);
-      mostraAvviso(
-        "Modifiche non accettate.",
-        e.stato === 409
-          ? "Alcune modifiche fatte su questo dispositivo prima dell'ultima uscita non sono entrate nell'archivio dell'azienda (versione diversa). Contatta l'assistenza."
-          : "Alcune modifiche fatte su questo dispositivo prima dell'ultima uscita non sono state accettate dal server per questo accesso. Controllale e rifalle se servono.",
-      );
-    }
-  }
-}
-
 /**
  * Prova a inviare subito le modifiche in sospeso di questo dispositivo, una volta.
- * true: niente da inviare o inviate. false: non inviate; restano nella copia locale dell'azienda e partono al
- * prossimo accesso su questo dispositivo. Chi la chiama sta uscendo: un 401 non riporta all'accesso da qui.
+ * true: niente da inviare o inviate. false: non inviate; restano nel diario dell'azienda e partono al prossimo accesso
+ * su questo dispositivo. Chi la chiama sta uscendo: un 401 non riporta all'accesso da qui.
  */
 export async function inviaInSospeso(): Promise<boolean> {
   inUscita = true;
   clearTimeout(timer);
-  // Una scrittura già in corso: la si aspetta (al massimo 5 secondi)
-  for (let i = 0; pushing > 0 && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
   if (!started) return true;
-  const s = useStore.getState();
-  const diff = differenze(s);
-  if (!diff) {
-    dirty = false;
-    return true;
-  }
-  if (!fermata && !attesaPagamento) {
-    pushing++;
-    try {
-      const res = await api("PUT", diff);
-      synced = pick(s);
-      dirty = false;
-      if (res.version === version + 1) version = res.version;
-      return true;
-    } catch (e) {
-      // si salva sotto; un 402 la segna in attesa di pagamento (non scade)
-      if (e instanceof ErroreApi && e.stato === 402 && e.motivo === "abbonamento") attesaPagamento = true;
-    } finally {
-      pushing--;
-    }
-  }
-  salvaInSospeso(diff, { pagamento: attesaPagamento });
-  return false;
+  annota();
+  // Al massimo 8 secondi: chi esce non resta bloccato senza rete, il diario è già salvato
+  await Promise.race([pushChanges().then(() => pushChanges()), new Promise((r) => setTimeout(r, 8000))]);
+  return !daMandare();
 }
 
 let started = false;
@@ -424,39 +538,46 @@ export function avviaVuotoPrimaDelSync(registrata = false): boolean {
 }
 
 // Avvia la sincronizzazione; la promessa si risolve dopo il primo allineamento (o dopo un timeout)
-export function startSync(): Promise<void> {
-  if (started) return Promise.resolve();
+export async function startSync(): Promise<void> {
+  if (started) return;
   started = true;
+  void navigator.storage?.persist?.().catch(() => undefined); // chiede al browser di non liberare questo spazio da solo
+  await riprendiFoto();
+  // La copia locale è il punto di partenza: quello che il server non ha ancora è già nel diario
+  imposta({});
+  mostraDiario();
+  aggiornaDaInviare(leggiDiario());
+  // Un'altra scheda di questo browser ha segnato una modifica: si vede subito anche qui (e qui non si riusa lo stesso numero)
+  window.addEventListener("storage", (e) => {
+    if (e.key === chiaveNumeri() && e.newValue) {
+      // L'altra scheda ha ricevuto numeri nuovi: questa deve seguirli prima che si tocchi il record sbagliato
+      try {
+        applicaRinominati((JSON.parse(e.newValue) as { mappa: Rinominati }).mappa);
+      } catch {}
+      return;
+    }
+    if (e.key !== chiaveDiario() || inMemoria) return;
+    mostraDiario();
+    aggiornaDaInviare(leggiDiario());
+    void riprendiFoto().then((trovate) => trovate && mostraDiario());
+  });
   useStore.subscribe((s, prev) => {
     if (applying) return;
     if (!SHARED.some((k) => s[k] !== prev[k])) return;
-    dirty = true;
+    annota(); // subito, nello stesso istante della modifica: da qui in poi non si perde più
     clearTimeout(timer);
-    timer = setTimeout(pushChanges, 300);
+    timer = setTimeout(() => void pushChanges(), 300);
   });
-  setInterval(() => (dirty ? pushChanges() : pull()), 2500);
-  const onFocus = () => !dirty && pull();
+  const giro = () => void (daFare() && !attesaPagamento ? pushChanges() : pull());
+  setInterval(giro, 2500);
+  const onFocus = () => {
+    riprovaFoto = 0;
+    giro();
+  };
   window.addEventListener("focus", onFocus);
+  window.addEventListener("online", onFocus);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && onFocus());
-  // Prima le modifiche rimaste dall'ultima uscita, poi la lettura: così il server le ha già unite
-  const primo = (async () => {
-    pushing++;
-    try {
-      await inviaSalvateInSospeso();
-    } finally {
-      pushing--;
-    }
-    await pull();
-  })();
-  return Promise.race([primo, new Promise<void>((r) => setTimeout(r, 2000))]);
-}
-
-// Ripristino dei dati demo: vale per tutti i dispositivi
-// pushAll segna `pushing` e annulla la scrittura a pezzi messa in coda dal reset: un pull in corso non riapplica lo stato vecchio
-export async function resetShared() {
-  if (!demoAzienda) return; // il ripristino dei dati demo non esiste per le aziende vere
-  useStore.getState().reset();
-  clearTimeout(timer);
-  dirty = false;
-  await pushAll().catch(() => undefined);
+  // Prima le modifiche rimaste dall'ultima volta, poi la lettura: così il server le ha già unite
+  const primo = pushChanges().then(pull);
+  await Promise.race([primo, new Promise<void>((r) => setTimeout(r, 2000))]);
 }

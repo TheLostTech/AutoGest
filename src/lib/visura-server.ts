@@ -5,7 +5,7 @@
 import { leggiValori } from "@/lib/collegamenti-server";
 import { deposito } from "@/lib/deposito";
 
-export type ModoVisura = "Simulato" | "Sandbox" | "Produzione";
+export type ModoVisura = "Non collegato" | "Sandbox" | "Produzione";
 export type TipoVeicolo = "AUTOVEICOLO" | "MOTOVEICOLO" | "RIMORCHIO";
 export const TIPI_VEICOLO: TipoVeicolo[] = ["AUTOVEICOLO", "MOTOVEICOLO", "RIMORCHIO"];
 
@@ -21,14 +21,14 @@ export class ErroreVisura extends Error {
 }
 
 interface Cred {
-  modo: Exclude<ModoVisura, "Simulato">;
+  modo: Exclude<ModoVisura, "Non collegato">;
   base: string;
   token: string;
 }
 
-/** Credenziali da Impostazioni → Collegamenti → Openapi. Senza token o senza "Visura PRA" tra i servizi: simulata. */
+/** Credenziali da Impostazioni → Collegamenti → Openapi. Senza token o senza "Visura PRA" tra i servizi: non collegato. */
 export async function credenziali(aziendaId: string): Promise<Cred | undefined> {
-  // File dei collegamenti danneggiato: errore, non "Simulato" (si vedrebbe una visura finta al posto di quella vera)
+  // File dei collegamenti danneggiato: errore, non "Non collegato"
   const v = await leggiValori(aziendaId, "openapi").catch(() => {
     throw new ErroreVisura("Il file dei collegamenti non si legge: avvisa l'assistenza.", 500);
   });

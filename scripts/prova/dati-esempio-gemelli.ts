@@ -1,5 +1,5 @@
 // Pezzi gemelli dei dati demo: garantiscono un annuncio con più pezzi uguali. Modulo puro: solo import type.
-import type { Part } from "./types";
+import type { Part } from "@/lib/types";
 
 export interface TwinCatalog {
   oem: string;

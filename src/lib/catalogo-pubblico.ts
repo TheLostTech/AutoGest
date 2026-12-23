@@ -1,5 +1,5 @@
 // Catalogo del negozio pubblico: la parte dell'archivio che un visitatore senza accesso può vedere. Modulo puro.
-// Si costruiscono oggetti nuovi con i soli campi che il negozio e la pagina eBay simulato leggono: mai uno spread di un record intero,
+// Si costruiscono oggetti nuovi con i soli campi che il negozio legge: mai uno spread di un record intero,
 // così un campo interno aggiunto domani (prezzi d'acquisto, note, dati di chi ha portato il veicolo) non esce per errore.
 import type { Annuncio, Part, Vehicle } from "./types";
 

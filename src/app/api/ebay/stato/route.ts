@@ -1,4 +1,4 @@
-// Stato del collegamento con eBay: modo (Simulato o Sandbox) e se è pronto. Solo StatoPonte, nessun segreto.
+// Stato del collegamento con eBay: modo (Non attivo, Sandbox o Produzione) e se è pronto. Solo StatoPonte, nessun segreto.
 import { connection } from "next/server";
 import { accessoDaRichiesta } from "@/lib/accesso/server";
 import { altroSito } from "@/lib/collegamenti-server";
@@ -14,6 +14,6 @@ export async function GET(req: Request) {
   try {
     return json(await (await scegliPonte(a.azienda.id)).stato());
   } catch (e) {
-    return json({ modo: "Simulato", collegato: false, errore: messaggioPerUtente(e) });
+    return json({ modo: "Non attivo", collegato: false, errore: messaggioPerUtente(e) });
   }
 }

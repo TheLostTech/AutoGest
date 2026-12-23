@@ -26,6 +26,7 @@ function conIdCasuali(d: Deposito, aziende: Set<string>, chiavi: Set<string>): D
     creaDocumento: (id, tipo, dati) => d.creaDocumento(az(id), tipo, dati),
     salvaFile: (id, cartella, nome, dati, opz) => d.salvaFile(az(id), cartella, nome, dati, opz),
     leggiFile: (id, cartella, nome) => d.leggiFile(az(id), cartella, nome),
+    eliminaFile: (id, cartella, nome) => d.eliminaFile(az(id), cartella, nome),
     togliAzienda: (id) => d.togliAzienda(az(id)),
     aggiornaContoAccount: (chiave, fn) => {
       const v = `${chiave}:${s}`;
@@ -84,6 +85,40 @@ if (PROVA_DATABASE_URL && PROVA_SUPABASE_URL && PROVA_SUPABASE_KEY) {
 if (PROVA_PG_LOCALE_URL) {
   const spazio = spazioInMemoria();
   contrattoSu("postgres locale, file in memoria", PROVA_PG_LOCALE_URL, (p) => creaDepositoPostgres(p, spazio));
+
+  test("storico: si mette da parte la versione precedente dell'archivio, al massimo una ogni 15 minuti, e si sfoltisce", async () => {
+    const p = new Pool(opzioniPool(PROVA_PG_LOCALE_URL));
+    const az = `az-storico-${randomBytes(4).toString("hex")}`;
+    const d = creaDepositoPostgres(p, spazioInMemoria());
+    const scrivi = (n: number) => d.aggiornaDocumento(az, "archivio", () => ({ dati: { n }, risultato: 0 }));
+    const versioni = async () => (await p.query("select dati->>'n' as n from documento_storico where azienda_id = $1 order by salvato", [az])).rows.map((r) => Number(r.n));
+    try {
+      await preparaSchema(p);
+      await scrivi(1); // prima scrittura: niente da mettere da parte
+      assert.deepEqual(await versioni(), []);
+      await scrivi(2);
+      await scrivi(3);
+      assert.deepEqual(await versioni(), [1]);
+      await p.query("update documento_storico set salvato = salvato - interval '16 minutes' where azienda_id = $1", [az]);
+      await scrivi(4);
+      assert.deepEqual(await versioni(), [1, 3]);
+      // Versioni vecchie: 10 giorni fa due nello stesso giorno, un anno fa due nello stesso mese, tre anni fa una
+      const g = (giorni: number, ora: number, n: number) =>
+        p.query("insert into documento_storico values ($1, 'archivio', date_trunc('month', now()) - ($2 || ' days')::interval + ($3 || ' hours')::interval, $4::jsonb)", [az, giorni, ora, JSON.stringify({ n })]);
+      await g(40, 8, 10);
+      await g(40, 9, 11);
+      await g(400, 8, 20);
+      await g(400, 9, 21);
+      await g(1100, 8, 30);
+      await d.sfoltisciStorico!();
+      assert.deepEqual(await versioni(), [21, 11, 1, 3]);
+      await d.togliAzienda(az);
+      assert.deepEqual(await versioni(), []);
+    } finally {
+      await d.togliAzienda(az);
+      await p.end();
+    }
+  });
 }
 
 // --- Database finto: si registrano le istruzioni e si risponde come Postgres ---
@@ -238,7 +273,10 @@ test("file: percorso <azienda>/<cartella>/<nome>; togliAzienda toglie righe e og
     "togli az-1/visure",
     "togli az-1/richieste",
   ]);
-  assert.deepEqual(f.chiamate, [{ q: "delete from documento where azienda_id = $1", v: ["az-1"] }]);
+  assert.deepEqual(f.chiamate, [
+    { q: "delete from documento_storico where azienda_id = $1", v: ["az-1"] },
+    { q: "delete from documento where azienda_id = $1", v: ["az-1"] },
+  ]);
 });
 
 test("conto account: inVolo salvata come oggetto e riletta come Map", async () => {
@@ -283,7 +321,8 @@ test("aggiornaDocumento e creaDocumento mandano a Postgres il JSON senza NUL", a
   const f = finto();
   const d = creaDepositoPostgres(f.pool, nessunFile);
   await d.aggiornaDocumento("az-1", "archivio", () => ({ dati: { x: "a\u0000b" }, risultato: 0 }));
-  assert.equal(f.chiamate[4].v![2], '{"x":"ab"}');
+  assert.ok(f.chiamate[5].q.startsWith("insert into documento_storico")); // prima si mette da parte la versione com'era
+  assert.equal(f.chiamate[7].v![2], '{"x":"ab"}');
   await d.creaDocumento("az-1", "abbonamento", { y: "\u0000" });
   assert.equal(f.chiamate.at(-1)!.v![2], '{"y":""}');
 });
@@ -295,4 +334,14 @@ test("tipo del contenuto dal nome del file", () => {
   assert.equal(tipoContenuto("c.pdf"), "application/pdf");
   assert.equal(tipoContenuto("d.bin"), "application/octet-stream");
   assert.equal(tipoContenuto("senza"), "application/octet-stream");
+});
+
+test("storico che non riesce: l'archivio si salva lo stesso", async () => {
+  const f = finto((q) => {
+    if (q.startsWith("insert into documento_storico")) throw new Error("disco pieno");
+    return q.startsWith("select") ? [{ dati: { n: 1 } }] : [];
+  });
+  const d = creaDepositoPostgres(f.pool, nessunFile);
+  assert.equal(await d.aggiornaDocumento<{ n: number }, string>("az-1", "archivio", (p) => ({ dati: { n: p!.n + 1 }, risultato: "ok" })), "ok");
+  assert.deepEqual(passi(f.chiamate), ["begin", "tempi", "insert into", "select dati", "savepoint storico", "insert into", "rollback to", "update documento", "commit"]);
 });

@@ -8,12 +8,12 @@
 //
 // Usa il Chrome installato sul computer (nessun browser da scaricare).
 // Accanto a ogni .png salva un .txt con il testo della pagina, utile per ricontrollare il manuale.
-// ATTENZIONE: alcune catture cambiano i dati (scarta un pezzo nei rottami, riempie il carrello, pubblica su eBay simulato).
-// Lanciarle su una copia del gestionale con dati demo puliti, mai sui dati veri:
+// ATTENZIONE: alcune catture cambiano i dati (scarta un pezzo nei rottami, riempie il carrello).
+// Lanciarle su una copia del gestionale con i dati di esempio, mai sui dati veri:
 //   git archive HEAD | tar -x -C /tmp/copia && cp -cR node_modules /tmp/copia/   (copia pulita dell'ultimo commit)
-//   cd /tmp/copia && DATI_DIR=/tmp/dati-manuale npx next dev -p 3214
+//   cd /tmp/copia && export DATI_DIR=/tmp/dati-manuale && node --import ./scripts/alias-ts.mjs scripts/prova/azienda-prova.ts && npx next dev -p 3214
 //   BASE=http://localhost:3214 node cattura.js
-// (cartella DATI_DIR vuota = dati demo di riferimento; controllare che /api/demo-state dia version 0.
+// (DATI_DIR è una cartella nuova; controllare che /api/archivio dia version 0.
 //  next dev non parte due volte nella stessa cartella, per questo si usa una copia; node_modules va copiato, non collegato)
 
 // Script Node in CommonJS, lanciato a mano: qui require() è il modo giusto di importare
@@ -88,15 +88,6 @@ const vaiAgliAnnunci = async (page) => {
   await page.waitForTimeout(400);
   return { fullPage: false };
 };
-const pubblicaSuEbay = async (page) => {
-  await page.goto(BASE + "/pubblicazione", { waitUntil: "networkidle" });
-  await page.waitForTimeout(800);
-  const b = page.getByRole("button", { name: /^Pubblica su eBay/ }).first();
-  await b.click();
-  await page.waitForTimeout(3000); // il ponte simulato risponde dopo qualche istante
-  await page.goto(BASE + "/ebay-simulato/" + ANNUNCIO_EBAY, { waitUntil: "networkidle" });
-  await page.waitForTimeout(800);
-};
 const apriEbay = async (page) => {
   const riga = page.getByRole("button", { name: /eBay/ }).first();
   await riga.click();
@@ -109,14 +100,10 @@ const scriviTarga = async (page) => {
   const digita = page.getByRole("button", { name: /Digita la targa/ });
   if (await digita.count()) await digita.first().click();
   await page.getByPlaceholder(/AB123CD/).first().fill("GB512XR");
-  const cerca = page.getByRole("button", { name: /Cerca dati veicolo/ });
-  if (await cerca.count()) await cerca.first().click();
-  await page.waitForTimeout(1500);
 };
 
 const PEZZO_SCARTO = process.env.PEZZO_SCARTO || "R-002314"; // un pezzo disponibile a scaffale, non usato nelle altre schermate
-const ANNUNCIO = "A-000005"; // annuncio con 3 pezzi uguali nei dati demo
-const ANNUNCIO_EBAY = "A-000001";
+const ANNUNCIO = "A-000005"; // annuncio con 3 pezzi uguali nei dati di esempio
 
 const PIANO = [
   ["comune", PC, "accettazione", [["ricerca", "/", apriRicerca]]],
@@ -179,7 +166,6 @@ const PIANO = [
     ["07-collegamenti", "/impostazioni/collegamenti"],
     ["08-anteprima-annuncio", "/pubblicazione", apriAnteprimaAnnuncio],
     ["09-annunci", "/pubblicazione", vaiAgliAnnunci],
-    ["10-ebay-simulato", "/pubblicazione", pubblicaSuEbay],
     ["11-collegamenti-ebay", "/impostazioni/collegamenti", apriEbay],
   ]],
   ["consulente", PC, "consulente", [
