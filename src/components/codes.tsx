@@ -46,7 +46,7 @@ export function Qr({ value, size = 120, className }: { value: string; size?: num
   return (
     <svg viewBox={`${-pad} ${-pad} ${n + pad * 2} ${n + pad * 2}`} width={size} height={size} className={className} shapeRendering="crispEdges" role="img" aria-label={`Codice QR ${value}`}>
       <rect x={-pad} y={-pad} width={n + pad * 2} height={n + pad * 2} fill="#fff" />
-      <path d={cells.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("")} fill="#111418" />
+      <path d={cells.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join("")} fill="#000" />
     </svg>
   );
 }
@@ -56,7 +56,7 @@ export function Barcode({ value, height = 40, className }: { value: string; heig
   useEffect(() => {
     if (!ref.current) return;
     try {
-      JsBarcode(ref.current, value, { format: "CODE128", displayValue: false, margin: 0, height, width: 2, lineColor: "#111418", background: "transparent" });
+      JsBarcode(ref.current, value, { format: "CODE128", displayValue: false, margin: 0, height, width: 2, lineColor: "#000", background: "transparent" });
     } catch {
       ref.current.innerHTML = "";
     }

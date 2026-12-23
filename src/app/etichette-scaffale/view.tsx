@@ -9,6 +9,7 @@ import { corsiaId, isPila, layoutOf, natural, normLoc, scaffaleId } from "@/lib/
 import { ripianiDi, type ElFila, type ElScaffale } from "@/lib/piantina";
 import { ShelfLabel } from "@/components/ShelfLabel";
 import { QrAddressNote, usePublicBase } from "@/components/codes";
+import { FoglioEtichetta, PaginaEtichetta, SceltaFormato } from "@/components/FormatoStampa";
 import type { Location } from "@/lib/types";
 
 export default function Page() {
@@ -90,8 +91,9 @@ function Stampa() {
   const shown = tooMany ? labels.slice(0, 600) : labels;
 
   return (
-    <div className="min-h-dvh bg-ground p-4 print:bg-white print:p-0 md:p-8">
-      <style>{`@page { size: 100mm 50mm; margin: 0; } @media print { .shelf-label { break-after: page; } } @media screen and (max-width: 440px) { .shelf-label { zoom: 0.84; } }`}</style>
+    <div className="min-h-dvh bg-ground p-4 print:min-h-0 print:bg-white print:p-0 md:p-8">
+      <PaginaEtichetta />
+      <style>{`@media print { .shelf-label:not(:last-child) { break-after: page; } } @media screen and (max-width: 440px) { .shelf-label { zoom: 0.84; } }`}</style>
       <div className="no-print mx-auto max-w-4xl">
         <Link href={`/magazzino?mag=${encodeURIComponent(w.id)}`} className="mb-3 inline-flex items-center gap-1.5 text-[15px] font-semibold text-band">
           <ArrowLeft className="size-4" aria-hidden /> Mappa del magazzino
@@ -126,9 +128,10 @@ function Stampa() {
           </label>
         </div>
 
+        <SceltaFormato className="mt-4" />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-ink-2">
-            <b className="code text-[20px] text-ink">{labels.length}</b> etichette · formato 100 × 50 mm, una per foglio sulla stampante etichette
+            <b className="code text-[20px] text-ink">{labels.length}</b> etichette, una per foglio sulla stampante etichette
             {tooMany && <span className="text-warn"> · mostro le prime 600: stampa per corsia</span>}
           </p>
           <button onClick={() => window.print()} disabled={labels.length === 0 || !ready} className="inline-flex min-h-12 items-center gap-2 rounded-md bg-band px-5 font-semibold text-white hover:bg-band-deep disabled:opacity-40">
@@ -145,9 +148,9 @@ function Stampa() {
 
       <div className="mx-auto mt-6 flex max-w-4xl flex-wrap justify-center gap-4 print:m-0 print:block print:max-w-none">
         {shown.map((l) => (
-          <div key={`${l.corsia}-${l.scaffale}-${l.ripiano}-${l.contenitore ?? ""}`} className="shelf-label">
+          <FoglioEtichetta key={`${l.corsia}-${l.scaffale}-${l.ripiano}-${l.contenitore ?? ""}`} className="shelf-label">
             <ShelfLabel loc={l} warehouseName={w.name} />
-          </div>
+          </FoglioEtichetta>
         ))}
       </div>
     </div>

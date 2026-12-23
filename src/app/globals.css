@@ -176,6 +176,35 @@ dialog.sheet[open] {
   .no-print {
     display: none !important;
   }
+  /* Le stampanti termiche fanno solo il nero: grigi, blu e giallo uscivano a puntini, e senza gli sfondi
+     (che Chrome di suo non stampa) spariva la fascia col marchio. In stampa: nero pieno e bianco. */
+  .label-sheet {
+    --ink: #000;
+    --ink-2: #000;
+    --ink-3: #000;
+    --band: #000;
+    color: #000;
+    border-color: transparent;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .label-sheet .marchio * {
+    color: #fff;
+  }
+  /* Rotolo da 62 mm: pagina verticale, etichetta girata e centrata. Lunga 93 mm su 100 perché la Brother
+     non stampa i primi e gli ultimi 3 mm; l'altezza un filo sotto i 100 evita una seconda pagina bianca. */
+  .foglio-rotolo {
+    position: relative;
+    width: 62mm;
+    height: 99.8mm;
+    overflow: hidden;
+  }
+  .foglio-rotolo > div {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%) rotate(90deg) scale(0.93);
+  }
 }
 
 /* Risposta alla pressione: ogni tocco si vede subito. [data-pressed] lo tiene visibile almeno un attimo
