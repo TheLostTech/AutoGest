@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { HOME, SITO } from "@/components/sito/Sito";
+import { APPROFONDIMENTI } from "@/lib/approfondimenti";
 
 // Chiave IndexNow (Bing, Yandex, Seznam, Naver; Bing alimenta anche la ricerca di ChatGPT e Copilot): il file con la
 // chiave sta in public/ e scripts/indexnow.mjs avvisa i motori quando cambiano le pagine.
@@ -12,7 +13,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/$", "/scopri", HOME, "/news", "/app", "/privacy", "/condizioni", "/sitemap.xml", "/llms.txt", "/icon.svg", `/${INDEXNOW}.txt`, "/_next/", "/renders/"],
+      allow: ["/$", "/scopri", HOME, ...APPROFONDIMENTI.map((a) => a.percorso), "/news", "/app", "/privacy", "/condizioni", "/sitemap.xml", "/llms.txt", "/icon.svg", `/${INDEXNOW}.txt`, "/_next/", "/renders/"],
       disallow: ["/"],
     },
     sitemap: `${SITO}/sitemap.xml`,

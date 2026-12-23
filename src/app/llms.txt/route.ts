@@ -1,4 +1,5 @@
 import { ARTICOLI } from "@/lib/news";
+import { APPROFONDIMENTI } from "@/lib/approfondimenti";
 import { BRAND, PRODUTTORE } from "@/lib/config";
 import { DOMANDE } from "@/app/gestionale-autodemolizioni/domande";
 import { AGGIORNATO, HOME, SITO } from "@/components/sito/Sito";
@@ -43,6 +44,7 @@ export function GET() {
     "## Pagine",
     "",
     `- [Gestionale per autodemolizioni](${SITO}${HOME}): cosa fa, per chi, quanto costa, domande frequenti`,
+    ...APPROFONDIMENTI.map((a) => `- [${a.titoloSeo}](${SITO}${a.percorso}): ${a.descrizione}`),
     `- [News e normative per autodemolizioni](${SITO}/news): tutte le schede, con le fonti ufficiali`,
     `- [App per autodemolizioni](${SITO}/app): l'app Android e come si installa`,
     "",

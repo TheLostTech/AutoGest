@@ -53,3 +53,11 @@ test("percorsoNegozio: negozio sì, le altre pagine pubbliche e la gestione no",
   for (const p of ["/negozio", "/negozio/A-000001", "/negozio/carrello"]) assert.equal(percorsoNegozio(p), true, p);
   for (const p of ["/", "/scopri", "/news", "/accesso", "/negozi", "/negozio-x", "/vendite"]) assert.equal(percorsoNegozio(p), false, p);
 });
+
+test("le pagine pubbliche di approfondimento si aprono senza accesso", async () => {
+  const { APPROFONDIMENTI } = await import("../approfondimenti.ts");
+  for (const a of APPROFONDIMENTI) {
+    assert.ok(percorsoPubblico(a.percorso), a.percorso);
+    assert.ok(percorsoPubblico(`${a.percorso}/copertina.png`), a.percorso);
+  }
+});

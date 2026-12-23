@@ -18,7 +18,7 @@ export const DOMANDE: Domanda[] = [
   {
     d: "Il gestionale per autodemolizioni aiuta con il registro rifiuti e il RENTRI?",
     r: "Sì. Dalla bonifica nasce il carico nel registro, con codice EER e peso, e inoltre il gestionale ti ricorda le righe da completare. A fine mese controlla che non manchi niente e ti dà il riepilogo del periodo. La trasmissione al RENTRI, però, resta a nome tuo, con le tue credenziali.",
-    link: { href: "/news/codici-registro-rentri-veicoli-fuori-uso", testo: "I codici RENTRI di un'autodemolizione" },
+    link: { href: "/software-rentri-autodemolizioni", testo: "Il software RENTRI per autodemolizioni" },
   },
   {
     d: "Gestisce le pratiche di demolizione e la radiazione?",
@@ -28,6 +28,7 @@ export const DOMANDE: Domanda[] = [
   {
     d: "Come trovo un ricambio usato in magazzino?",
     r: "Ogni ricambio ha un'etichetta con il suo codice, che leggi con la fotocamera del telefono o con la pistola laser. Quindi cerchi il pezzo e vedi corsia, scaffale e ripiano, e anche il veicolo da cui viene.",
+    link: { href: "/gestionale-magazzino-ricambi-usati", testo: "Il gestionale per il magazzino dei ricambi usati" },
   },
   {
     d: "Posso caricare i ricambi che ho già a scaffale?",

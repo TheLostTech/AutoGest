@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND, PRODUTTORE } from "@/lib/config";
+import { APPROFONDIMENTI } from "@/lib/approfondimenti";
 import { Logo } from "@/components/Logo";
 import { LostarCredit } from "@/components/Lostar";
 import { BarraScorrevole } from "./BarraScorrevole";
@@ -41,7 +42,7 @@ const ORGANIZZAZIONE = `${SITO}/#organizzazione`;
 const SITO_WEB = `${SITO}/#sito`;
 
 // Dati strutturati comuni (un solo @graph per pagina): chi pubblica, il sito, la pagina e il percorso.
-export function grafo(pagina: { url: string; nome: string; descrizione: string; tipo?: string; percorso?: { nome: string; url: string }[] }, altri: object[] = []) {
+export function grafo(pagina: { url: string; nome: string; descrizione: string; tipo?: string; aggiornato?: string; percorso?: { nome: string; url: string }[] }, altri: object[] = []) {
   const url = `${SITO}${pagina.url}`;
   return {
     "@context": "https://schema.org",
@@ -65,7 +66,7 @@ export function grafo(pagina: { url: string; nome: string; descrizione: string; 
         inLanguage: "it-IT",
         isPartOf: { "@id": SITO_WEB },
         publisher: { "@id": ORGANIZZAZIONE },
-        dateModified: AGGIORNATO,
+        dateModified: pagina.aggiornato ?? AGGIORNATO,
         ...(pagina.percorso ? { breadcrumb: { "@id": `${url}#percorso` } } : {}),
       },
       ...(pagina.percorso
@@ -138,6 +139,11 @@ export function Piede() {
           <Link href={HOME} className="hover:text-white">
             Il gestionale
           </Link>
+          {APPROFONDIMENTI.map((a) => (
+            <Link key={a.percorso} href={a.percorso} className="hover:text-white">
+              {a.nome}
+            </Link>
+          ))}
           <Link href={`${HOME}#domande`} className="hover:text-white">
             Domande frequenti
           </Link>
