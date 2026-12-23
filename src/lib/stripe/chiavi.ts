@@ -85,8 +85,8 @@ export function espansioneValida(e: string): boolean {
 
 /** Tutte le espansioni che il server chiede a Stripe: il test controlla che stiano nel limite. */
 export const ESPANSIONI = {
-  // subscriptions.retrieve dell'abbonamento scelto: i prodotti servono per metadata.modulo
-  abbonamento: ["items.data.price.product"],
+  // subscriptions.retrieve dell'abbonamento scelto: i prodotti servono per metadata.modulo, i coupon per il prossimo addebito
+  abbonamento: ["items.data.price.product", "discounts.source.coupon"],
   // checkout.sessions.list delle sessioni completate: lo stato dell'abbonamento dice se il pagamento lento è finito
   sessioni: ["data.subscription"],
 } as const;

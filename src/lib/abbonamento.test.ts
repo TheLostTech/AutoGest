@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ABBONAMENTO_NUOVO, lookupKey, nomeStripe, moduliDaAbbonamento, bloccato, GIORNI_PROVA, avviaProva, oraProva, inProva, normalizzaAbbonamento,
-  abbonamentoDaStripe, contoAllaRovescia, righeCambio, scritturaAzienda, statoPerBrowser, sceltaValida,
+  abbonamentoDaStripe, conSconti, contoAllaRovescia, righeCambio, scritturaAzienda, statoPerBrowser, sceltaValida,
   fasciaDaMostrare, negozioAperto, riprendeDopoPagamento, senzaCliente, richiestaModuli, rifiutoCambio, nuovaOraOrologio, avanzamentoPermesso, passoValido,
   passoProvaValido, spostamentoPermesso, spostaProva,
   type Abbonamento, type SubStripe,
@@ -489,4 +489,20 @@ test("riprendeDopoPagamento: le modifiche in attesa ripartono quando l'azienda n
   assert.equal(riprendeDopoPagamento(ab({ stato: "scaduto" }), ORA), false);
   // In prova le scritture passano: quelle in attesa ripartono
   assert.equal(riprendeDopoPagamento(prova(), ORA), true);
+});
+
+test("conSconti: listino meno lo sconto, mai sotto zero", () => {
+  assert.equal(conSconti(41960, [{ importo: 14960 }]), 27000);
+  assert.equal(conSconti(41960, [{ percento: 50 }]), 20980);
+  assert.equal(conSconti(1000, [{ importo: 14960 }]), 0);
+  assert.equal(conSconti(41960, undefined), 41960);
+});
+
+test("abbonamentoDaStripe: lo sconto si salva e si dimentica quando Stripe non lo ha più", () => {
+  const con = abbonamentoDaStripe([{ ...sub(), sconti: [{ importo: 14960 }] }], ab(), ORA, null);
+  assert.deepEqual(con.sconti, [{ importo: 14960 }]);
+  assert.equal("sconti" in abbonamentoDaStripe([sub()], con, ORA, null), false);
+  assert.equal("sconti" in abbonamentoDaStripe([], con, ORA, null), false);
+  // incomplete: niente cambia, nemmeno lo sconto
+  assert.deepEqual(abbonamentoDaStripe([sub({ status: "incomplete" })], con, ORA, null).sconti, [{ importo: 14960 }]);
 });

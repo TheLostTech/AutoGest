@@ -7,6 +7,9 @@ import type { Push } from "./archivio-unione.ts";
 
 export type StatoAbbonamento = "nuovo" | "attivo" | "in-ritardo" | "disdetto" | "scaduto";
 
+// Sconto di Stripe che vale anche sul prossimo addebito: importo fisso in centesimi (euro) oppure percentuale.
+export type Sconto = { importo: number } | { percento: number };
+
 export type Abbonamento = {
   stato: StatoAbbonamento;
   periodo: Periodo | null;
@@ -19,6 +22,8 @@ export type Abbonamento = {
   prova: boolean;
   pagatoAlmenoUnaVolta: boolean;
   aggiornato: number;
+  // Sconti sull'abbonamento (codice promozionale), solo per mostrare il prossimo addebito. Assente: nessuno.
+  sconti?: Sconto[];
   // Prova gratuita (spec prova-15-giorni, sezione 4): stato "nuovo" con una fine. null = prova non ancora partita
   // (email non confermata). Pagando lo stato diventa "attivo" e la prova non conta più.
   fineProva: number | null; // ms
@@ -134,6 +139,7 @@ export function negozioAperto(registrata: boolean, a: Abbonamento | null, ora: n
 // Forma minima di un abbonamento Stripe, così il test non dipende dalla libreria. cancel_at in secondi.
 export type SubStripe = {
   id: string; status: string; cancel_at_period_end: boolean; cancel_at: number | null; created: number;
+  sconti?: Sconto[];
   items: { price: { recurring: { interval: "month" | "year" } | null; product: { metadata: Record<string, string> } | string }; current_period_end: number }[];
 };
 
@@ -155,7 +161,15 @@ export function scegli(subs: SubStripe[]): SubStripe | null {
   return best;
 }
 
-export function abbonamentoDaStripe(subs: SubStripe[], prima: Abbonamento, ora: number, oraOrologio: number | null): Abbonamento {
+// Il prossimo addebito IVA esclusa, in centesimi: il totale di listino meno gli sconti di Stripe, mai sotto zero.
+export function conSconti(totale: number, sconti: Sconto[] | undefined): number {
+  return Math.max(0, (sconti ?? []).reduce((t, s) => ("importo" in s ? t - s.importo : t - Math.round((t * s.percento) / 100)), totale));
+}
+
+export function abbonamentoDaStripe(subs: SubStripe[], salvato: Abbonamento, ora: number, oraOrologio: number | null): Abbonamento {
+  // Gli sconti valgono solo se li ha l'abbonamento riletto adesso: quelli salvati prima si dimenticano
+  const prima = { ...salvato };
+  delete prima.sconti;
   const orologio = oraOrologio ?? prima.oraOrologio;
   const s = scegli(subs);
   if (!s) {
@@ -166,7 +180,7 @@ export function abbonamentoDaStripe(subs: SubStripe[], prima: Abbonamento, ora: 
     case "active": case "trialing": stato = conDisdetta(s) ? "disdetto" : "attivo"; break;
     case "past_due": stato = "in-ritardo"; break;
     case "canceled": case "unpaid": case "incomplete_expired": stato = "scaduto"; break;
-    default: return { ...prima, oraOrologio: orologio, aggiornato: ora }; // incomplete e sconosciuti: niente cambia
+    default: return { ...salvato, oraOrologio: orologio, aggiornato: ora }; // incomplete e sconosciuti: niente cambia
   }
   const trovati = new Set<Modulo>();
   for (const it of s.items) {
@@ -189,6 +203,7 @@ export function abbonamentoDaStripe(subs: SubStripe[], prima: Abbonamento, ora: 
     oraOrologio: orologio,
     pagatoAlmenoUnaVolta: prima.pagatoAlmenoUnaVolta || stato === "attivo" || stato === "disdetto" || stato === "in-ritardo",
     aggiornato: ora,
+    ...(s.sconti?.length ? { sconti: s.sconti } : {}),
   };
 }
 

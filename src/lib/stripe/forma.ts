@@ -1,6 +1,6 @@
 // Da un abbonamento come lo restituisce Stripe (voci in items.data) alla forma minima SubStripe di abbonamento.ts.
 // Pura: i tipi sono strutturali, così il test non dipende dalla libreria.
-import { conDisdetta, type SubStripe } from "../abbonamento.ts";
+import { conDisdetta, type Sconto, type SubStripe } from "../abbonamento.ts";
 import { prezzo, type Periodo } from "../listino.ts";
 import type { Modulo } from "../moduli.ts";
 
@@ -12,6 +12,7 @@ export type SubDaStripe = {
   cancel_at_period_end: boolean;
   cancel_at?: number | null;
   created: number;
+  discounts?: unknown[] | null;
   items: { data: { price: { recurring: { interval: string } | null; product: ProdottoStripe | unknown }; current_period_end: number }[] };
 };
 
@@ -23,13 +24,30 @@ function prodotto(p: unknown): SubStripe["items"][number]["price"]["product"] {
   return { metadata: o.metadata ?? {} };
 }
 
+// Gli sconti che valgono ancora sul prossimo addebito. Si scartano quelli non espansi, in un'altra valuta, validi per
+// una fattura sola (già usata) o che finiscono entro il periodo pagato: meglio mostrare di più che un prezzo non vero.
+export function scontiValidi(discounts: unknown[] | null | undefined, finePeriodo: number | null): Sconto[] {
+  const validi: Sconto[] = [];
+  for (const d of discounts ?? []) {
+    const x = d as { end?: number | null; source?: { coupon?: unknown } | null } | null;
+    const c = x?.source?.coupon as { amount_off?: number | null; percent_off?: number | null; currency?: string | null; duration?: string } | string | null | undefined;
+    if (!x || !c || typeof c === "string" || c.duration === "once") continue;
+    if (x.end != null && (finePeriodo === null || x.end <= finePeriodo)) continue;
+    if (c.amount_off && c.currency === "eur") validi.push({ importo: c.amount_off });
+    else if (c.percent_off) validi.push({ percento: c.percent_off });
+  }
+  return validi;
+}
+
 export function subMinima(s: SubDaStripe): SubStripe {
+  const sconti = scontiValidi(s.discounts, s.items.data[0]?.current_period_end ?? null);
   return {
     id: s.id,
     status: s.status,
     cancel_at_period_end: s.cancel_at_period_end,
     cancel_at: s.cancel_at ?? null,
     created: s.created,
+    ...(sconti.length ? { sconti } : {}),
     items: s.items.data.map((it) => ({
       price: {
         recurring: it.price.recurring ? { interval: it.price.recurring.interval === "year" ? "year" : "month" } : null,

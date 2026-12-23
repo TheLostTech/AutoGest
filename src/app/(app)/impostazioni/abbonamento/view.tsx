@@ -9,7 +9,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CreditCard } from "lucide-react";
-import { inProva, moduliDaAbbonamento, type Abbonamento, type Conto, type StatoAbbonamento } from "@/lib/abbonamento";
+import { conSconti, inProva, moduliDaAbbonamento, type Abbonamento, type Conto, type StatoAbbonamento } from "@/lib/abbonamento";
 import { fetchAzienda } from "@/lib/accesso/azienda-client";
 import { useSessione } from "@/lib/accesso/client";
 import { scritturaPersoneNegata } from "@/lib/accesso/persone-regole";
@@ -156,6 +156,8 @@ function Pagina({
 
   const periodo = a.periodo ?? "mese";
   const puoCambiare = cambiabile(a);
+  const listino = totale(attivi, periodo);
+  const addebito = conSconti(listino, a.sconti);
 
   async function confermaCambio() {
     if (!conferma) return;
@@ -224,8 +226,9 @@ function Pagina({
             <p className="text-[16px]">
               Prossimo addebito:{" "}
               <span className="code font-semibold tabular-nums">
-                {euro(totale(attivi, periodo))} + IVA
+                {euro(addebito)} + IVA
               </span>
+              {addebito < listino && <span className="block text-[14px] text-ink-3">Listino {euro(listino)}, il tuo sconto è di {euro(listino - addebito)}.</span>}
             </p>
           )}
           {a.stato === "disdetto" && (

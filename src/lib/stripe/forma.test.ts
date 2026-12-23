@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { abbonamentoModificabile, differenzaDalListino, importoSenzaTasse, pagamentoRifiutato, risorsaMancante, rifiutoAvanzamento, subMinima, voceDelModulo } from "./forma.ts";
+import { abbonamentoModificabile, differenzaDalListino, importoSenzaTasse, pagamentoRifiutato, risorsaMancante, rifiutoAvanzamento, scontiValidi, subMinima, voceDelModulo } from "./forma.ts";
 
 const voce = (product: unknown, interval: string | null, fine = 1_800_000_000) => ({
   price: { recurring: interval ? { interval } : null, product },
@@ -131,4 +131,20 @@ test("rifiutoAvanzamento: oltre due periodi → 400, orologio già in avanzament
   assert.equal(rifiutoAvanzamento({ type: "StripeConnectionError", message: "advancing" }), null);
   assert.equal(rifiutoAvanzamento(new Error("rete")), null);
   assert.equal(rifiutoAvanzamento(null), null);
+});
+
+test("scontiValidi: solo gli sconti che contano sul prossimo addebito", () => {
+  const d = (coupon: unknown, end: number | null = null) => ({ end, source: { coupon } });
+  const fisso = { amount_off: 14960, percent_off: null, currency: "eur", duration: "forever" };
+  assert.deepEqual(scontiValidi([d(fisso)], 100), [{ importo: 14960 }]);
+  assert.deepEqual(scontiValidi([d({ amount_off: null, percent_off: 10, currency: null, duration: "repeating" }, 200)], 100), [{ percento: 10 }]);
+  assert.deepEqual(scontiValidi([d(fisso, 100)], 100), []);
+  assert.deepEqual(scontiValidi([d({ ...fisso, duration: "once" }), d({ ...fisso, currency: "usd" }), d("coupon_1"), "di_1", null], 100), []);
+  assert.deepEqual(scontiValidi(undefined, 100), []);
+});
+
+test("subMinima: lo sconto passa, senza sconto il campo non c'è", () => {
+  const base = { id: "s", status: "active", cancel_at_period_end: false, created: 1, items: { data: [voce("prod_x", "month")] } };
+  assert.deepEqual(subMinima({ ...base, discounts: [{ end: null, source: { coupon: { amount_off: 14960, currency: "eur", duration: "forever" } } }] }).sconti, [{ importo: 14960 }]);
+  assert.equal("sconti" in subMinima({ ...base, discounts: [] }), false);
 });
