@@ -5,7 +5,8 @@ import { useParams } from "next/navigation";
 import { useEffect } from "react";
 import { Camera, ChevronLeft } from "lucide-react";
 import { useStore } from "@/lib/store";
-import { ButtonLink, Button, Empty, Panel, Plate } from "@/components/ui";
+import { BonificaBadge, ButtonLink, Button, Empty, Panel, Plate } from "@/components/ui";
+import { attesaClock } from "@/lib/agenda";
 import { RecoveryList } from "@/components/RecoveryList";
 import { PartRow } from "@/components/PartRow";
 import { useModuli } from "@/lib/use-moduli";
@@ -56,6 +57,7 @@ export default function SmontaggioVeicolo() {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-hair bg-label px-4 py-3">
         <span className="text-[15px]">
           Smontaggio: <b>{v.work === "accettato" ? "non avviato" : v.work === "in smontaggio" ? "in corso" : "finito"}</b>
+          {attesaClock(v) && <BonificaBadge clock={attesaClock(v)!} className="ml-2" />}
         </span>
         {v.work === "accettato" && (
           <Button size="sm" disabled={!v.bonifica} onClick={() => updateVehicle(v.id, { work: "in smontaggio" }, "Smontaggio avviato")}>

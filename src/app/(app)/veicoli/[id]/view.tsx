@@ -9,7 +9,7 @@ import { VIN_RE } from "@/lib/services";
 import { BadgeCheck, Leaf, Wrench } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { BonificaBadge, Button, ButtonLink, Empty, Notice, Panel, Plate } from "@/components/ui";
-import { bonificaClock } from "@/lib/agenda";
+import { attesaClock, bonificaClock } from "@/lib/agenda";
 import { RecoveryList } from "@/components/RecoveryList";
 import { PraticaPanel } from "@/components/PraticaPanel";
 import { DocumentiPratica } from "@/components/DocumentiPratica";
@@ -178,6 +178,15 @@ export default function SchedaVeicolo() {
               <dl className="grid grid-cols-[130px_1fr] gap-x-4 gap-y-2.5 p-4 text-[15px]">
                 <dt className="text-ink-3">Eseguita</dt>
                 <dd>{dateIt(v.bonifica.at, true)} · {v.bonifica.by}</dd>
+                {attesaClock(v) && (
+                  <>
+                    <dt className="text-ink-3">Smontaggio</dt>
+                    <dd>
+                      <BonificaBadge clock={attesaClock(v)!} />
+                      <span className="mt-1 block text-sm text-ink-2">da avviare entro il {dateIt(attesaClock(v)!.due)}: 11 mesi dall&apos;ingresso</span>
+                    </dd>
+                  </>
+                )}
                 {v.bonifica.semplice ? (
                   <>
                     <dt className="text-ink-3">Materiali</dt>

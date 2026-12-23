@@ -175,7 +175,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn" | "
 }
 
 // Avviso del tempo di stazionamento prima della bonifica (7 giorni dall'ingresso)
-export function BonificaBadge({ clock, className = "" }: { clock: { level: "ok" | "attenzione" | "oggi" | "scaduta"; label: string; fuoriLegge?: boolean }; className?: string }) {
+export function BonificaBadge({ clock, className = "" }: { clock: { level: "ok" | "attenzione" | "oggi" | "vicina" | "scaduta"; label: string; fuoriLegge?: boolean }; className?: string }) {
   const tone = clock.fuoriLegge
     ? "border-ink bg-ink text-white"
     : clock.level === "ok"
