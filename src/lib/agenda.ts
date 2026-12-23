@@ -1,5 +1,5 @@
 import { locToString } from "./warehouse";
-import { bonificaStato, isDraft, MISSING_TEXT, missingFields, periodKeyOf, periodsOf, workingDaysAfter, type BonificaStato } from "./periodo";
+import { ATTESA_AVVISO_GIORNI, attesaStato, bonificaStato, isDraft, MISSING_TEXT, missingFields, periodKeyOf, periodsOf, workingDaysAfter, type AttesaStato, type BonificaStato } from "./periodo";
 // Coda "Da fare": le attività nascono dai dati, non da una lista compilata a mano.
 // Ogni voce ha un ruolo destinatario, una scadenza (se esiste) e porta all'azione.
 import { typeById } from "./catalog";
@@ -56,6 +56,10 @@ export function urgencyOf(due: string | undefined, now = new Date()): Urgency {
 // Tempo di stazionamento prima della bonifica: obiettivo interno 7 giorni, legge 10 giorni lavorativi (vedi periodo.ts)
 export type BonificaClock = BonificaStato;
 export const bonificaClock = (v: Vehicle, now = new Date()): BonificaClock | null => (v.bonifica ? null : bonificaStato(v.intakeAt, now));
+
+// Attesa dello smontaggio: veicolo bonificato e non ancora avviato, al massimo 11 mesi dall'ingresso (vedi periodo.ts)
+export const attesaClock = (v: Vehicle, now = new Date()): AttesaStato | null =>
+  v.work === "accettato" && v.bonifica ? attesaStato(v.intakeAt, now) : null;
 
 export function buildAgenda(
   {
@@ -154,14 +158,17 @@ export function buildAgenda(
         due: clock.due,
         roles: ["smontatore", "accettazione", "responsabile"],
       });
-    if (v.work === "accettato" && v.bonifica)
+    // Il veicolo bonificato aspetta il suo turno: torna in Agenda solo negli ultimi 30 giorni dell'attesa
+    const attesa = attesaClock(v);
+    if (attesa && attesa.left <= ATTESA_AVVISO_GIORNI)
       items.push({
         id: `smonta-${v.id}`,
         kind: "veicolo",
         title: `Avvia lo smontaggio di ${v.id}`,
-        detail: `${name(v)} · in piazzale dal ${new Date(v.intakeAt).toLocaleDateString("it-IT", { day: "numeric", month: "short" })}`,
+        detail: `${name(v)} · in piazzale dal ${new Date(v.intakeAt).toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" })} · ${attesa.left < 0 ? "attesa di 11 mesi scaduta" : `entro ${new Date(attesa.due).toLocaleDateString("it-IT", { day: "numeric", month: "short" })} (11 mesi dall'ingresso)`}`,
         action: "Avvia",
         href: `/campo/${v.id}`,
+        due: attesa.due,
         roles: ["smontatore", "responsabile"],
       });
     if (v.work === "in smontaggio")

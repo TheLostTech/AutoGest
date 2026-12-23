@@ -291,6 +291,40 @@ export function bonificaStato(intakeIso: string, now: Date = new Date()): Bonifi
   return { days, left, level, fuoriLegge, label, parked: days === 0 ? "entrato oggi" : `in parcheggio da ${giorni(days)}`, due: due.toISOString(), legalDue };
 }
 
+// ——— Attesa dello smontaggio ———
+// Il veicolo bonificato resta intero finché c'è posto nello smontaggio: per legge al massimo 11 mesi
+// (termine indicato da Alessandro il 23/12/2026), contati dall'ingresso in piazzale. Nell'Agenda compare
+// negli ultimi 30 giorni.
+export const ATTESA_SMONTAGGIO_MESI = 11;
+export const ATTESA_AVVISO_GIORNI = 30;
+
+export type AttesaLevel = "ok" | "attenzione" | "vicina" | "scaduta";
+export interface AttesaStato {
+  days: number; // giorni dall'ingresso
+  left: number; // giorni rimasti alla scadenza (negativo = superata)
+  level: AttesaLevel;
+  label: string;
+  due: string; // fine del giorno di scadenza
+}
+
+// Stesso giorno del mese, 11 mesi dopo; se quel giorno non esiste, l'ultimo del mese
+export function scadenzaAttesa(intakeIso: string): string {
+  const d = new Date(intakeIso);
+  const y = d.getFullYear();
+  const m = d.getMonth() + ATTESA_SMONTAGGIO_MESI;
+  const ultimo = new Date(y, m + 1, 0).getDate();
+  return new Date(y, m, Math.min(d.getDate(), ultimo), 23, 59, 59, 999).toISOString();
+}
+
+export function attesaStato(intakeIso: string, now: Date = new Date()): AttesaStato {
+  const due = scadenzaAttesa(intakeIso);
+  const days = Math.max(0, Math.round((dayStart(now) - dayStart(new Date(intakeIso))) / 864e5));
+  const left = Math.round((dayStart(new Date(due)) - dayStart(now)) / 864e5);
+  const level: AttesaLevel = left < 0 ? "scaduta" : left <= ATTESA_AVVISO_GIORNI ? "vicina" : left <= 60 ? "attenzione" : "ok";
+  const label = left < 0 ? `Attesa scaduta da ${giorni(-left)}` : left === 0 ? "Attesa: scade oggi" : `In attesa · mancano ${giorni(left)}`;
+  return { days, left, level, label, due };
+}
+
 // Lo stesso formulario (stesso numero, spazi e maiuscole a parte) non si registra due volte
 const firKey = (n: string) => n.replace(/\s+/g, "").toUpperCase();
 export const firNumberTaken = (firs: Fir[], numero: string) => firs.some((f) => f.numero && firKey(f.numero) === firKey(numero));
