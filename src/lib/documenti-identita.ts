@@ -51,6 +51,40 @@ export function cfDaTesto(raw: string): string | undefined {
   return undefined;
 }
 
+const CF_LETTERE = new Set([0, 1, 2, 3, 4, 5, 8, 11, 15]); // le altre posizioni sono cifre (o lettere di omocodia)
+const MAX_SCAMBI = 3;
+
+/**
+ * Codice fiscale stampato su un documento e letto dalla foto: come cfDaTesto, ma corregge fino a tre scambi tipici
+ * tra lettere e cifre (O/0, S/5, I/1…) quando il carattere di controllo torna. Se le correzioni possibili sono più
+ * di una non si sceglie: meglio niente che un codice sbagliato.
+ */
+export function cfDaFoto(raw: string): string | undefined {
+  const esatto = cfDaTesto(raw);
+  if (esatto) return esatto;
+  const trovati = new Map<string, number>(); // codice → scambi corretti
+  for (const r of raw.toUpperCase().split(/\r?\n/)) {
+    const t = r.replace(/[^A-Z0-9]/g, "");
+    for (let i = 0; i + 16 <= t.length; i++) {
+      let prove: [string, number][] = [["", 0]];
+      for (let k = 0; k < 16 && prove.length; k++) {
+        const c = t[i + k];
+        const lettera = CF_LETTERE.has(k);
+        const scambio = lettera ? IN_LETTERA[c] : IN_CIFRA[c];
+        const comeLetto = lettera ? /[A-Z]/.test(c) : /[0-9LMNPQRSTUV]/.test(c);
+        prove = prove.flatMap(([s, n]) => [
+          ...(comeLetto ? [[s + c, n] as [string, number]] : []),
+          ...(scambio && n < MAX_SCAMBI ? [[s + scambio, n + 1] as [string, number]] : []),
+        ]);
+      }
+      for (const [s, n] of prove) if (cfValido(s)) trovati.set(s, Math.min(n, trovati.get(s) ?? n));
+    }
+  }
+  const minimo = Math.min(...trovati.values());
+  const migliori = [...trovati].filter(([, n]) => n === minimo);
+  return migliori.length === 1 ? migliori[0][0] : undefined;
+}
+
 const OMOCODIA: Record<string, string> = { L: "0", M: "1", N: "2", P: "3", Q: "4", R: "5", S: "6", T: "7", U: "8", V: "9" };
 const MESI_CF = "ABCDEHLMPRST";
 
@@ -232,7 +266,7 @@ export function leggiMrz(testo: string, oggi = new Date()): LetturaMrz | undefin
 // ——— Testo del fronte: comune di emissione, scadenza, numero, patente ———
 
 export interface LetturaTesto {
-  cf?: string; // codice fiscale stampato (retro della carta elettronica), solo se il carattere di controllo torna
+  cf?: string; // codice fiscale stampato (retro della carta elettronica), solo se il carattere di controllo torna (cfDaFoto)
   tipo?: TipoDocumento;
   numero?: string;
   scadenza?: string;
@@ -301,7 +335,7 @@ export function leggiTestoDocumento(testo: string): LetturaTesto {
     .filter(Boolean);
   const tutto = righe.join("\n").toUpperCase();
   const out: LetturaTesto = {};
-  const cf = cfDaTesto(tutto);
+  const cf = cfDaFoto(tutto);
   if (cf) out.cf = cf;
 
   if (/PATENTE|DRIVING\s+LICEN/.test(tutto)) out.tipo = "patente";

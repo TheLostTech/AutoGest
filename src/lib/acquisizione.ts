@@ -16,9 +16,10 @@ export const SEZIONI: { key: Sezione; label: string }[] = [
 
 // spunta = documento ritirato del passo 1 (DOCUMENTI e ATTESTAZIONE in pratica.ts) che la foto mette da sola
 export const FOTO: { cosa: CosaFoto; sezione: Sezione; label: string; aiuto: string; spunta?: string }[] = [
-  { cosa: "cf", sezione: "consegna", label: "Codice fiscale o tessera sanitaria", aiuto: "Il lato con il codice a barre" },
   { cosa: "fronte", sezione: "consegna", label: "Documento d'identità, fronte", aiuto: "Con il comune e la scadenza", spunta: "identita" },
-  { cosa: "retro", sezione: "consegna", label: "Documento d'identità, retro", aiuto: "Con le righe di caratteri <<<, se ci sono", spunta: "identita" },
+  { cosa: "retro", sezione: "consegna", label: "Documento d'identità, retro", aiuto: "Con il codice fiscale e le righe <<<, se ci sono", spunta: "identita" },
+  // Per ultima: se il codice fiscale si legge già dal documento d'identità, questa foto non serve
+  { cosa: "cf", sezione: "consegna", label: "Codice fiscale o tessera sanitaria", aiuto: "Solo se il documento non riporta il codice fiscale: il lato con il codice a barre" },
   { cosa: "prop-fronte", sezione: "proprietario", label: "Documento del proprietario, fronte", aiuto: "Carta d'identità, patente o passaporto" },
   { cosa: "prop-retro", sezione: "proprietario", label: "Documento del proprietario, retro", aiuto: "Con le righe <<< o il codice fiscale" },
   { cosa: "libretto", sezione: "veicolo", label: "Carta di circolazione o DU", aiuto: "Da vicino, solo la pagina con le sigle: codice motore (P.5), telaio (E)", spunta: "libretto" },

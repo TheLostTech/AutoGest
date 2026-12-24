@@ -298,6 +298,9 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
   const cfCdp = letture.proprieta?.proprieta?.cf;
   const suggerisciProprietario = !altro && !!cfCdp && cfValido(cfN) && cfCdp !== cfN;
   const pCfErrato = altro && !!campi.pCf && !cfOk(campi.pCf);
+  // Codice fiscale già letto dal documento d'identità (o già scritto): la tessera sanitaria non si chiede più
+  const cfDocumento = [letture.fronte, letture.retro].some((l) => (l?.cf ?? l?.testo?.cf) === cfN);
+  const cfGiaPresente = tipo === "privato" && cfValido(cfN) ? (cfDocumento ? "Non serve: il codice fiscale è già stato letto dal documento" : "Non serve: il codice fiscale c'è già") : undefined;
   const controlli = controlliVeicolo(v, letture);
   const bloccato = !nome.trim() || !cfOk(cf) || leggendo || salvo || !!telaioDoppio || pCfErrato || (altro && !campi.pNome.trim());
 
@@ -421,7 +424,7 @@ export function ChiConsegna({ v }: { v: Vehicle }) {
               {(sez.key !== "proprietario" || altro) && (
                 <ul className="grid gap-2">
                   {FOTO.filter((s) => s.sezione === sez.key).map((s) => (
-                    <SlotFoto key={s.cosa} slot={s} foto={foto.find((f) => f.cosa === s.cosa)} onFoto={(file) => void scatta(s.cosa, file)} onTogli={() => togli(s.cosa)} />
+                    <SlotFoto key={s.cosa} slot={s} nonServe={s.cosa === "cf" ? cfGiaPresente : undefined} foto={foto.find((f) => f.cosa === s.cosa)} onFoto={(file) => void scatta(s.cosa, file)} onTogli={() => togli(s.cosa)} />
                   ))}
                 </ul>
               )}
@@ -648,7 +651,7 @@ function controlliVeicolo(v: Vehicle, l: Letture): { tono: "ok" | "warn" | "dang
   return out;
 }
 
-function SlotFoto({ slot, foto, onFoto, onTogli }: { slot: (typeof FOTO)[number]; foto?: Foto; onFoto: (f: File) => void; onTogli: () => void }) {
+function SlotFoto({ slot, foto, nonServe, onFoto, onTogli }: { slot: (typeof FOTO)[number]; foto?: Foto; nonServe?: string; onFoto: (f: File) => void; onTogli: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   // Prima la fotocamera con la cornice del documento; la fotocamera del telefono resta come ripiego
   const [cornice, setCornice] = useState(false);
@@ -707,12 +710,12 @@ function SlotFoto({ slot, foto, onFoto, onTogli }: { slot: (typeof FOTO)[number]
         </>
       ) : (
         <button type="button" className="flex min-h-11 flex-1 items-center gap-3 text-left" onClick={apri}>
-          <span className="grid h-11 w-14 shrink-0 place-items-center rounded bg-band-tint text-band">
-            <Camera className="size-5" aria-hidden />
+          <span className={`grid h-11 w-14 shrink-0 place-items-center rounded bg-band-tint ${nonServe ? "text-ok" : "text-band"}`}>
+            {nonServe ? <Check className="size-5" aria-hidden /> : <Camera className="size-5" aria-hidden />}
           </span>
           <span className="min-w-0">
             <span className="block text-sm font-semibold leading-tight">{slot.label}</span>
-            <span className="block text-[13px] leading-tight text-ink-3">{slot.aiuto}</span>
+            <span className={`block text-[13px] leading-tight ${nonServe ? "text-ok" : "text-ink-3"}`}>{nonServe ?? slot.aiuto}</span>
           </span>
         </button>
       )}

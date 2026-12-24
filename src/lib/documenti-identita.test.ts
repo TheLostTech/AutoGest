@@ -149,7 +149,30 @@ test("patente: campi numerati 4b scadenza, 4c ufficio, 5 numero", () => {
 
 test("codice fiscale stampato sul retro, solo se valido", () => {
   assert.equal(leggiTestoDocumento("CODICE FISCALE / FISCAL CODE\nRSSMRA80A01H501U").cf, "RSSMRA80A01H501U");
-  assert.equal(leggiTestoDocumento("CODICE FISCALE / FISCAL CODE\nRSSMRA80A01H5O1U").cf, undefined);
+  assert.equal(leggiTestoDocumento("CODICE FISCALE / FISCAL CODE\nRSSMRA80A01H501X").cf, undefined, "controllo sbagliato");
+});
+
+test("codice fiscale sul documento con lettere e cifre scambiate dal lettore: si corregge solo se il controllo torna", () => {
+  const cf = (riga: string) => leggiTestoDocumento(`CODICE FISCALE / FISCAL CODE\n${riga}`).cf;
+  assert.equal(cf("RSSMRA80A01H5O1U"), "RSSMRA80A01H501U", "O al posto di 0");
+  assert.equal(cf("R5SMRA8OA01H501U"), "RSSMRA80A01H501U", "5 al posto di S e O al posto di 0");
+  assert.equal(cf("RSSMRA 8OAO1 H501U"), "RSSMRA80A01H501U", "con gli spazi");
+  assert.equal(cf("RSSMRA8OAOIHSOIU"), undefined, "troppi scambi: meglio niente");
+  assert.equal(cf("RSSMRA8OA01H501X"), undefined, "scambio corretto, ma il controllo non torna");
+  const omo = "RSSMRA80A01H50M";
+  assert.equal(cf(omo + controlloCf(omo)), omo + controlloCf(omo), "l'omocodia non si tocca");
+  // Dal codice a barre non si corregge niente
+  assert.equal(cfDaTesto("RSSMRA80A01H5O1U"), undefined);
+  // Il testo del documento e la fascia MRZ non devono sembrare un codice fiscale
+  assert.equal(leggiTestoDocumento(["REPUBBLICA ITALIANA", "MINISTERO DELL'INTERNO", "CARTA DI IDENTITA / IDENTITY CARD", "COMUNE DI SAN GIOVANNI IN PERSICETO", "EMISSIONE 01.01.2020 SCADENZA 31.12.2030", ...CIE].join("\n")).cf, undefined);
+});
+
+test("il codice fiscale arriva dalla carta d'identità, senza tessera sanitaria", () => {
+  const retro = ["CODICE FISCALE / FISCAL CODE", "RSSMRA80A01H501U", ...CIE].join("\n");
+  const p = unisciLetture([{ testo: leggiTestoDocumento(retro), mrz: leggiMrz(retro, oggi) }]);
+  assert.deepEqual(p.cf, { valore: "RSSMRA80A01H501U", fonte: "testo" });
+  assert.deepEqual(p.nome, { valore: "Mario Rossi", fonte: "mrz" });
+  assert.deepEqual(unisciLetture([{ testo: leggiTestoDocumento(retro), cf: "RSSMRA80A01H501U" }]).cf?.fonte, "barre", "il codice a barre sul retro vince");
 });
 
 test("unione delle letture: vince il codice a barre, poi la MRZ con i controlli giusti, poi il testo", () => {
