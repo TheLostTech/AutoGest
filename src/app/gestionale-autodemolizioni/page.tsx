@@ -127,7 +127,7 @@ const OBBLIGHI = [
     unita: "solo digitale dal 16/09/2026",
     obbligo: "Formulario di identificazione dei rifiuti",
     norma: "DM 59/2023, art. 7",
-    tu: "Prepari il formulario quando passa il trasportatore.",
+    tu: "Registri il formulario quando passa il trasportatore.",
     lui: "Propone trasportatore e destinatario già salvati, quindi scarica il registro e abbassa la giacenza.",
     modulo: "Ambiente",
   },
