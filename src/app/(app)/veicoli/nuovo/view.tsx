@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { NuovaOgniVolta } from "@/components/NuovaOgniVolta";
@@ -9,7 +9,9 @@ import { useStore } from "@/lib/store";
 import { Button, Field, Notice, PageTitle, Panel, Plate } from "@/components/ui";
 import { PLATFORMS } from "@/lib/catalog";
 import { pesoDiverso } from "@/lib/stime";
-import { savePhoto, PLATE_RE, VIN_RE } from "@/lib/services";
+import { compressImage, savePhoto, PLATE_RE, VIN_RE } from "@/lib/services";
+import { fetchAzienda } from "@/lib/accesso/azienda-client";
+import { daFoto, type LetturaAuto } from "@/lib/lettura-auto";
 import { useModuli } from "@/lib/use-moduli";
 import { normColore } from "@/lib/colore";
 import { SceltaColore } from "@/components/SceltaColore";
@@ -33,6 +35,9 @@ function NuovoVeicolo() {
 
   const [photo, setPhoto] = useState<string>();
   const [reading, setReading] = useState(false);
+  const [gemini, setGemini] = useState(false); // Google Gemini collegato: la foto compila i campi
+  const [esito, setEsito] = useState<{ tone: "ok" | "warn"; text: string }>();
+  const letto = useRef<LetturaAuto>(undefined);
   const [plate, setPlate] = useState("");
   const [f, setF] = useState({ make: "", model: "", version: "", platform: "", year: "", fuel: "Benzina", vin: "", color: "", km: "", weight: "", massa: "", motore: "", tipo: "", notes: "" });
   const [touched, setTouched] = useState(false);
@@ -45,12 +50,58 @@ function NuovoVeicolo() {
   const dupVin = !registrato && f.vin ? vehicles.find((v) => v.vin === f.vin.toUpperCase()) : undefined;
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
 
+  useEffect(() => {
+    let vivo = true;
+    fetchAzienda("/api/lettura-auto", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((r: { collegato?: boolean } | null) => vivo && setGemini(!!r?.collegato))
+      .catch(() => {}); // senza risposta resta la targa scritta a mano
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
   async function onPhoto(file?: File) {
     if (!file) return;
     setReading(true);
-    setPhoto(await savePhoto(file, 900));
-    setReading(false);
+    setEsito(undefined);
+    try {
+      await Promise.all([savePhoto(file, 900).then(setPhoto), gemini ? leggi(file) : undefined]);
+    } catch {
+      setEsito({ tone: "warn", text: "Foto non riuscita: riprova o scrivi i dati a mano." });
+    } finally {
+      setReading(false);
+      if (fileRef.current) fileRef.current.value = ""; // così si può riscegliere la stessa foto
+    }
     document.getElementById("plate")?.focus();
+  }
+
+  async function leggi(file: File) {
+    let l: LetturaAuto;
+    try {
+      const data = await compressImage(file, 1600);
+      const r = await fetchAzienda("/api/lettura-auto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data }) });
+      const b = (await r.json().catch(() => ({}))) as LetturaAuto & { error?: string };
+      if (!r.ok) return setEsito({ tone: "warn", text: `${b.error ?? "Lettura non riuscita."} Scrivi i dati a mano.` });
+      l = b;
+    } catch {
+      return setEsito({ tone: "warn", text: "Lettura non riuscita: controlla la connessione o scrivi i dati a mano." });
+    }
+    const prima = letto.current;
+    letto.current = l;
+    setPlate((x) => daFoto(x, prima?.targa, l.targa));
+    setF((x) => ({
+      ...x,
+      make: daFoto(x.make, prima?.marca, l.marca),
+      model: daFoto(x.model, prima?.modello, l.modello),
+      platform: daFoto(x.platform, prima?.piattaforma, l.piattaforma),
+      color: daFoto(x.color, prima?.colore, l.colore),
+    }));
+    const auto = [l.marca, l.modello].filter(Boolean).join(" ");
+    if (!l.targa && !auto) setEsito({ tone: "warn", text: "Non ho riconosciuto né la targa né l'auto: rifai la foto più da vicino o scrivi i dati a mano." });
+    else if (!l.targa) setEsito({ tone: "warn", text: `Letto dalla foto: ${auto}. La targa non si legge bene: scrivila a mano.` });
+    else if (!auto) setEsito({ tone: "warn", text: `Letto dalla foto: targa ${l.targa}. Marca e modello non si riconoscono: scrivili a mano.` });
+    else setEsito({ tone: "ok", text: `Letto dalla foto: ${l.targa}, ${auto}${l.colore ? `, ${l.colore.toLowerCase()}` : ""}. Controlla prima di registrare.` });
   }
 
   const plateOk = PLATE_RE.test(normPlate);
@@ -94,7 +145,7 @@ function NuovoVeicolo() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Button size="lg" onClick={() => fileRef.current?.click()} disabled={reading}>
               {reading ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <Camera className="size-5" aria-hidden />}
-              {reading ? "Salvo la foto…" : "Fotografa la targa"}
+              {reading ? (gemini ? "Leggo la foto…" : "Salvo la foto…") : gemini ? "Fotografa l'auto con la targa" : "Fotografa la targa"}
             </Button>
             <Button size="lg" variant="secondary" onClick={() => document.getElementById("plate")?.focus()}>
               <Keyboard className="size-5" aria-hidden />
@@ -106,12 +157,14 @@ function NuovoVeicolo() {
           {photo && (
             <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={photo} alt="Foto della targa" className="aspect-[4/3] w-full rounded border border-hair object-cover" />
+              <img src={photo} alt="Foto del veicolo" className="aspect-[4/3] w-full rounded border border-hair object-cover" />
               <div>
-                <p className="text-ink-2">Foto salvata con il veicolo. Scrivi qui sotto la targa come la leggi.</p>
+                <p className="text-ink-2">Foto salvata con il veicolo. {gemini ? "Controlla qui sotto targa, marca, modello e colore." : "Scrivi qui sotto la targa come la leggi."}</p>
               </div>
             </div>
           )}
+
+          <div aria-live="polite">{esito && <Notice tone={esito.tone}>{esito.text}</Notice>}</div>
 
           <Field label="Targa" error={touched && !plateOk ? "Formato targa non valido (es. AB123CD)" : undefined} hint="Formato italiano AB123CD">
             <input id="plate" className="field code text-[22px] font-bold uppercase tracking-[0.08em]" value={plate} onChange={(e) => { setPlate(e.target.value.toUpperCase()); }} placeholder="AB123CD" maxLength={9} autoComplete="off" />

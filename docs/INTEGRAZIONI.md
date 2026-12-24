@@ -37,6 +37,7 @@ Nell'app sono collegati davvero solo Stripe (abbonamento) ed eBay (con le chiavi
 | Openapi, dati tecnici da targa | Accettazione | 0,40 €/chiamata (fino a 0,18 € con abbonamento); sandbox gratis | Tu |
 | Openapi, visura PRA | Pratica | 10,90 o 16,70 € (da confermare) | Tu |
 | *Alternativa*: ACI Visurenet | Pratica | 6 € | Chiunque con SPID, max 3 al giorno, **senza API**: solo a mano |
+| Google Gemini (`gemini-3.5-flash-lite`), targa e modello da foto: **collegato** | Nuovo ingresso | 0,30 $ per milione di token in entrata, 2,50 $ in uscita (12/2026) | Tu o il cliente, con la propria chiave |
 | Plate Recognizer, targa da foto | Accettazione | Gratis 2.500/mese (prova), poi da 50 $/mese | Tu |
 | Modello IA con visione, pezzo da foto | Campo, inventario | A consumo, pochi centesimi a foto (da stimare) | Tu |
 | Fattura elettronica: Openapi o Invoicetronic | Vendite | 0,02–0,10 € a fattura | Tu. Il cliente imposta il codice destinatario sul portale Agenzia (SPID titolare) |
