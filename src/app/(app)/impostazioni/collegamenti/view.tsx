@@ -59,7 +59,7 @@ export default function Collegamenti() {
       />
       <div className="mb-6 space-y-3">
         <Notice tone="info">
-          Oggi sono collegati la <b>visura PRA di Openapi</b>, <b>eBay</b> e <b>Google Gemini</b>. I servizi segnati <b>On demand</b> non sono ancora collegati: puoi già salvare i dati, il collegamento lo attiviamo su richiesta.
+          Oggi sono collegati la <b>visura PRA di Openapi</b>, <b>eBay</b> e l&apos;<b>IA per riconoscere le auto</b> con Google Gemini. I servizi segnati <b>On demand</b> non sono ancora collegati: puoi già salvare i dati, il collegamento lo attiviamo su richiesta.
         </Notice>
         {stati && (
           <p className="code text-[13px] font-semibold uppercase tracking-[0.12em] text-ink-3">

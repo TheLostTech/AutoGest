@@ -1,7 +1,7 @@
 // Impostazioni → Collegamenti: i servizi esterni del gestionale e cosa serve per collegarli.
 // Usato sia dalla pagina sia dal server (che accetta solo i campi elencati qui).
 // Costi e fonti: docs/INTEGRAZIONI.md, sezione 0. Collegati davvero: la visura PRA di Openapi (visura-server.ts), eBay
-// con le chiavi di Piazzale (ebay/server.ts) e Google Gemini (gemini-server.ts). Gli altri sono "On demand": si salvano i dati, le chiamate vere arrivano su richiesta.
+// con le chiavi di Piazzale (ebay/server.ts) e la lettura dell'auto con Gemini (gemini-server.ts). Gli altri sono "On demand": si salvano i dati, le chiamate vere arrivano su richiesta.
 import type { Modulo } from "./moduli";
 
 export type CampoTipo = "testo" | "segreto" | "file" | "scelta" | "multipla";
@@ -214,20 +214,6 @@ export const SERVIZI: Servizio[] = [
     ],
   },
   {
-    id: "gemini",
-    modulo: "magazzino",
-    attivo: true,
-    nome: "Google Gemini",
-    gruppo: "consumo",
-    uso: "Nuovo ingresso: targa, marca, modello e colore dalla foto dell'auto",
-    costo: "Molto meno di un centesimo a foto; c'è anche un piano gratuito con limiti",
-    accesso: "registrazione",
-    modo: "api",
-    link: { label: "Chiavi di Google AI Studio", href: "https://aistudio.google.com/apikey" },
-    nota: "Con la chiave salvata, la foto scattata in Nuovo ingresso va a Google, che la legge e compila i campi: poi si controllano. Con il piano gratuito Google può usare le foto per migliorare i suoi prodotti, con quello a pagamento no.",
-    campi: [{ key: "chiave", label: "Chiave API", tipo: "segreto" }],
-  },
-  {
     id: "platerecognizer",
     modulo: "magazzino",
     nome: "Plate Recognizer",
@@ -243,17 +229,19 @@ export const SERVIZI: Servizio[] = [
   {
     id: "ia",
     modulo: "magazzino",
-    nome: "IA per riconoscere i pezzi",
+    attivo: true,
+    nome: "IA per riconoscere auto e pezzi",
     gruppo: "consumo",
-    uso: "Smontaggio e inventario: pezzo riconosciuto dalla foto",
-    costo: "Pochi centesimi a foto (da stimare)",
+    uso: "Nuovo ingresso: targa, marca, modello e colore dalla foto dell'auto",
+    costo: "Con Gemini molto meno di un centesimo a foto; c'è anche un piano gratuito con limiti",
     accesso: "registrazione",
     modo: "api",
-    nota: "Per un fornitore fuori dall'UE va verificato il trasferimento dei dati (GDPR).",
+    link: { label: "Chiavi di Google AI Studio", href: "https://aistudio.google.com/apikey" },
+    nota: "Oggi funziona con Google (Gemini): la foto scattata in Nuovo ingresso va a Google, che la legge e compila i campi, poi si controllano. Con il piano gratuito Google può usare le foto per migliorare i suoi prodotti, con quello a pagamento no. Gli altri fornitori e il riconoscimento dei pezzi non sono ancora collegati.",
     campi: [
       { key: "fornitore", label: "Fornitore", tipo: "scelta", opzioni: ["Anthropic (Claude)", "OpenAI", "Google (Gemini)"] },
       { key: "chiave", label: "Chiave API", tipo: "segreto" },
-      { key: "modello", label: "Modello", tipo: "testo", hint: "Il nome del modello indicato dal fornitore." },
+      { key: "modello", label: "Modello", tipo: "testo", hint: "Lascia vuoto per usare quello più semplice (gemini-3.5-flash-lite).", facoltativo: true },
     ],
   },
   {

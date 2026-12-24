@@ -3,7 +3,7 @@
 import { connection } from "next/server";
 import { accessoDaRichiesta, soloRuoli } from "@/lib/accesso/server";
 import { altroSito, richiestaDellApp } from "@/lib/collegamenti-server";
-import { chiaveGemini, ErroreGemini, leggiAuto } from "@/lib/gemini-server";
+import { credenzialiGemini, ErroreGemini, leggiAuto } from "@/lib/gemini-server";
 import { MAX_FILE_BYTES, MESSAGGIO_TROPPO_GRANDE } from "@/lib/limiti-file";
 
 const PREFIX = "data:image/jpeg;base64,";
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   const acc = await accessoDaRichiesta(req);
   if (acc instanceof Response) return acc;
   try {
-    return json({ collegato: !!(await chiaveGemini(acc.azienda.id)) });
+    return json({ collegato: !!(await credenzialiGemini(acc.azienda.id)) });
   } catch (e) {
     return errore(e);
   }
@@ -38,9 +38,9 @@ export async function POST(req: Request) {
   if (typeof data !== "string" || !data.startsWith(PREFIX) || data.length === PREFIX.length) return json({ error: "Serve una foto JPEG" }, 400);
   if (data.length - PREFIX.length > Math.ceil((MAX_FILE_BYTES * 4) / 3) + 4) return json({ error: MESSAGGIO_TROPPO_GRANDE }, 413);
   try {
-    const chiave = await chiaveGemini(acc.azienda.id);
-    if (!chiave) return json({ error: "Gemini non è collegato" }, 409);
-    return json(await leggiAuto(chiave, data.slice(PREFIX.length)));
+    const cred = await credenzialiGemini(acc.azienda.id);
+    if (!cred) return json({ error: "Gemini non è collegato" }, 409);
+    return json(await leggiAuto(cred, data.slice(PREFIX.length)));
   } catch (e) {
     return errore(e);
   }
